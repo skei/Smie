@@ -1,0 +1,15 @@
+smie-graph 1
+plugin name "Smie Odd"
+plugin id "audio.skei.smie.odd"
+plugin vendor "skei.audio"
+plugin type effect
+
+node in audio_in 0 0
+node left smieplace 0 100
+node right smieodd 200 100
+node out audio_out 0 200
+
+wire in.left left.in
+wire in.right right.in
+wire left.out out.left
+wire right.out out.right

@@ -1,0 +1,165 @@
+smie-graph 17
+
+# an electric piano from the eighties: two pairs of sines, where one bends the other. the second pair is the metal you hear when a key is hit
+
+plugin name        "Smie Electric Piano"
+plugin id          "audio.skei.smie.epiano"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node higher transpose 200 120
+set higher.semitones 12
+node body_long envelope 0 280
+show body_long
+set body_long.attack 0.001
+set body_long.decay 2
+set body_long.sustain 0
+set body_long.release 0.3
+node tine_long envelope 420 280
+show tine_long
+set tine_long.attack 0.001
+set tine_long.decay 0.6
+set tine_long.sustain 0
+set tine_long.release 0.2
+node body_loud multiply 0 580
+node tine_loud multiply 420 580
+node body_tune transpose 0 680
+set body_tune.cents 0
+node tine_tune transpose 420 680
+set tine_tune.cents 0
+node body fm 0 800
+show body
+set body.ratio 0.5
+set body.amount 3
+node tine fm 420 800
+show tine
+set tine.ratio 15
+set tine.amount 0.7
+node body_part multiply 0 1080
+node tine_part multiply 420 1080
+node tine_level gain 420 1160
+show tine_level
+set tine_level.gain 0.8
+node both add 200 1260
+node shake lfo 680 1160
+show shake
+set shake.rate 5
+set shake.depth 0.35
+node sides pan 200 1360
+
+node all voices 200 1520
+node room reverb 200 1620
+node volume volume 200 1740
+set volume.level -13
+node out audio_out 200 1860
+
+set room.mix 0.2
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out higher.freq
+wire keys.gate body_long.gate
+wire keys.gate tine_long.gate
+wire keys.velocity body_loud.a
+wire body_long.out body_loud.b
+wire keys.velocity tine_loud.a
+wire tine_long.out tine_loud.b
+wire higher.out body_tune.freq
+wire higher.out tine_tune.freq
+wire body_tune.out body.freq
+wire tine_tune.out tine.freq
+wire body_loud.out body.mod
+wire tine_loud.out tine.mod
+wire body.out body_part.a
+wire body_loud.out body_part.b
+wire tine.out tine_part.a
+wire tine_loud.out tine_part.b
+wire tine_part.out tine_level.in
+wire body_part.out both.a
+wire tine_level.out both.b
+wire both.out sides.in
+wire shake.out sides.mod
+wire sides.left expression.left
+wire expression.left_out all.left
+wire sides.right expression.right
+wire expression.right_out all.right
+
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob body.amount "Bark"
+knob tine.amount "Metal"
+knob tine.ratio "Ratio"
+knob tine_level.gain "Tine"
+knob body_long.decay "Length"
+knob shake.rate "Speed"
+knob shake.depth "Shake" range 0 1
+knob volume.level "Volume"
+
+front size 700 200
+front picture "panel_wood.jpg" 0 0 700 200
+front picture "panel_metal.jpg" 24 14 652 172
+front text "Smie Electric Piano" 44 26 220 26 20
+front text "an fm piano, with a tremolo that goes from side to side" 300 30 360 20 12
+front knob body.amount 38 70 64 100
+front knob body_long.decay 112 70 64 100
+front knob tine.amount 206 70 64 100
+front knob tine.ratio 280 70 64 100
+front knob tine_level.gain 354 70 64 100
+front knob shake.rate 448 70 64 100
+front knob shake.depth 522 70 64 100
+front knob volume.level 602 70 64 100
+front knob_picture body.amount "knob_black.png" 0
+front knob_picture body_long.decay "knob_black.png" 0
+front knob_picture tine.amount "knob_black.png" 0
+front knob_picture tine.ratio "knob_black.png" 0
+front knob_picture tine_level.gain "knob_black.png" 0
+front knob_picture shake.rate "knob_black.png" 0
+front knob_picture shake.depth "knob_black.png" 0
+front knob_picture volume.level "knob_black.png" 0

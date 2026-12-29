@@ -1,0 +1,40 @@
+smie-graph 17
+
+# two saws and a slowly moving filter. plays all the time, no notes needed
+
+plugin name        "Smie Drone"
+plugin id          "audio.skei.smie.drone"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node saw1 saw 60 60
+set saw1.freq 55
+node saw2 saw 220 60
+set saw2.freq 55.3
+node sum mix 140 140
+node sweep lfo 320 140
+set sweep.rate 0.1
+set sweep.depth 400
+node lowpass filter 140 220
+set lowpass.cutoff 600
+set lowpass.resonance 0.7
+node volume gain 140 300
+set volume.gain 0.2
+node out audio_out 140 380
+
+wire saw1.out sum.a
+wire saw2.out sum.b
+wire sum.out lowpass.in
+wire sweep.out lowpass.mod
+wire lowpass.low volume.in
+wire volume.out out.left
+
+knob saw1.freq "Pitch 1"
+knob saw2.freq "Pitch 2"
+knob lowpass.cutoff "Cutoff"
+knob lowpass.resonance "Resonance"
+knob sweep.rate "Sweep rate"
+knob sweep.depth "Sweep depth" range 0 1000
+knob volume.gain "Volume"

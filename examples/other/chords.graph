@@ -1,0 +1,44 @@
+smie-graph 1
+
+# makes no sound itself, only notes: each key plays a chord on the instrument after it.
+# turn the knobs to choose the other two notes
+
+plugin name        "Smie Chords"
+plugin id          "audio.skei.smie.chords"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+plugin voices      16
+
+node keys notes 400 0
+node one note_out 0 200
+show one
+set one.exact 1
+node two note_out 380 200
+show two
+set two.exact 1
+set two.transpose 4
+node three note_out 760 200
+show three
+set three.exact 1
+set three.transpose 7
+node wheel control 1140 0
+node wheel_out control_out 1140 200
+
+wire keys.gate one.gate
+wire keys.gate two.gate
+wire keys.gate three.gate
+wire keys.velocity one.velocity
+wire keys.pressure one.pressure
+wire keys.timbre one.timbre
+wire keys.velocity two.velocity
+wire keys.pressure two.pressure
+wire keys.timbre two.timbre
+wire keys.velocity three.velocity
+wire keys.pressure three.pressure
+wire keys.timbre three.timbre
+wire wheel.out wheel_out.value
+
+knob two.transpose "Second note"
+knob three.transpose "Third note"

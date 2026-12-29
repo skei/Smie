@@ -1,0 +1,94 @@
+smie-graph 8
+
+# a bell of a second that lasts for a minute. choose your own file in the inspector, under cloud: speech, drums or a whole song.
+# Stretch is how many times longer it is, and Window how long each piece is: short keeps the rhythm, long makes it soft
+
+plugin name        "Smie Slow"
+plugin id          "audio.skei.smie.slow"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node cloud paulstretch 160 180
+show cloud
+file cloud sound "bell.wav"
+set cloud.stretch 40
+set cloud.window 0.4
+node fade envelope 440 240
+show fade
+set fade.attack 0.4
+set fade.sustain 1
+set fade.release 2.5
+node level multiply 60 460
+node level2 multiply 260 460
+node all voices 160 580
+node volume volume 160 680
+set volume.level -9
+node out audio_out 160 800
+
+wire keys.gate cloud.gate
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out cloud.freq
+wire keys.gate fade.gate
+wire cloud.left level.a
+wire cloud.right level2.a
+wire fade.out level.b
+wire fade.out level2.b
+wire level.out expression.left
+wire expression.left_out all.left
+wire level2.out expression.right
+wire expression.right_out all.right
+wire all.left_out volume.left
+wire all.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob cloud.stretch "Stretch"
+knob cloud.window "Window"
+knob cloud.start "Start"
+knob cloud.wide "Wide"
+knob fade.attack "Attack"
+knob fade.release "Release"
+knob volume.level "Volume"

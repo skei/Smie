@@ -1,0 +1,77 @@
+smie-graph 17
+
+# listens to a drum loop, or anything else with a beat. the kicks play low bells, the bright sounds play high ones,
+# and the echo finds the beat by itself. nothing has to be in time with the song
+
+plugin name        "Smie Follow"
+plugin id          "audio.skei.smie.follow"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 300 0
+node low_hits hits 0 120
+set low_hits.high 150
+set low_hits.pause 150
+node high_hits hits 400 120
+set high_hits.low 3000
+set high_hits.pause 100
+node low_steps steps 0 300
+set low_steps.length 4
+set low_steps.step2 0.583333
+set low_steps.step3 0.25
+set low_steps.step4 0.833333
+set low_steps.depth 12
+node tune transpose 0 520
+set tune.freq 110
+node low_bell modal 0 620
+show low_bell
+set low_bell.shape 1.7
+set low_bell.ring 3
+set low_bell.hit 0.3
+node high_bell modal 400 620
+set high_bell.freq 880
+set high_bell.shape 1
+set high_bell.ring 0.6
+set high_bell.hit 0.12
+show high_bell
+node both mix 200 760
+node find beat 720 120
+show find
+node echo delay 200 900
+node again gain 420 900
+set again.gain 0.5
+node left mix 60 1080
+node right mix 320 1080
+node out audio_out 160 1220
+
+wire in.left low_hits.in
+wire in.left high_hits.in
+wire in.left find.in
+wire low_hits.gate low_steps.clock
+wire low_steps.exact tune.semitones
+wire tune.out low_bell.freq
+wire low_hits.gate low_bell.gate
+wire high_hits.gate high_bell.gate
+wire low_bell.out both.a
+wire high_bell.out both.b
+wire again.out both.c
+wire both.out echo.in
+wire find.time echo.time
+wire echo.out again.in
+wire in.left left.a
+wire both.out left.b
+wire in.right right.a
+wire echo.out right.b
+wire left.out out.left
+wire right.out out.right
+
+knob low_hits.sensitive "Kick"
+knob low_bell.hit "Low bells"
+knob low_bell.ring "Ring"
+knob high_hits.sensitive "Bright"
+knob high_bell.hit "High bells"
+knob again.gain "Echo" range 0 0.95
+knob find.slowest "Slowest beat"

@@ -1,0 +1,112 @@
+smie-graph 17
+
+# four instruments: a clarinet, a flute, a trumpet and a string with a bow. player goes from one to the next, and between them
+
+plugin name        "Smie Players"
+plugin id          "audio.skei.smie.players"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node breath envelope 0 120
+show breath
+set breath.attack 0.06
+set breath.decay 0.5
+set breath.sustain 0.85
+set breath.release 0.12
+node slow lfo 420 120
+show slow
+set slow.rate 5
+set slow.depth 0.05
+node shake add 200 340
+set shake.b 1
+node air multiply 0 440
+node reeds clarinet 0 560
+node pipes flute 160 560
+node horn brass 320 560
+node violin bowed_string 480 560
+node player select 200 700
+show player
+set player.which 1
+node all voices 200 840
+node room reverb 200 940
+node volume volume 200 1060
+set volume.level -13
+node out audio_out 200 1180
+
+wire keys.gate breath.gate
+wire breath.out air.a
+wire slow.out shake.a
+wire shake.out air.b
+wire air.out reeds.breath
+wire air.out pipes.breath
+wire air.out horn.breath
+wire air.out violin.bow
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out reeds.freq
+wire expression.out pipes.freq
+wire expression.out horn.freq
+wire expression.out violin.freq
+wire reeds.out player.a
+wire pipes.out player.b
+wire horn.out player.c
+wire violin.out player.d
+wire player.out expression.left
+wire expression.left_out all.left
+wire all.left_out room.left
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob player.which "Player"
+knob slow.depth "Vibrato" range 0 0.25
+knob pipes.jet "Jet"
+knob horn.lips "Lips"
+knob violin.pressure "Pressure"
+knob violin.place "Place"
+knob reeds.stiff "Reed"
+knob breath.attack "Attack"
+knob volume.level "Volume"

@@ -1,0 +1,106 @@
+smie-graph 17
+
+# a slow pad from a wavetable. an lfo and an envelope move through the waves. try the other sets
+
+plugin name        "Smie Waves"
+plugin id          "audio.skei.smie.waves"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node slow lfo 460 0
+show slow
+set slow.rate 0.15
+set slow.depth 0.25
+node wave wavetable 120 180
+show wave
+set wave.set 2
+set wave.position 0.4
+node higher transpose 420 180
+set higher.semitones 0.08
+node wave2 wavetable 400 300
+set wave2.set 2
+set wave2.position 0.4
+node shape envelope 620 180
+show shape
+set shape.attack 0.4
+set shape.sustain 0.8
+set shape.release 1.2
+node left_level multiply 160 480
+node right_level multiply 400 480
+node all voices 240 600
+node wide chorus 240 700
+node volume volume 240 820
+set volume.level -14
+node out audio_out 240 940
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out wave.freq
+wire expression.out higher.freq
+wire higher.out wave2.freq
+wire keys.gate shape.gate
+wire slow.out wave.move
+wire slow.out wave2.move
+wire wave.out left_level.a
+wire shape.out left_level.b
+wire wave2.out right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out wide.left
+wire all.right_out wide.right
+wire wide.left_out volume.left
+wire wide.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob wave.position "Position"
+knob wave.set "Set"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob slow.depth "Move" range 0 0.5
+knob volume.level "Volume"

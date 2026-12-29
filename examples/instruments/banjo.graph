@@ -1,0 +1,108 @@
+smie-graph 14
+
+# two strings on a skin: a banjo. with a long skin, and much buzz, it is from somewhere else
+
+plugin name        "Smie Banjo"
+plugin id          "audio.skei.smie.banjo"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node strings string_pair 200 140
+show strings
+set strings.place 0.12
+set strings.ring 3
+set strings.hard 0.8
+node both add 200 480
+node drum skin 200 580
+show drum
+set drum.freq 210
+set drum.ring 0.25
+set drum.hit 0
+set drum.bend 0
+node near blend 100 960
+show near
+set near.blend 0.6
+node far blend 340 960
+show far
+set far.blend 0.6
+node all voices 200 1100
+node room reverb 200 1200
+node volume volume 200 1320
+set volume.level -1
+node out audio_out 200 1440
+
+wire keys.gate strings.gate
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out strings.freq
+wire keys.velocity strings.pluck
+wire strings.left both.a
+wire strings.right both.b
+wire both.out drum.in
+wire strings.left near.a
+wire drum.out near.b
+wire strings.right far.a
+wire drum.out far.b
+wire near.out expression.left
+wire expression.left_out all.left
+wire far.out expression.right
+wire expression.right_out all.right
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob strings.place "Place"
+knob strings.apart "Apart"
+knob strings.hard "Pick"
+knob strings.ring "Ring"
+knob strings.buzz "Buzz"
+knob drum.freq "Skin"
+knob drum.shape "Shape"
+knob volume.level "Volume"
+knob drum.x "Across"
+knob drum.y "Down"

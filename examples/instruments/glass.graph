@@ -1,0 +1,106 @@
+smie-graph 17
+
+# a wet finger on wine glasses. with kind at 3 they are bowls that sing, and at 0 bars of metal with a bow. press harder for more of the high tones
+
+plugin name        "Smie Glass"
+plugin id          "audio.skei.smie.glass"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node hand touch 420 0 expression
+
+node finger envelope 0 120
+show finger
+set finger.attack 0.2
+set finger.decay 1
+set finger.sustain 0.8
+set finger.release 0.4
+node speed multiply 0 420
+node touch multiply 420 120
+node knock number 640 0
+show knock
+set knock.value 0.15
+set expression.vibrato 10
+node glass bowed_bar 200 560
+show glass
+set glass.kind 2
+
+node all voices 200 860
+node room reverb 200 960
+node volume volume 200 1080
+set volume.level -2
+node out audio_out 200 1200
+
+set room.time 4
+
+wire keys.gate finger.gate
+wire keys.velocity speed.a
+wire finger.out speed.b
+wire speed.out glass.speed
+wire keys.gate glass.gate
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left hand.left
+wire expression.right hand.right
+wire expression.press hand.press
+wire expression.slide hand.slide
+wire hand.left_out expression.left_out
+wire hand.right_out expression.right_out
+wire hand.pressure expression.pressure
+wire hand.moved expression.moved
+wire expression.out glass.freq
+wire keys.velocity touch.a
+wire knock.out touch.b
+wire touch.out glass.hit
+wire glass.out expression.left
+wire expression.left_out all.left
+wire glass.out expression.right
+wire expression.right_out all.right
+
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob glass.kind "Kind"
+knob glass.pressure "Pressure"
+knob glass.ring "Ring"
+knob glass.bright "Bright"
+knob finger.attack "Attack"
+knob finger.release "Release"
+knob knock.value "Knock" range 0 1
+knob volume.level "Volume"

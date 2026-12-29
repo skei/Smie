@@ -1,0 +1,62 @@
+smie-graph 16
+
+# a guitar amplifier: a drive, the sound of a speaker, and the hall it stands in. the speaker and the hall are recordings
+# of a very short sound, in sounds/. choose your own in the inspector, there are many free ones to find
+
+plugin name        "Smie Amp"
+plugin id          "audio.skei.smie.amp"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 100 0
+node both mix 100 100
+node low filter 100 200
+set low.cutoff 120
+node dirt drive 100 310
+show dirt
+set dirt.drive 8
+node speaker convolution 60 480
+show speaker
+file speaker room "speaker.wav"
+set speaker.mix 1
+node hall convolution 60 700
+show hall
+file hall room "hall.wav"
+set hall.mix 0.2
+node volume volume 60 920
+set volume.level -13
+node out audio_out 80 1040
+
+wire in.left both.a
+wire in.right both.b
+wire both.out low.in
+wire low.high dirt.in
+wire dirt.out speaker.left
+wire speaker.left_out hall.left
+wire speaker.right_out hall.right
+wire hall.left_out volume.left
+wire hall.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob low.cutoff "Bass"
+knob dirt.drive "Drive"
+knob speaker.mix "Speaker"
+knob hall.mix "Hall"
+knob volume.level "Volume"
+
+front size 480 170
+front picture "panel_metal.jpg" 0 0 480 170
+front text "Smie Amp" 20 12 200 26 20
+front knob low.cutoff 20 52 80 104
+front knob dirt.drive 110 52 80 104
+front knob speaker.mix 200 52 80 104
+front knob hall.mix 290 52 80 104
+front knob volume.level 380 52 80 104
+front knob_picture low.cutoff "knob_cream.png" 0
+front knob_picture dirt.drive "knob_cream.png" 0
+front knob_picture speaker.mix "knob_cream.png" 0
+front knob_picture hall.mix "knob_cream.png" 0
+front knob_picture volume.level "knob_cream.png" 0

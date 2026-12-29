@@ -1,0 +1,115 @@
+smie-graph 14
+
+# click in the pictures: a bass line and some drums, in time with the song. what you draw is saved in the project
+
+plugin name        "Smie Groove"
+plugin id          "audio.skei.smie.groove"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node line sequencer 0 0
+values line note 0 0 12 0 3 0 7 10 0 0 12 0 15 10 7 3
+values line on 1 1 1 0 1 0 1 1 1 1 1 0 1 1 1 1
+set line.root 36
+show line picture
+node tone saw 0 340
+node bass_env envelope 260 340
+set bass_env.attack 0.002
+set bass_env.decay 0.18
+set bass_env.sustain 0.2
+set bass_env.release 0.08
+node sweep scale 260 580
+set sweep.to_low 150
+set sweep.to_high 1800
+node bass_filter filter 0 700
+set bass_filter.cutoff 0
+node bass multiply 60 960
+node bass_level gain 60 1060
+set bass_level.gain 0.252
+
+node drums drum_grid 560 0
+values drums hit 1 0 0 0 1 0 0 0 1 0 1 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+show drums picture
+node kick_pitch envelope 520 340
+set kick_pitch.attack 0.001
+set kick_pitch.decay 0.07
+set kick_pitch.sustain 0
+set kick_pitch.release 0.07
+node kick_sweep scale 520 580
+set kick_sweep.to_high 180
+node kick_tone sine 520 720
+set kick_tone.freq 48
+node kick_env envelope 760 340
+set kick_env.attack 0.001
+set kick_env.decay 0.3
+set kick_env.sustain 0
+set kick_env.release 0.3
+node kick multiply 640 960
+node kick_level gain 640 1060
+set kick_level.gain 0.504
+node snare_env envelope 1000 340
+set snare_env.attack 0.001
+set snare_env.decay 0.15
+set snare_env.sustain 0
+set snare_env.release 0.15
+node snare_noise noise 1000 580
+node snare multiply 1000 960
+node snare_level gain 1000 1060
+set snare_level.gain 0.18
+node hat_env envelope 1240 340
+set hat_env.attack 0.001
+set hat_env.decay 0.05
+set hat_env.sustain 0
+set hat_env.release 0.05
+node hat_noise noise 1240 580
+node hat_filter filter 1240 700
+set hat_filter.cutoff 8000
+node hat multiply 1240 960
+node hat_level gain 1240 1060
+set hat_level.gain 0.18
+node low mix 340 1180
+node high mix 1120 1180
+node both mix 640 1300
+node out audio_out 640 1420
+
+wire line.freq tone.freq
+wire line.gate bass_env.gate
+wire bass_env.out sweep.in
+wire sweep.out bass_filter.cutoff
+wire tone.out bass_filter.in
+wire bass_filter.low bass.a
+wire bass_env.out bass.b
+wire bass.out bass_level.in
+wire drums.gate1 kick_pitch.gate
+wire drums.gate1 kick_env.gate
+wire kick_pitch.out kick_sweep.in
+wire kick_sweep.out kick_tone.fm
+wire kick_tone.out kick.a
+wire kick_env.out kick.b
+wire kick.out kick_level.in
+wire drums.gate2 snare_env.gate
+wire snare_noise.out snare.a
+wire snare_env.out snare.b
+wire snare.out snare_level.in
+wire drums.gate3 hat_env.gate
+wire hat_noise.out hat_filter.in
+wire hat_filter.high hat.a
+wire hat_env.out hat.b
+wire hat.out hat_level.in
+wire bass_level.out low.a
+wire kick_level.out low.b
+wire snare_level.out high.a
+wire hat_level.out high.b
+wire low.out both.a
+wire high.out both.b
+wire both.out out.left
+
+knob bass_level.gain "Bass"
+knob line.length "Bass length"
+knob bass_env.decay "Bass decay"
+knob kick_level.gain "Kick"
+knob snare_level.gain "Snare"
+knob hat_level.gain "Hat"
+knob drums.swing "Swing"

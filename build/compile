@@ -1,0 +1,81 @@
+#!/bin/bash
+
+# usage: ./compile                 builds smie-cli, smie.clap, smie.vst3 and smie
+#        ./compile install         and copies smie.clap to ~/.clap
+#        ./compile install_vst3    and copies smie.vst3 to ~/.vst3
+#        ./compile test            and runs all tests
+#
+# smie.clap and smie need SA_Toolkit2 (beside this project, or in SA_TOOLKIT), and what the toolkit needs.
+# they remember where this project is, and find the modules, graphs and configs there
+#
+# for giving away, see BUILD.md and ./release:
+#
+#   CXX=...                 another compiler
+#   RELEASE=1               don't remember any folders, and take in the libraries that many people don't have
+#   EXTRA=... LINK=...      more flags, for compiling and for linking
+
+set -e
+cd "$(dirname "$0")"
+
+CXX="${CXX:-g++}"
+if [ "$RELEASE" = "1" ]; then LINK="-static-libstdc++ -static-libgcc -s $LINK"; fi
+
+if [ "$1" = "test" ]; then EXTRA="-D_GLIBCXX_ASSERTIONS $EXTRA"; fi     # stops when it looks for something that isn't in a list
+
+FLAGS="-std=c++17 -O1 -Wall -Wextra -I../src"
+
+$CXX $FLAGS $EXTRA ../src/cli/smie_cli.cpp -o smie-cli $LINK -ldl &
+CLI=$!
+
+HOME_DIR="$(cd .. && pwd)"
+TOOLKIT="${SA_TOOLKIT:-$HOME_DIR/../SA_Toolkit2}"
+[ -d "$TOOLKIT/src" ] || { echo "can't find SA_Toolkit2 in $TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
+TOOLKIT="$(cd "$TOOLKIT" && pwd)"
+
+FLAGS="-std=gnu++17 -O2 -fPIC -fvisibility=hidden -fno-exceptions -Wall -Wno-unused -Wno-address"
+DEFINES="-DSAT_PLUGIN_CLAP -DSAT_GUI_X11 -DSAT_LIBRARY -DNDEBUG"
+DIRS=("-DSMIE_HOME_DIR=\"$HOME_DIR\"" "-DSMIE_TOOLKIT_DIR=\"$TOOLKIT\"")
+XCB="-lxcb-util -lxcb-image -lxcb-cursor -lxcb-keysyms"
+if [ "$RELEASE" = "1" ]; then
+  DIRS=()
+  XCB="-Wl,-Bstatic -lxcb-cursor -lxcb-render-util -lxcb-image -lxcb-util -lxcb-keysyms -Wl,-Bdynamic -Wl,--exclude-libs,ALL -lxcb-render -lxcb-shm"
+fi
+LIBS="$LINK $XCB -lX11 -lX11-xcb -lxcb -lxkbcommon -lGL -lGLX -ldl -lrt -lm"
+
+# the plugin is compiled once, and used in both. three compilers run at the same time
+
+$CXX $FLAGS $EXTRA -pthread -I../src -I"$TOOLKIT/src/extern" -c ../src/standalone/smie_standalone.cpp -o smie_standalone.o &
+STANDALONE=$!
+$CXX $FLAGS $EXTRA $DEFINES "${DIRS[@]}" -I../src -I"$TOOLKIT/src" -c ../src/app/smie_plugin.cpp -o smie_plugin.o
+wait $CLI
+echo "built build/smie-cli"
+wait $STANDALONE
+$CXX -shared -Wl,-Bsymbolic -pthread smie_plugin.o -o smie.clap $LIBS
+echo "built build/smie.clap"
+
+# the same library, in a directory
+
+BUNDLE="smie.vst3/Contents/$(uname -m)-linux"
+mkdir -p "$BUNDLE"
+cp smie.clap "$BUNDLE/smie.so"
+echo "built build/smie.vst3"
+
+$CXX -pthread smie_standalone.o smie_plugin.o -o smie $LIBS
+rm smie_plugin.o smie_standalone.o
+echo "built build/smie"
+
+if [ "$1" = "install" ]; then
+  mkdir -p ~/.clap
+  cp smie.clap ~/.clap/smie.clap.new
+  mv ~/.clap/smie.clap.new ~/.clap/smie.clap     # safe while a host is using the old one
+  echo "copied to ~/.clap/smie.clap"
+fi
+
+if [ "$1" = "install_vst3" ]; then
+  mkdir -p ~/".vst3/$BUNDLE"
+  cp "$BUNDLE/smie.so" ~/".vst3/$BUNDLE/smie.so.new"
+  mv ~/".vst3/$BUNDLE/smie.so.new" ~/".vst3/$BUNDLE/smie.so"
+  echo "copied to ~/.vst3/smie.vst3"
+fi
+
+if [ "$1" = "test" ]; then bash ../test/run.sh; fi

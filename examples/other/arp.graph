@@ -1,0 +1,29 @@
+smie-graph 1
+
+# makes no sound itself, only notes: hold a chord, and the instrument after it gets the keys one by one, in time with the song
+
+plugin name        "Smie Arp"
+plugin id          "audio.skei.smie.arp"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node clock clock 0 0
+show clock
+node arp arp 0 200
+show arp
+set arp.octaves 2
+node out note_out 0 420
+
+wire clock.gate arp.clock
+wire arp.freq out.freq
+wire arp.gate out.gate
+wire arp.velocity out.velocity
+
+knob clock.beats "Step"
+knob clock.length "Length"
+knob clock.swing "Swing"
+knob arp.order "Order"
+knob arp.octaves "Octaves"
+knob arp.hold "Hold"

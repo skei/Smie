@@ -1,0 +1,44 @@
+smie-graph 17
+
+# a hall that turns into a bell, and back. Size makes it larger or smaller while you listen. choose two other files in the
+# inspector, under place: other rooms, or any sound you have
+
+plugin name        "Smie Places"
+plugin id          "audio.skei.smie.places"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 60 0
+node turn lfo 340 0
+set turn.rate 0.1
+set turn.depth 0.5
+node middle add 340 170
+set middle.b 0.5
+node place convolution_move 160 280
+show place
+file place room "hall.wav"
+file place other "bell.wav"
+set place.mix 0.6
+node volume volume 160 520
+set volume.level -3
+node out audio_out 160 640
+
+wire in.left place.left
+wire in.right place.right
+wire turn.out middle.a
+wire middle.out place.to_other
+wire place.left_out volume.left
+wire place.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob turn.depth "Change" range 0 0.5
+knob turn.rate "Speed"
+knob place.size "Size"
+knob place.length "Length"
+knob place.fade "Fade"
+knob place.backwards "Backwards"
+knob place.mix "Mix"
+knob volume.level "Volume"

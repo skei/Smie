@@ -1,0 +1,49 @@
+smie-graph 17
+
+# a room where the walls breathe, and the sound walks from side to side. turn Walls up, and Heavy down, and it isn't like
+# any room you have been in
+
+plugin name        "Smie Walls"
+plugin id          "audio.skei.smie.walls"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 60 0
+node walls lfo 300 0
+set walls.rate 0.15
+set walls.depth 0.3
+node walk lfo 480 0
+set walk.rate 0.09
+set walk.depth 0.35
+node middle add 480 170
+set middle.b 0.5
+node room room 160 280
+show room
+set room.slow 0.3
+node volume volume 160 560
+set volume.level -3
+node out audio_out 160 680
+
+wire in.left room.left
+wire in.right room.right
+wire walls.out room.move
+wire walk.out middle.a
+wire middle.out room.x
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob room.width "Width"
+knob room.depth "Depth"
+knob room.height "Height"
+knob room.bounce "Bounce"
+knob room.damping "Damping"
+knob walls.depth "Walls" range 0 1
+knob walls.rate "Speed"
+knob walk.depth "Walk" range 0 0.5
+knob room.slow "Heavy"
+knob room.mix "Mix"
+knob volume.level "Volume"

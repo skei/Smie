@@ -1,0 +1,44 @@
+smie-graph 1
+
+# an effect that is played: the sound that comes in rings with the key you hit last, like singing into a piano.
+# in the DAW, send notes to the plugin from another track
+
+plugin name        "Smie Tuned"
+plugin id          "audio.skei.smie.tuned"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node key last_note 380 0
+node quiet gain 0 130
+set quiet.gain 0.1
+node ring tuned_delay 240 280
+show ring
+set ring.ring 0.8
+node wheel control 620 0
+node open scale 620 140
+set open.to_low 0.3
+set open.to_high 0
+node level gain 240 460
+set level.gain 0.6
+node dry gain 0 460
+set dry.gain 0.3
+node sum mix 120 580
+node out audio_out 120 700
+
+wire in.left quiet.in
+wire quiet.out ring.in
+wire key.freq ring.freq
+wire wheel.out open.in
+wire open.out ring.damping
+wire ring.out level.in
+wire in.left dry.in
+wire dry.out sum.a
+wire level.out sum.b
+wire sum.out out.left
+
+knob ring.ring "Ring"
+knob level.gain "Tone"
+knob dry.gain "Dry"

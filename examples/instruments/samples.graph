@@ -1,0 +1,111 @@
+smie-graph 8
+
+# two .wav files played from the keyboard: a bell, and under it a soft tone from a wavetable. choose your own files in
+# the inspector, under sampler and wavetable_file. when it is exported, the sounds are inside the plugin
+
+plugin name        "Smie Samples"
+plugin id          "audio.skei.smie.samples"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      12
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node bell sampler -180 180
+show bell
+file bell sound "bell.wav"
+node slow lfo 420 60
+set slow.rate 0.2
+set slow.depth 0.4
+node growl wavetable_file 260 220
+show growl
+file growl waves "growl.wav"
+set growl.position 0.4
+node soft filter 260 420
+set soft.cutoff 1200
+node shape envelope 560 220
+show shape
+set shape.attack 0.3
+set shape.sustain 0.7
+set shape.release 1
+node quiet multiply 260 540
+node less gain 260 620
+set less.gain 0.35
+node both mix 100 720
+node level multiply 100 820
+node fade envelope 420 700
+set fade.attack 0.001
+set fade.sustain 1
+set fade.release 1
+node all voices 100 920
+node volume volume 100 1020
+set volume.level -9
+node out audio_out 100 1140
+
+wire keys.gate bell.gate
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out bell.freq
+wire expression.out growl.freq
+wire slow.out growl.move
+wire growl.out soft.in
+wire soft.low quiet.a
+wire keys.gate shape.gate
+wire shape.out quiet.b
+wire quiet.out less.in
+wire bell.left both.a
+wire less.out both.b
+wire both.out level.a
+wire keys.gate fade.gate
+wire fade.out level.b
+wire level.out expression.left
+wire expression.left_out all.left
+wire all.left_out volume.left
+wire all.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob growl.position "Growl"
+knob less.gain "Soft"
+knob soft.cutoff "Filter"
+knob fade.release "Release"
+knob volume.level "Volume"

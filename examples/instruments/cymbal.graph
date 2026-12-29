@@ -1,0 +1,68 @@
+smie-graph 2
+
+# a cymbal with a bow. hold a key and wait: it begins with almost nothing, and then it screams. turn pressure and speed slowly while it plays,
+# and it jumps from one tone to another
+
+plugin name        "Smie Cymbal"
+plugin id          "audio.skei.smie.cymbal"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 0
+node arm envelope 0 120
+show arm
+set arm.attack 2
+set arm.decay 2
+set arm.sustain 0.8
+set arm.release 0.3
+node speed gain 0 380
+show speed
+set speed.gain 0.7
+node hair bow 0 500
+show hair
+set hair.pressure 0.35
+node deeper transpose 340 120
+show deeper
+set deeper.semitones 0
+node metal cymbal 200 640
+show metal
+set metal.freq 300
+set metal.spread 0.5
+set metal.ring 6
+set metal.hit 0
+node still dc_blocker 200 900
+node all voices 200 980
+node room reverb 200 1080
+show room
+node volume volume 200 1320
+set volume.level -11
+node out audio_out 200 1420
+
+wire keys.gate arm.gate
+wire arm.out speed.in
+wire speed.out hair.speed
+wire metal.out hair.string
+wire hair.out metal.in
+wire keys.freq deeper.freq
+wire deeper.out metal.freq
+wire metal.out still.in
+wire still.out all.left
+wire all.left_out room.left
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob speed.gain "Speed"
+knob hair.pressure "Pressure"
+knob hair.rough "Rough"
+knob deeper.semitones "Size"
+knob metal.spread "Spread"
+knob metal.ring "Ring"
+knob metal.bright "Bright"
+knob arm.attack "Attack"
+knob volume.level "Volume"

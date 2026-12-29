@@ -1,0 +1,48 @@
+smie-graph 2
+
+# cuts up what comes in, in time with the song, sends it through an old tape, and spreads it out in small pieces. try it on drums
+
+plugin name        "Smie Glitch"
+plugin id          "audio.skei.smie.glitch"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 60 20
+node stutter stutter 60 110
+set stutter.chance 0.4
+show stutter
+node tape tape 60 270
+set tape.wow 0.2
+set tape.flutter 0.2
+set tape.drive 2
+show tape
+node cloud grains 60 420
+set cloud.time 0.25
+set cloud.size 120
+set cloud.pitch 12
+set cloud.spray 0.2
+set cloud.mix 0.2
+show cloud
+node out audio_out 60 580
+
+wire in.left stutter.left
+wire in.right stutter.right
+wire stutter.left_out tape.left
+wire stutter.right_out tape.right
+wire tape.left_out cloud.left
+wire tape.right_out cloud.right
+wire cloud.left_out out.left
+wire cloud.right_out out.right
+
+knob stutter.now "Now"
+knob stutter.chance "Chance"
+knob stutter.repeats "Repeats"
+knob stutter.reverse "Reverse"
+knob stutter.pattern "Pattern"
+knob tape.drive "Tape"
+knob tape.wow "Wobble"
+knob cloud.mix "Cloud"
+knob cloud.freeze "Freeze"

@@ -1,0 +1,37 @@
+smie-graph 16
+
+# a limiter to drag in: the line is the limit, and the sound itself is how loud it goes in
+
+plugin name        "Smie Limiter"
+plugin id          "audio.skei.smie.limiter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node wall limiter 0 140
+show wall picture
+node out audio_out 20 460
+
+wire in.left wall.left
+wire in.right wall.right
+wire wall.left_out out.left
+wire wall.right_out out.right
+
+knob wall.gain "Gain"
+knob wall.limit "Limit"
+knob wall.release "Release"
+
+preset "Only the peaks" wall.gain 0 wall.limit -0.3 wall.release 80
+preset "Louder" wall.gain 6 wall.limit -0.3 wall.release 80
+preset "Much too loud" wall.gain 18 wall.limit -1 wall.release 30
+
+front size 640 440
+front text "Smie Limiter" 20 8 240 34 24
+front text "drag the line and the sound" 21 43 380 18 12
+front presets 440 18 180 26
+front view wall 20 70 600 260
+front knob wall.gain 80 342 80 90
+front knob wall.limit 280 342 80 90
+front knob wall.release 480 342 80 90

@@ -1,0 +1,114 @@
+smie-graph 17
+
+# a saxophone with a bottle under it, an octave lower. the reed moves slowly along the pipe
+
+plugin name        "Smie Saxophone"
+plugin id          "audio.skei.smie.saxophone"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node breath envelope 0 120
+show breath
+set breath.attack 0.04
+set breath.decay 0.3
+set breath.sustain 0.8
+set breath.release 0.1
+node lower transpose 420 120
+show lower
+set lower.semitones -12
+node slow lfo 420 260
+show slow
+set slow.rate 0.2
+set slow.depth 0.06
+node reed number 640 260
+show reed
+set reed.value 0.4
+node middle add 420 460
+node pipe saxophone 0 400
+show pipe
+node glass bottle 200 600
+show glass
+node under gain 200 800
+show under
+set under.gain 0.4
+node both add 100 900
+node all voices 200 1000
+node room reverb 200 1100
+node volume volume 200 1220
+set volume.level -12
+node out audio_out 200 1340
+
+wire keys.gate breath.gate
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out pipe.freq
+wire expression.out lower.freq
+wire lower.out glass.freq
+wire slow.out middle.a
+wire reed.out middle.b
+wire middle.out pipe.place
+wire breath.out pipe.breath
+wire breath.out glass.breath
+wire pipe.out both.a
+wire glass.out under.in
+wire under.out both.b
+wire both.out expression.left
+wire expression.left_out all.left
+wire both.out expression.right
+wire expression.right_out all.right
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob reed.value "Reed" range 0 1
+knob slow.depth "Moves" range 0 0.2
+knob pipe.stiff "Stiff"
+knob pipe.bright "Bright"
+knob pipe.noise "Air"
+knob under.gain "Bottle"
+knob volume.level "Volume"

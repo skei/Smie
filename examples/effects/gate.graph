@@ -1,0 +1,41 @@
+smie-graph 16
+
+# a gate to drag in: the threshold is the line on top of the sound, and beside it is the shape of how it opens and closes
+
+plugin name        "Smie Gate"
+plugin id          "audio.skei.smie.gate"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node door gate 0 140
+show door picture
+node out audio_out 20 460
+
+wire in.left door.left
+wire in.right door.right
+wire door.left_out out.left
+wire door.right_out out.right
+
+knob door.threshold "Threshold"
+knob door.attack "Attack"
+knob door.hold "Hold"
+knob door.release "Release"
+knob door.closed "Closed"
+
+preset "Takes away noise" door.threshold -45 door.attack 1 door.hold 80 door.release 250 door.closed -30
+preset "Short drums" door.threshold -22 door.attack 0.1 door.hold 40 door.release 60 door.closed -80
+preset "Slow and soft" door.threshold -35 door.attack 20 door.hold 150 door.release 900 door.closed -20
+
+front size 640 440
+front text "Smie Gate" 20 8 240 34 24
+front text "drag the line, and the corners of the shape" 21 43 380 18 12
+front presets 440 18 180 26
+front view door 20 70 600 260
+front knob door.threshold 40 342 80 90
+front knob door.attack 160 342 80 90
+front knob door.hold 280 342 80 90
+front knob door.release 400 342 80 90
+front knob door.closed 520 342 80 90

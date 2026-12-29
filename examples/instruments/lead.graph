@@ -1,0 +1,108 @@
+smie-graph 17
+
+# a lead that plays one note at a time. hold a key and press another: the pitch glides, and the envelopes go on
+
+plugin name        "Smie Lead"
+plugin id          "audio.skei.smie.lead"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        legato
+
+node keys notes 150 -150
+show keys
+set keys.glide 0.15
+
+node expression container -80 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node saw1 saw 0 130
+node octave transpose 130 120
+show octave
+set octave.semitones -12
+node saw2 saw 130 250
+node both mix 40 330
+node sweep envelope 330 120
+show sweep
+set sweep.attack 0.01
+set sweep.decay 0.8
+set sweep.sustain 0.3
+node how_much amount 330 270
+show how_much
+set how_much.amount 3000
+node lowpass filter 60 420
+show lowpass
+set lowpass.cutoff 400
+set lowpass.resonance 0.6
+node loudness envelope 330 390
+show loudness
+set loudness.sustain 0.8
+set loudness.release 0.2
+node vca multiply 200 560
+node volume gain 200 640
+show volume
+node level meter 200 760
+show level
+set volume.gain 0.3
+node out audio_out 200 850
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out saw1.freq
+wire expression.out octave.freq
+wire octave.out saw2.freq
+wire saw1.out both.a
+wire saw2.out both.b
+wire both.out lowpass.in
+wire keys.gate sweep.gate
+wire sweep.out how_much.in
+wire how_much.out lowpass.mod
+wire keys.gate loudness.gate
+wire lowpass.low vca.a
+wire loudness.out vca.b
+wire vca.out expression.left
+wire expression.left_out volume.in
+wire volume.out level.in
+wire level.out out.left
+
+knob keys.glide "Glide"
+knob lowpass.cutoff "Cutoff"
+knob lowpass.resonance "Resonance"
+knob how_much.amount "Sweep" range 0 8000
+knob sweep.decay "Sweep time"
+knob loudness.release "Release"
+knob volume.gain "Volume"

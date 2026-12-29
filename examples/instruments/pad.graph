@@ -1,0 +1,243 @@
+smie-graph 17
+
+# a big, warm pad: seven saws for each note, a lower triangle, the ladder filter, then chorus and reverb. hold a chord
+
+plugin name        "Smie Pad"
+plugin id          "audio.skei.smie.pad"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+
+node keys notes 240 -150
+
+node expression container 10 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node big saws 80 130
+show big
+set big.detune 0.2
+set big.width 0.8
+node octave transpose 400 130
+set octave.semitones -12
+node low triangle 400 210
+node low_level gain 400 290
+show low_level
+set low_level.gain 0.6
+node sum_left mix 40 400
+node sum_right mix 220 400
+
+node sweep envelope 640 130
+show sweep
+set sweep.attack 0.6
+set sweep.decay 3
+set sweep.sustain 0.4
+set sweep.release 1.5
+node how_much amount 640 290
+show how_much
+set how_much.amount 1200
+node drift lfo 860 130
+show drift
+set drift.rate 0.15
+set drift.depth 150
+node move mix 640 420
+
+node filter container 100 510
+show filter
+pin filter in signal left
+pin filter in signal right
+pin filter in param cutoff = 1000 min 20 max 18000 unit Hz scale log
+pin filter in param resonance = 0.3 min 0 max 1
+pin filter in param drive = 1 min 0.25 max 8 scale log
+pin filter in signal mod
+pin filter out signal left_out
+pin filter out signal right_out
+set filter.cutoff 600
+set filter.resonance 0.25
+set filter.drive 0.5
+node ladder_left ladder 0 0 filter
+node ladder_right ladder 220 0 filter
+
+node loudness envelope 480 510
+show loudness
+set loudness.attack 0.4
+set loudness.decay 1
+set loudness.sustain 0.8
+set loudness.release 1.2
+node touch multiply 480 680
+node vca_left multiply 60 760
+node vca_right multiply 240 760
+node all voices 150 840
+
+node wide chorus 120 930
+show wide
+set wide.rate 0.3
+set wide.depth 0.5
+set wide.mix 0.5
+node room reverb 120 1070
+show room
+set room.size 0.8
+set room.time 4
+set room.damping 0.5
+set room.mix 0.35
+node loud volume 120 1210
+show loud
+set loud.level -4
+node wave scope 420 1290
+show wave
+set wave.time 30
+node sound spectrum 420 1500
+show sound
+node shape history 700 640
+show shape
+set shape.time 8
+node out audio_out 120 1700
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out big.freq
+wire expression.out octave.freq
+wire octave.out low.freq
+wire low.out low_level.in
+wire big.left sum_left.a
+wire low_level.out sum_left.b
+wire big.right sum_right.a
+wire low_level.out sum_right.b
+
+wire keys.gate sweep.gate
+wire sweep.out how_much.in
+wire how_much.out move.a
+wire drift.out move.b
+
+wire sum_left.out filter.left
+wire sum_right.out filter.right
+wire move.out filter.mod
+wire filter.left ladder_left.in
+wire filter.right ladder_right.in
+wire filter.cutoff ladder_left.cutoff
+wire filter.cutoff ladder_right.cutoff
+wire filter.resonance ladder_left.resonance
+wire filter.resonance ladder_right.resonance
+wire filter.drive ladder_left.drive
+wire filter.drive ladder_right.drive
+wire filter.mod ladder_left.mod
+wire filter.mod ladder_right.mod
+wire ladder_left.out filter.left_out
+wire ladder_right.out filter.right_out
+
+wire keys.gate loudness.gate
+wire loudness.out touch.a
+wire loudness.out shape.in
+wire keys.velocity touch.b
+wire filter.left_out vca_left.a
+wire touch.out vca_left.b
+wire filter.right_out vca_right.a
+wire touch.out vca_right.b
+wire vca_left.out expression.left
+wire expression.left_out all.left
+wire vca_right.out expression.right
+wire expression.right_out all.right
+
+wire all.left_out wide.left
+wire all.right_out wide.right
+wire wide.left_out room.left
+wire wide.right_out room.right
+wire room.left_out loud.left
+wire room.right_out loud.right
+wire loud.left_out wave.in
+wire wave.out sound.in
+wire loud.left_out out.left
+wire loud.right_out out.right
+
+knob big.detune "Detune"
+knob big.width "Width"
+knob low_level.gain "Low"
+knob filter.cutoff "Cutoff"
+knob filter.resonance "Resonance"
+knob filter.drive "Drive"
+knob how_much.amount "Sweep" range 0 6000
+knob sweep.attack "Sweep up"
+knob sweep.decay "Sweep down"
+knob drift.depth "Drift" range 0 600
+knob loudness.attack "Attack"
+knob loudness.sustain "Sustain"
+knob loudness.release "Release"
+knob wide.mix "Chorus"
+knob room.time "Reverb time"
+knob room.mix "Reverb"
+knob loud.level "Volume"
+
+# the knobs, under a name. they are in the list of presets in the DAW
+
+preset "Warm pad" big.detune 0.2 big.width 0.8 low_level.gain 0.6 filter.cutoff 600 filter.resonance 0.25 filter.drive 0.5 how_much.amount 1200 sweep.attack 0.6 sweep.decay 3 drift.depth 150 loudness.attack 0.4 loudness.sustain 0.8 loudness.release 1.2 wide.mix 0.5 room.time 4 room.mix 0.35 loud.level -4
+preset "Dark clouds" big.detune 0.35 big.width 1 low_level.gain 0.9 filter.cutoff 220 filter.resonance 0.45 filter.drive 1 how_much.amount 500 sweep.attack 2.5 sweep.decay 6 drift.depth 90 loudness.attack 1.8 loudness.sustain 0.9 loudness.release 3.5 wide.mix 0.6 room.time 12 room.mix 0.55 loud.level -9
+preset "Plucked glass" big.detune 0.08 big.width 0.6 low_level.gain 0.2 filter.cutoff 900 filter.resonance 0.55 filter.drive 0.5 how_much.amount 3500 sweep.attack 0.002 sweep.decay 0.35 drift.depth 20 loudness.attack 0.004 loudness.sustain 0 loudness.release 0.6 wide.mix 0.3 room.time 3 room.mix 0.3 loud.level 3
+preset "Brass" big.detune 0.15 big.width 0.5 low_level.gain 0.4 filter.cutoff 350 filter.resonance 0.15 filter.drive 2 how_much.amount 2600 sweep.attack 0.08 sweep.decay 0.8 drift.depth 10 loudness.attack 0.04 loudness.sustain 0.85 loudness.release 0.2 wide.mix 0.15 room.time 1.5 room.mix 0.15 loud.level -10
+
+# what it looks like as a plugin
+
+front size 700 460
+front text "Smie Pad" 20 10 140 34 26
+front text "seven saws, a triangle and a ladder" 170 20 230 20 12
+front presets 480 14 200 26
+front view wave 20 55 210 100
+front view sound 245 55 210 100
+front view shape 470 55 210 100
+front box "Saws" 20 170 220 120
+front box "Filter" 250 170 220 120
+front box "Movement" 480 170 200 120
+front box "Amount" 20 300 150 120
+front box "Loudness" 180 300 220 120
+front box "Space" 410 300 190 125
+front text "made with Smie" 590 432 100 18 11
+front knob big.detune 25 194 70 90
+front knob big.width 95 194 70 90
+front knob low_level.gain 165 194 70 90
+front knob filter.cutoff 255 194 70 90
+front knob filter.resonance 325 194 70 90
+front knob filter.drive 395 194 70 90
+front knob sweep.attack 510 194 70 90
+front knob sweep.decay 580 194 70 90
+front knob how_much.amount 25 324 70 90
+front knob drift.depth 95 324 70 90
+front knob loudness.attack 185 324 70 90
+front knob loudness.sustain 255 324 70 90
+front knob loudness.release 325 324 70 90
+front knob wide.mix 420 318 170 34 slider
+front knob room.time 420 352 170 34 slider
+front knob room.mix 420 386 170 34 slider
+front knob loud.level 610 300 70 120

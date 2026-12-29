@@ -1,0 +1,29 @@
+smie-graph 2
+
+# the warm filter, for left and right at once, with the same knobs
+
+node stereo_ladder container 0 0
+show stereo_ladder
+pin stereo_ladder in signal left
+pin stereo_ladder in signal right
+pin stereo_ladder in param cutoff = 1000 min 20 max 18000 unit Hz scale log
+pin stereo_ladder in param resonance = 0.3 min 0 max 1
+pin stereo_ladder in param drive = 1 min 0.25 max 8 scale log
+pin stereo_ladder in signal mod
+pin stereo_ladder out signal left_out
+pin stereo_ladder out signal right_out
+node ladder_left ladder 0 0 stereo_ladder
+node ladder_right ladder 220 0 stereo_ladder
+
+wire stereo_ladder.left ladder_left.in
+wire stereo_ladder.right ladder_right.in
+wire stereo_ladder.cutoff ladder_left.cutoff
+wire stereo_ladder.cutoff ladder_right.cutoff
+wire stereo_ladder.resonance ladder_left.resonance
+wire stereo_ladder.resonance ladder_right.resonance
+wire stereo_ladder.drive ladder_left.drive
+wire stereo_ladder.drive ladder_right.drive
+wire stereo_ladder.mod ladder_left.mod
+wire stereo_ladder.mod ladder_right.mod
+wire ladder_left.out stereo_ladder.left_out
+wire ladder_right.out stereo_ladder.right_out

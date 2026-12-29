@@ -1,0 +1,103 @@
+smie-graph 1
+
+# three drums on three keys: 36 (C) is the kick, 38 (D) the snare and 42 (F#) the hat.
+# the snare and the hat come out of outputs 2 and 3, so the DAW can treat them separately
+
+plugin name        "Smie Drums"
+plugin id          "audio.skei.smie.drums"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+
+node keys notes 500 0
+
+node kick_key key_range 0 120
+set kick_key.low 36
+set kick_key.high 36
+node kick_pitch envelope 0 260
+set kick_pitch.attack 0.001
+set kick_pitch.decay 0.07
+set kick_pitch.sustain 0
+set kick_pitch.release 0.07
+node kick_sweep scale 0 420
+set kick_sweep.to_high 180
+node kick_tone sine 0 560
+set kick_tone.freq 48
+node kick_env envelope 240 260
+set kick_env.attack 0.001
+set kick_env.decay 0.5
+set kick_env.sustain 0
+set kick_env.release 0.4
+node kick multiply 120 680
+node kick_level gain 120 780
+set kick_level.gain 0.8
+node out audio_out 120 900
+
+node snare_key key_range 520 120
+set snare_key.low 38
+set snare_key.high 38
+node snare_env envelope 520 260
+set snare_env.attack 0.001
+set snare_env.decay 0.2
+set snare_env.sustain 0
+set snare_env.release 0.2
+node snare_noise noise 760 260
+node snare_tone sine 760 340
+set snare_tone.freq 190
+node snare_mix mix 760 440
+node snare multiply 580 680
+node snare_level gain 580 780
+set snare_level.gain 0.35
+node snare_out extra_out 580 900
+set snare_out.number 2
+
+node hat_key key_range 940 120
+set hat_key.low 42
+set hat_key.high 42
+node hat_env envelope 940 260
+set hat_env.attack 0.001
+set hat_env.decay 0.08
+set hat_env.sustain 0
+set hat_env.release 0.08
+node hat_noise noise 1180 260
+node hat_filter filter 1180 420
+set hat_filter.cutoff 8000
+node hat multiply 1000 680
+node hat_level gain 1000 780
+set hat_level.gain 0.4
+node hat_out extra_out 1000 900
+set hat_out.number 3
+
+wire keys.gate kick_key.gate
+wire keys.gate snare_key.gate
+wire keys.gate hat_key.gate
+wire kick_key.out kick_pitch.gate
+wire kick_key.out kick_env.gate
+wire kick_pitch.out kick_sweep.in
+wire kick_sweep.out kick_tone.fm
+wire kick_tone.out kick.a
+wire kick_env.out kick.b
+wire kick.out kick_level.in
+wire kick_level.out out.left
+wire snare_key.out snare_env.gate
+wire snare_noise.out snare_mix.a
+wire snare_tone.out snare_mix.b
+wire snare_mix.out snare.a
+wire snare_env.out snare.b
+wire snare.out snare_level.in
+wire snare_level.out snare_out.left
+wire hat_key.out hat_env.gate
+wire hat_noise.out hat_filter.in
+wire hat_filter.high hat.a
+wire hat_env.out hat.b
+wire hat.out hat_level.in
+wire hat_level.out hat_out.left
+
+knob kick_level.gain "Kick"
+knob kick_env.decay "Kick decay"
+knob snare_level.gain "Snare"
+knob snare_env.decay "Snare decay"
+knob hat_level.gain "Hat"
+knob hat_env.decay "Hat decay"

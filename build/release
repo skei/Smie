@@ -1,0 +1,66 @@
+#!/bin/bash
+
+# makes smie-<version>-linux-<machine>.zip of what ./compile has made, ready to give away. see BUILD.md
+
+set -e
+cd "$(dirname "$0")/.."
+
+TOOLKIT="${SA_TOOLKIT:-$PWD/../SA_Toolkit2}"
+[ -f "$TOOLKIT/src/sat.h" ] || { echo "can't find SA_Toolkit2 in $TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
+TOOLKIT="$(cd "$TOOLKIT" && pwd -P)"
+for file in smie smie-cli smie.clap smie.vst3; do [ -e "build/$file" ] || { echo "build/$file isn't there. run ./compile first"; exit 1; }; done
+for file in build/smie build/smie-cli build/smie.clap; do
+  if grep -qF "$PWD" "$file"; then echo "$file remembers this folder. build it with RELEASE=1 ./compile"; exit 1; fi
+done
+
+TEMP="$(mktemp -d)"
+trap 'rm -rf "$TEMP"' EXIT
+VERSION="$(grep "define SMIE_VERSION" src/core/smie_version.h | cut -d'"' -f2)"
+NAME="smie-$VERSION"
+OUT="$TEMP/$NAME"
+mkdir -p "$OUT/build" "$OUT/src" "$OUT/docs" "$OUT/toolkit"
+
+cp -r build/smie build/smie-cli build/smie.clap build/smie.vst3 "$OUT/build/"
+cp -r configs containers examples extensions modules pictures sounds templates themes README.md BUILD.md LICENSE licenses.txt install.sh info.sh "$OUT/"
+cp -r src/api src/core src/front src/vst3 "$OUT/src/"
+mkdir -p "$OUT/src/app"
+cp src/app/smie_keyboard.h "$OUT/src/app/"
+cp -r docs/*.md docs/pictures "$OUT/docs/"               # not docs/internal
+rm -f "$OUT"/configs/skei.cfg
+
+# only the files in the toolkit that exported plugins use. two graphs, because notes and effects aren't the same
+
+for name in pad echo chords; do
+  build/smie-cli export examples/*/"$name.graph" --no-build --toolkit "$TOOLKIT" --out "$TEMP/$name" > /dev/null
+  for gui in SAT_GUI_X11 SAT_NO_GUI; do                    # with a window, and without (GUI=0 ./build.sh)
+    (cd "$TEMP/$name" && g++ -std=gnu++17 -DSAT_PLUGIN_CLAP -D$gui -DSAT_LIBRARY -DNDEBUG -I. -I"$TOOLKIT/src" -M plugin.cpp)
+  done
+done | tr ' \\' '\n\n' | grep "^$TOOLKIT/" | xargs -n 1 realpath | sort -u > "$TEMP/files"
+while read -r file; do
+  to="$OUT/toolkit/${file#"$TOOLKIT"/}"
+  mkdir -p "$(dirname "$to")"
+  cp "$file" "$to"
+done < "$TEMP/files"
+cp "$TOOLKIT/license.txt" "$OUT/toolkit/"
+
+# everything from others must be in licenses.txt
+
+for name in $(ls "$OUT/toolkit/src/extern" "$OUT/toolkit/data/fonts" | grep -v ":"); do
+  case "$name" in cameron314) name="concurrentqueue" ;; sogl) name="simple-opengl-loader" ;; stb) name="stb_image" ;; esac
+  grep -qi "^$name" licenses.txt || { echo "licenses.txt says nothing about $name"; exit 1; }
+done
+
+# gcc 9 and 10 can't read three of the lists in the toolkit, where a text has a name in front of it. there is another way
+# to write them there already, for windows. this only changes the copy
+
+for name in parameter audio_port note_port; do
+  sed -i 's/^\( *\)#ifdef SAT_WIN32/\1#if defined(SAT_WIN32) || (__GNUC__ < 11)/' "$OUT/toolkit/src/plugin/sat_$name.h"
+done
+
+ZIP="$PWD/build/$NAME-linux-$(uname -m).zip"
+rm -f "$ZIP"
+(cd "$TEMP" && zip -qr "$ZIP" "$NAME")
+echo "built $ZIP, $(du -h "$ZIP" | cut -f1), with $(wc -l < "$TEMP/files") files from the toolkit"
+for file in smie smie-cli smie.clap; do
+  echo "build/$file needs $(objdump -T "build/$file" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1) or newer"
+done

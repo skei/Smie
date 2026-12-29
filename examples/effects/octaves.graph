@@ -1,0 +1,70 @@
+smie-graph 16
+
+# two things to turn up or down in any sound: the hits against the rest, and nine octaves to drag in. try it on drums
+
+plugin name        "Smie Octaves"
+plugin id          "audio.skei.smie.octaves"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split split_hits 0 60
+show split main
+node hits volume 0 250
+show hits main
+node rest volume 260 250
+show rest main
+node sum_l add 0 420
+node sum_r add 260 420
+node tone octaves 0 500
+show tone picture
+node out audio_out 0 790
+
+wire in.left split.left
+wire in.right split.right
+wire split.left_hits hits.left
+wire split.right_hits hits.right
+wire split.left_rest rest.left
+wire split.right_rest rest.right
+wire hits.left_out sum_l.a
+wire rest.left_out sum_l.b
+wire hits.right_out sum_r.a
+wire rest.right_out sum_r.b
+wire sum_l.out tone.left
+wire sum_r.out tone.right
+wire tone.left_out out.left
+wire tone.right_out out.right
+
+knob hits.level "Hits"
+knob rest.level "Rest"
+knob split.sense "Sense"
+knob split.length "Length"
+knob tone.sub "Sub"
+knob tone.bass "Bass"
+knob tone.low "Low"
+knob tone.body "Body"
+knob tone.middle "Middle"
+knob tone.upper "Upper"
+knob tone.bright "Bright"
+knob tone.sharp "Sharp"
+knob tone.air "Air"
+knob tone.clean "Clean"
+
+preset "As it was" hits.level 0 rest.level 0 split.sense 0.5 split.length 60 tone.sub 0 tone.bass 0 tone.low 0 tone.body 0 tone.middle 0 tone.upper 0 tone.bright 0 tone.sharp 0 tone.air 0 tone.clean -100
+preset "Only the hits" hits.level 0 rest.level -60 split.sense 0.6 split.length 60 tone.sub 0 tone.bass 0 tone.low 0 tone.body 0 tone.middle 0 tone.upper 0 tone.bright 0 tone.sharp 0 tone.air 0 tone.clean -100
+preset "No hits" hits.level -60 rest.level 0 split.sense 0.7 split.length 100 tone.sub 0 tone.bass 0 tone.low 0 tone.body 0 tone.middle 0 tone.upper 0 tone.bright 0 tone.sharp 0 tone.air 0 tone.clean -100
+preset "Every second octave" hits.level 0 rest.level 0 split.sense 0.5 split.length 60 tone.sub 3 tone.bass -60 tone.low 3 tone.body -60 tone.middle 3 tone.upper -60 tone.bright 3 tone.sharp -60 tone.air 3 tone.clean -100
+preset "Less room" hits.level 2 rest.level -9 split.sense 0.7 split.length 90 tone.sub 0 tone.bass 0 tone.low 0 tone.body 0 tone.middle 0 tone.upper 0 tone.bright 0 tone.sharp 0 tone.air 0 tone.clean -60
+
+front size 640 440
+front text "Smie Octaves" 20 8 240 34 24
+front text "drag in the picture, or turn the hits up and the rest down" 21 43 400 18 12
+front presets 440 18 180 26
+front view tone 20 70 490 350
+front knob hits.level 530 70 90 80
+front knob rest.level 530 156 90 80
+front knob split.sense 530 242 90 80
+front knob tone.clean 530 328 90 80

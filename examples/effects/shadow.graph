@@ -1,0 +1,85 @@
+smie-graph 17
+
+# sing or speak into it, and somebody sings together with you: saws that follow your pitch, with the shape of your mouth. your own
+# voice can get a smaller or larger head, or become a whisper. steady is how long a leap must last, and 0 is for yodeling. nothing is late, so it can be used on a stage
+
+plugin name        "Smie Shadow"
+plugin id          "audio.skei.smie.shadow"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node hear pitch 260 0
+node hz show_value 500 0
+show hz picture
+node slow smooth 260 130
+set slow.time 15
+node up transpose 260 230
+set up.semitones -12
+node tone saws 260 340
+set tone.detune 0.12
+set tone.width 0
+node mouth voice_shape 200 460
+show mouth main
+node own voice_size -120 460
+show own main
+node you volume -120 680
+show you main
+set you.level -3
+node shadow volume 200 680
+show shadow main
+set shadow.level -3
+node sum mix 60 850
+node out audio_out 60 960
+
+wire in.left hear.in
+wire hear.freq hz.in
+wire hear.freq slow.in
+wire slow.out up.freq
+wire up.out tone.freq
+wire tone.left mouth.tone
+wire in.left mouth.speech
+wire in.left own.in
+wire own.out you.left
+wire mouth.out shadow.left
+wire you.left_out sum.a
+wire shadow.left_out sum.b
+wire sum.out out.left
+
+knob up.semitones "Interval" show whole
+knob shadow.level "Shadow"
+knob mouth.size "Its head"
+knob mouth.hiss "Hiss"
+knob mouth.hold "Hold"
+knob tone.detune "How many"
+knob you.level "You"
+knob own.size "Your head"
+knob own.whisper "Whisper"
+knob hear.steady "Steady"
+
+preset "An octave below" up.semitones -12 shadow.level -3 mouth.size 0 mouth.hiss 0.5 mouth.hold 0 tone.detune 0.12 you.level -3 own.size 0 own.whisper 0
+preset "A giant" up.semitones -12 shadow.level 0 mouth.size -5 mouth.hiss 0.3 mouth.hold 0 tone.detune 0.05 you.level -60 own.size 0 own.whisper 0
+preset "Two sisters" up.semitones 7 shadow.level -6 mouth.size 3 mouth.hiss 0.3 mouth.hold 0 tone.detune 0.2 you.level -3 own.size 2 own.whisper 0
+preset "Only a whisper" up.semitones -12 shadow.level -60 mouth.size 0 mouth.hiss 0.5 mouth.hold 0 tone.detune 0.12 you.level 0 own.size 0 own.whisper 1
+preset "Small head" up.semitones -12 shadow.level -60 mouth.size 0 mouth.hiss 0.5 mouth.hold 0 tone.detune 0.12 you.level 0 own.size 6 own.whisper 0
+
+front size 640 440
+front text "Smie Shadow" 20 8 240 34 24
+front text "sing, and somebody sings with you" 21 43 380 18 12
+front presets 440 18 180 26
+front view mouth 20 70 450 160
+front view hz 490 70 130 160
+front knob up.semitones 20 245 90 85
+front knob shadow.level 120 245 90 85
+front knob mouth.size 220 245 90 85
+front knob mouth.hiss 320 245 90 85
+front knob tone.detune 420 245 90 85
+front knob mouth.hold 520 245 90 85
+front knob you.level 20 340 90 85
+front knob own.size 120 340 90 85
+front knob own.whisper 220 340 90 85
+front knob hear.steady 320 340 90 85
+front view own 430 345 190 80

@@ -1,0 +1,121 @@
+smie-graph 17
+
+# a synth with 8 voices: two saws and a filter for each note, then one echo for all of them
+
+plugin name        "Smie Synth Example"
+plugin id          "audio.skei.smie.synth_example"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+
+node keys notes 200 -150
+
+node expression container -30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node tune2 transpose 200 80
+set tune2.cents 8
+node saw1 saw 40 160
+node saw2 saw 180 160
+node both mix 80 240
+node sweep envelope 320 160
+set sweep.attack 0.002
+set sweep.decay 0.6
+set sweep.sustain 0.2
+set sweep.release 0.4
+node how_much amount 320 240
+set how_much.amount 4000
+node lowpass filter 160 330
+set lowpass.cutoff 300
+set lowpass.resonance 0.4
+node loudness envelope 600 160
+set loudness.attack 0.003
+set loudness.decay 1
+set loudness.sustain 0.7
+set loudness.release 0.3
+node touch multiply 600 240
+node vca multiply 320 410
+node all voices 320 490
+
+node before mix 320 570
+node echo delay 520 570
+set echo.time 0.35
+node feedback gain 520 650
+set feedback.gain 0.35
+node volume gain 320 650
+set volume.gain 0.12
+node out audio_out 320 730
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out saw1.freq
+wire expression.out tune2.freq
+wire tune2.out saw2.freq
+wire saw1.out both.a
+wire saw2.out both.b
+wire both.out lowpass.in
+wire keys.gate sweep.gate
+wire sweep.out how_much.in
+wire how_much.out lowpass.mod
+wire keys.gate loudness.gate
+wire loudness.out touch.a
+wire keys.velocity touch.b
+wire lowpass.low vca.a
+wire touch.out vca.b
+wire vca.out expression.left
+wire expression.left_out all.left
+
+wire all.left_out before.a
+wire feedback.out before.b
+wire before.out echo.in
+wire echo.out feedback.in
+wire before.out volume.in
+wire volume.out out.left
+
+knob tune2.semitones "Second saw"
+knob tune2.cents "Detune"
+knob lowpass.cutoff "Cutoff"
+knob lowpass.resonance "Resonance"
+knob how_much.amount "Sweep" range 0 8000
+knob sweep.decay "Sweep time"
+knob loudness.attack "Attack"
+knob loudness.decay "Decay"
+knob loudness.sustain "Sustain"
+knob loudness.release "Release"
+knob feedback.gain "Echo" range 0 0.95
+knob volume.gain "Volume"

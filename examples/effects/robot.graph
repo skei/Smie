@@ -1,0 +1,39 @@
+smie-graph 1
+
+# sing or speak into it, and play what the robot should sing. it holds the last key. in the DAW, put it on the track
+# with the voice, and send notes to it from another track. in smie: a microphone, and the keyboard
+
+plugin name        "Smie Robot"
+plugin id          "audio.skei.smie.robot"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node key last_note 380 0
+node tone saws 380 200
+set tone.detune 0.15
+set tone.width 0
+node hiss noise 620 200
+node soft gain 620 300
+set soft.gain 0.03
+node sum mix 380 420
+node talk vocoder 120 560
+show talk
+node level gain 120 780
+set level.gain 1
+node out audio_out 120 960
+
+wire key.freq tone.freq
+wire tone.left sum.a
+wire hiss.out soft.in
+wire soft.out sum.b
+wire sum.out talk.tone
+wire in.left talk.speech
+wire talk.out level.in
+wire level.out out.left
+
+knob talk.detail "Detail"
+knob tone.detune "Detune"
+knob talk.gain "Louder"

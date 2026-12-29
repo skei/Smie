@@ -1,0 +1,156 @@
+#!/bin/bash
+
+# makes smie-plugins-<version>-linux-<machine>.tar.xz: all the examples as plugins, CLAP and VST3, for those who don't need smie itself.
+# run ./compile first. it takes some minutes. RELEASE=1 is for giving them away, with CC, CXX, EXTRA and LINK as in ./compile.
+# JOBS=2 uses less of the machine. see BUILD.md
+
+set -e
+cd "$(dirname "$0")/.."
+
+export SA_TOOLKIT="${SA_TOOLKIT:-$PWD/../SA_Toolkit2}"
+[ -f "$SA_TOOLKIT/src/sat.h" ] || { echo "can't find SA_Toolkit2 in $SA_TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
+[ -x build/smie-cli ] || { echo "build/smie-cli isn't there. run ./compile first"; exit 1; }
+
+export TEMP="$(mktemp -d)"
+trap 'rm -rf "$TEMP"' EXIT
+VERSION="$(grep "define SMIE_VERSION" src/core/smie_version.h | cut -d'"' -f2)"
+NAME="smie-plugins-$VERSION"
+OUT="$TEMP/$NAME"
+mkdir -p "$OUT/clap" "$OUT/vst3" "$TEMP/made"
+
+# build them
+
+ls examples/*/*.graph | xargs -P "${JOBS:-$(nproc)}" -I {} bash -c '
+  build/smie-cli export "{}" --toolkit "$SA_TOOLKIT" --out "$TEMP/made/$(basename "{}" .graph)" > "$TEMP/$(basename "{}").txt" 2>&1 || { echo "{}:"; tail -20 "$TEMP/$(basename "{}").txt"; exit 1; }'
+
+for folder in "$TEMP"/made/*; do
+  cp "$folder"/*.clap "$OUT/clap/"
+  cp -r "$folder"/*.vst3 "$OUT/vst3/"
+done
+cp LICENSE licenses.txt "$OUT/"
+
+# what is in it. the text is the first sentence in each graph
+
+function list {
+  echo; echo "$2"; echo
+  for graph in $1; do
+    [ -f "$graph" ] || continue
+    local about="$(awk '/^#/ { sub(/^# ?/,""); text = text (text ? " " : "") $0; found = 1; next } found { exit } END { print text }' "$graph" | sed 's/\. .*//; s/\.$//')"
+    echo "  $(grep '^plugin name' "$graph" | cut -d'"' -f2)"
+    echo "      $about"
+  done
+}
+
+{
+  echo "Plugins made with Smie, version $VERSION"
+  echo
+  echo "For Linux, as CLAP and VST3. You don't need Smie, a compiler or anything else to use them, only the ordinary"
+  echo "libraries for graphics (X11 and OpenGL)."
+  echo
+  echo "To install them:  bash install.sh            and then let your DAW look for new plugins"
+  echo "To remove them:   bash install.sh remove"
+  echo
+  echo "It makes links from ~/.clap and ~/.vst3 to this folder, so keep the folder. Or copy what is in clap/ and vst3/ to"
+  echo "where your plugins are. The CLAP and the VST3 of a plugin are the same inside, so one of them is enough."
+  echo
+  echo "Turn a knob by dragging it up or down, slowly with Shift. A double-click gives the default back, and with the right"
+  echo "button you can type a value."
+  echo
+  echo "They are made with Smie, a modular synth for musicians, and a workshop for coders. Each plugin is a graph of small"
+  echo "modules, put together without writing a plugin. Smie itself isn't in this package, and isn't out yet. When it is, all of"
+  echo "these can be opened in it, changed, and made into plugins again."            # until it is out
+  echo
+  echo "WHEN SOMETHING DOESN'T WORK"
+  echo
+  echo "Tell about it where you found this package, with:"
+  echo
+  echo "  - what  bash info.sh  prints. it shows your Linux, graphics and sound, and if something is missing. there are no"
+  echo "    names of people or folders in it"
+  echo "  - which DAW, and which version of it"
+  echo "  - which plugin, and if it was the CLAP or the VST3. does the other one work?"
+  echo "  - what you did, and what happened. a picture is good, if it is something you can see"
+  echo
+  echo "If the DAW says nothing about why, start it from a terminal, and send the last lines it writes there. It also helps to"
+  echo "know if all of the plugins do it, or only one. And it is good to hear about it when everything works, too."
+  list "examples/instruments/*.graph" "INSTRUMENTS"
+  list "examples/effects/*.graph" "EFFECTS"
+  list "examples/other/*.graph" "OTHER"
+  echo
+  echo "The licenses are in LICENSE and licenses.txt."
+} > "$OUT/README.txt"
+
+cat > "$OUT/install.sh" <<'END'
+#!/bin/bash
+
+# makes links to the plugins, so the daw finds them.
+# usage: bash install.sh           links in ~/.clap and ~/.vst3
+#        bash install.sh remove    takes them away again
+
+cd "$(dirname "$0")" || exit 1
+HERE="$(pwd -P)"
+COUNT=0
+for file in clap/*.clap vst3/*.vst3; do
+  to=~/".${file%%/*}/${file##*/}"
+  if [ "$1" = "remove" ]; then
+    if [ -L "$to" ] && [ "$(readlink "$to")" = "$HERE/$file" ]; then rm "$to" && COUNT=$((COUNT + 1)); fi
+    continue
+  fi
+  mkdir -p "$(dirname "$to")" || exit 1
+  if [ -e "$to" ] && [ ! -L "$to" ]; then echo "$to is there already, and is kept"; continue; fi
+  ln -sfn "$HERE/$file" "$to" && COUNT=$((COUNT + 1))
+done
+if [ "$1" = "remove" ]; then echo "removed $COUNT links"; exit 0; fi
+echo "$COUNT links in ~/.clap and ~/.vst3"
+
+MISSING="$(for file in clap/*.clap; do ldd "$file" 2>&1 | grep "not found"; done | sort -u)"
+if [ -n "$MISSING" ]; then echo "the plugins can't start, because this is missing on your machine:"; echo "$MISSING"; fi
+END
+
+{
+  echo '#!/bin/bash'
+  echo
+  echo "VERSION=\"$VERSION\""
+  cat <<'END'
+
+# prints what is good to know when a plugin doesn't work. paste it in the bug report: bash info.sh
+# there are no names of people or folders in it
+
+cd "$(dirname "$0")" || exit 1
+
+function first { "$@" 2>&1 | head -1; }
+function has { command -v "$1" > /dev/null 2>&1; }
+function runs { pgrep -x "$1" > /dev/null 2>&1; }
+
+echo '```'
+echo "plugins:  smie-plugins $VERSION, $(ls clap | wc -l) clap and $(ls vst3 | wc -l) vst3"
+LINKS="$(find ~/.clap/ ~/.vst3/ -maxdepth 1 -name "smie_*" 2> /dev/null)"
+echo "          $(echo "$LINKS" | grep -c "\.clap$") are in ~/.clap, and $(echo "$LINKS" | grep -c "\.vst3$") in ~/.vst3"
+LOST="$(find -L ~/.clap/ ~/.vst3/ -maxdepth 1 -name "smie_*" -type l 2> /dev/null | wc -l)"
+if [ "$LOST" -gt 0 ]; then echo "          $LOST of them are links to something that isn't there any more. run install.sh again"; fi
+WRONG="$(for file in clap/*.clap $(find vst3 -name "*.so"); do ldd -r "$file" 2>&1 | grep -E "not found|undefined symbol|not a dynamic" | sed "s/(.*//; s/=>.*not found/is missing/; s/ *\.\?\/\?\(clap\|vst3\)\/.*//"; done | sort | uniq -c)"
+if [ -n "$WRONG" ]; then echo "they can't start:"; echo "$WRONG"; else echo "          all libraries are here"; fi
+echo "linux:    $(. /etc/os-release 2> /dev/null && echo "$PRETTY_NAME"), kernel $(uname -r), $(uname -m)"
+echo "glibc:    $(first ldd --version)"
+echo "cpu:      $(grep -m 1 "model name" /proc/cpuinfo 2> /dev/null | cut -d: -f2 | xargs), $(nproc) threads"
+if has lspci; then lspci | grep -iE "vga|3d|display" | sed 's/^[^:]*:[^:]*: /graphics: /'; fi
+if has glxinfo; then glxinfo 2> /dev/null | grep -E "OpenGL (renderer|core profile version|version)" | sed 's/^OpenGL /          /'
+else echo "          (glxinfo isn't installed, so the version of OpenGL isn't known. it is in mesa-utils)"; fi
+echo "desktop:  ${XDG_CURRENT_DESKTOP:-unknown}, ${XDG_SESSION_TYPE:-unknown}"
+SOUND=""
+for name in pipewire pipewire-pulse wireplumber jackd jackdbus pulseaudio; do if runs $name; then SOUND="$SOUND $name"; fi; done
+echo "sound:   ${SOUND:- none of pipewire, jack and pulseaudio is running}"
+DAWS="bitwig|reaper|ardour|carla|qtractor|zrythm|renoise|studio-one|tracktion|waveform"
+if has flatpak; then flatpak list --app --columns=application,version 2> /dev/null | grep -iE "$DAWS" | sed 's/^/flatpak:  /'; fi
+if has snap; then snap list 2> /dev/null | grep -iE "$DAWS" | awk '{ print "snap:     " $1 " " $2 }'; fi
+echo '```'
+END
+} > "$OUT/info.sh"
+
+# they are nearly the same inside, and only xz sees that: a zip is eight times as large
+
+FILE="$PWD/build/$NAME-linux-$(uname -m).tar.xz"
+rm -f "$FILE"
+chmod +x "$OUT/install.sh" "$OUT/info.sh"
+tar -C "$TEMP" --owner=0 --group=0 -c "$NAME" | xz -9 > "$FILE"
+echo "built $FILE, $(du -h "$FILE" | cut -f1), with $(ls "$OUT/clap" | wc -l) plugins"
+echo "they need $(for file in "$OUT"/clap/*.clap; do objdump -T "$file"; done | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1) or newer"

@@ -1,0 +1,47 @@
+smie-graph 16
+
+# an equalizer to drag in: each dot is a part of the sound. up is louder, and the wheel makes it wider or narrower
+
+plugin name        "Smie Equalizer"
+plugin id          "audio.skei.smie.equalizer"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node tone equalizer 0 140
+show tone picture
+node out audio_out 20 460
+
+wire in.left tone.left
+wire in.right tone.right
+wire tone.left_out out.left
+wire tone.right_out out.right
+
+knob tone.low_cut "Low cut"
+knob tone.low "Low"
+knob tone.low_freq "Low freq"
+knob tone.body "Body"
+knob tone.body_freq "Body freq"
+knob tone.body_width "Body width"
+knob tone.middle "Middle"
+knob tone.middle_freq "Middle freq"
+knob tone.middle_width "Middle width"
+knob tone.bright "Bright"
+knob tone.bright_freq "Bright freq"
+knob tone.bright_width "Bright width"
+knob tone.high "High"
+knob tone.high_freq "High freq"
+knob tone.high_cut "High cut"
+
+preset "Clear voice" tone.low_cut 90 tone.low 0 tone.low_freq 90 tone.body -3 tone.body_freq 280 tone.body_width 1.5 tone.middle 0 tone.middle_freq 1000 tone.middle_width 1.5 tone.bright 3 tone.bright_freq 3800 tone.bright_width 1.5 tone.high 2.5 tone.high_freq 10000 tone.high_cut 20000
+preset "Smile" tone.low_cut 20 tone.low 5 tone.low_freq 100 tone.body 0 tone.body_freq 300 tone.body_width 1.5 tone.middle -4 tone.middle_freq 700 tone.middle_width 2.5 tone.bright 0 tone.bright_freq 3500 tone.bright_width 1.5 tone.high 5 tone.high_freq 7000 tone.high_cut 20000
+preset "Old telephone" tone.low_cut 450 tone.low 0 tone.low_freq 90 tone.body 0 tone.body_freq 300 tone.body_width 1.5 tone.middle 8 tone.middle_freq 1500 tone.middle_width 1.2 tone.bright 0 tone.bright_freq 3500 tone.bright_width 1.5 tone.high 0 tone.high_freq 9000 tone.high_cut 2800
+preset "More bass, less mud" tone.low_cut 20 tone.low 6 tone.low_freq 70 tone.body -5 tone.body_freq 260 tone.body_width 1 tone.middle 0 tone.middle_freq 1000 tone.middle_width 1.5 tone.bright 0 tone.bright_freq 3500 tone.bright_width 1.5 tone.high 0 tone.high_freq 9000 tone.high_cut 20000
+
+front size 700 440
+front text "Smie Equalizer" 20 8 240 34 24
+front text "drag the dots, and turn the wheel over them" 21 43 380 18 12
+front presets 500 18 180 26
+front view tone 20 70 660 350

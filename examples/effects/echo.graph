@@ -1,0 +1,56 @@
+smie-graph 17
+
+# stereo echo. the wires go in a loop: delay -> filter -> feedback -> delay
+
+plugin name        "Smie Echo"
+plugin id          "audio.skei.smie.echo"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 200 40
+
+node sum_left mix 80 140
+node delay_left delay 80 220
+node tone_left filter 80 300
+node feedback_left gain 80 380
+
+node sum_right mix 320 140
+node delay_right delay 320 220
+set delay_right.time 0.375
+node tone_right filter 320 300
+node feedback_right gain 320 380
+
+node mix_left mix 80 480
+node mix_right mix 320 480
+node out audio_out 200 560
+
+set tone_left.cutoff 3000
+set tone_right.cutoff 3000
+
+wire in.left sum_left.a
+wire feedback_left.out sum_left.b
+wire sum_left.out delay_left.in
+wire delay_left.out tone_left.in
+wire tone_left.low feedback_left.in
+
+wire in.right sum_right.a
+wire feedback_right.out sum_right.b
+wire sum_right.out delay_right.in
+wire delay_right.out tone_right.in
+wire tone_right.low feedback_right.in
+
+wire in.left mix_left.a
+wire feedback_left.out mix_left.b
+wire in.right mix_right.a
+wire feedback_right.out mix_right.b
+wire mix_left.out out.left
+wire mix_right.out out.right
+
+knob delay_left.time "Time left"
+knob delay_right.time "Time right"
+knob feedback_left.gain "Feedback left" range 0 0.95
+knob feedback_right.gain "Feedback right" range 0 0.95
+knob tone_left.cutoff "Tone left"
+knob tone_right.cutoff "Tone right"

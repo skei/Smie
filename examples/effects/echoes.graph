@@ -1,0 +1,44 @@
+smie-graph 16
+
+# echoes to drag in, in time with the song: sideways is when, and up is how loud
+
+plugin name        "Smie Echoes"
+plugin id          "audio.skei.smie.echoes"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node repeat echoes 0 140
+show repeat picture
+node out audio_out 20 460
+
+wire in.left repeat.left
+wire in.right repeat.right
+wire repeat.left_out out.left
+wire repeat.right_out out.right
+
+knob repeat.beats "Beats"
+knob repeat.loud "First"
+knob repeat.again "Again"
+knob repeat.tone "Tone"
+knob repeat.sides "Sides"
+knob repeat.dry "Dry"
+
+preset "Dotted" repeat.beats 0.75 repeat.loud 0.5 repeat.again 0.5 repeat.tone 6000 repeat.sides 1 repeat.dry 1
+preset "Slap" repeat.beats 0.25 repeat.loud 0.6 repeat.again 0 repeat.tone 5000 repeat.sides 0 repeat.dry 1
+preset "Far away" repeat.beats 1 repeat.loud 0.35 repeat.again 0.75 repeat.tone 1500 repeat.sides 0.7 repeat.dry 1
+preset "Nearly forever" repeat.beats 1.5 repeat.loud 0.6 repeat.again 0.95 repeat.tone 3500 repeat.sides 1 repeat.dry 0.8
+
+front size 640 440
+front text "Smie Echoes" 20 8 240 34 24
+front text "drag the echoes, and the line at the top" 21 43 380 18 12
+front presets 440 18 180 26
+front view repeat 20 70 600 260
+front knob repeat.beats 30 342 80 90
+front knob repeat.loud 130 342 80 90
+front knob repeat.again 230 342 80 90
+front knob repeat.tone 330 342 80 90
+front knob repeat.sides 430 342 80 90
+front knob repeat.dry 530 342 80 90

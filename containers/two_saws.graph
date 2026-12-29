@@ -1,0 +1,25 @@
+smie-graph 2
+
+# a fat oscillator: two saws, one of them a little out of tune
+
+node two_saws container 0 0
+pin two_saws in param freq = 110 min 20 max 10000 unit Hz scale log
+pin two_saws in param detune = 8 min -100 max 100
+pin two_saws in signal fm
+pin two_saws out signal out
+show two_saws
+
+node saw1 saw 0 80 two_saws
+node tune transpose 140 0 two_saws
+node saw2 saw 140 80 two_saws
+node both mix 40 160 two_saws
+
+wire two_saws.freq saw1.freq
+wire two_saws.freq tune.freq
+wire two_saws.detune tune.cents
+wire tune.out saw2.freq
+wire two_saws.fm saw1.fm
+wire two_saws.fm saw2.fm
+wire saw1.out both.a
+wire saw2.out both.b
+wire both.out two_saws.out

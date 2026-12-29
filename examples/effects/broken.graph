@@ -1,0 +1,53 @@
+smie-graph 16
+
+# breaks the sound like a file with something wrong in it, one octave at a time. turn one of the knobs all the way up, and then back
+
+plugin name        "Smie Broken"
+plugin id          "audio.skei.smie.broken"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node bad wavelet_crush 0 60
+show bad main
+node tone octaves 0 260
+show tone picture
+latency tone 0.025
+node out audio_out 0 550
+
+wire in.left bad.left
+wire in.right bad.right
+wire bad.left_out tone.left
+wire bad.right_out tone.right
+wire tone.left_out out.left
+wire tone.right_out out.right
+
+knob bad.crush "Crush"
+knob bad.lose "Lose"
+knob bad.again "Again"
+knob bad.piece "Piece"
+knob bad.move "Move"
+knob bad.mix "Mix"
+knob tone.sub "Sub"
+knob tone.bass "Bass"
+knob tone.low "Low"
+knob tone.body "Body"
+knob tone.middle "Middle"
+knob tone.upper "Upper"
+knob tone.bright "Bright"
+knob tone.sharp "Sharp"
+knob tone.air "Air"
+
+front size 640 440
+front text "Smie Broken" 20 8 240 34 24
+front text "each octave falls out, stands still, or turns into something else" 21 43 420 18 12
+front view tone 20 70 600 250
+front knob bad.crush 20 340 90 84
+front knob bad.lose 122 340 90 84
+front knob bad.again 224 340 90 84
+front knob bad.piece 326 340 90 84
+front knob bad.move 428 340 90 84
+front knob bad.mix 530 340 90 84

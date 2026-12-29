@@ -1,0 +1,64 @@
+smie-graph 16
+
+# cuts up a loop now and then, and each piece gets a filter of its own. try it on drums, and other numbers in the patterns
+
+plugin name        "Smie Surprise"
+plugin id          "audio.skei.smie.surprise"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node stutter stutter 0 60
+set stutter.chance 0.5
+set stutter.pattern 2
+show stutter main
+node filter chance_filter 0 230
+set filter.chance 0.8
+set filter.pattern 14
+show filter main
+node circle round_wave 480 60
+show circle picture
+node out audio_out 0 520
+
+wire in.left stutter.left
+wire in.right stutter.right
+wire stutter.left_out filter.left
+wire stutter.right_out filter.right
+wire stutter.cut filter.on
+wire filter.left_out circle.left
+wire filter.right_out circle.right
+wire stutter.cut circle.mark
+wire filter.left_out out.left
+wire filter.right_out out.right
+
+knob stutter.now "Now"
+knob stutter.chance "Cut up"
+knob stutter.repeats "Repeats"
+knob stutter.reverse "Reverse"
+knob stutter.pattern "Pattern"
+knob filter.chance "Filters"
+knob filter.cutoff "Where"
+knob filter.move "How far"
+knob filter.resonance "Ring"
+knob filter.fold "Rough"
+knob filter.pattern "Other filters"
+
+front size 620 450
+front text "Smie Surprise" 20 8 240 34 24
+front text "cuts up a loop now and then, and each piece gets a filter of its own" 21 43 480 18 12
+front view circle 20 72 260 260
+front view filter 300 72 300 130
+front knob stutter.now 300 210 60 86
+front knob filter.chance 370 210 70 86
+front knob filter.cutoff 450 210 70 86
+front knob filter.move 530 210 70 86
+front knob stutter.chance 20 346 70 90
+front knob stutter.repeats 100 346 70 90
+front knob stutter.reverse 180 346 70 90
+front knob stutter.pattern 260 346 70 90
+front knob filter.pattern 370 346 70 90
+front knob filter.resonance 450 346 70 90
+front knob filter.fold 530 346 70 90

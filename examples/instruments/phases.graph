@@ -1,0 +1,122 @@
+smie-graph 4
+
+# two sounds from one phase. on the left it is folded back and forth by an envelope, and stirred by a slow lfo, before it becomes a sine.
+# on the right a sine that is cut off, and a window that hides where. try other phase modules, and other shapes after them
+
+plugin name        "Smie Phases"
+plugin id          "audio.skei.smie.phases"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 220 -150
+
+node expression container -10 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node where phasor 220 120
+node shape envelope 620 0
+show shape
+set shape.attack 0.01
+set shape.decay 1.5
+set shape.sustain 0.4
+set shape.release 0.8
+node slow lfo 0 0
+show slow
+set slow.rate 0.2
+set slow.depth 0.15
+node fold gain 620 280
+set fold.gain 2
+node back phase_mirror 60 260
+show back
+set back.times 1
+node stir phase_sine 60 480
+show stir
+set stir.amount 0.15
+node tone shape_sine 60 720
+node cut phase_sync 340 260
+show cut
+set cut.times 3.5
+node vocal shape_sine 340 500
+node window shape_window 480 500
+node hidden multiply 340 620
+node second gain 340 720
+set second.gain 0.5
+node both add 200 840
+node level multiply 200 940
+node all voices 200 1040
+node volume volume 200 1140
+set volume.level -13
+node out audio_out 200 1260
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out where.freq
+wire keys.gate shape.gate
+wire shape.out fold.in
+wire where.phase back.phase
+wire fold.out back.mod
+wire back.out stir.phase
+wire slow.out stir.mod
+wire stir.out tone.phase
+wire tone.out both.a
+wire where.phase cut.phase
+wire where.step cut.step
+wire where.wrap cut.wrap
+wire fold.out cut.mod
+wire cut.out vocal.phase
+wire where.phase window.phase
+wire vocal.out hidden.a
+wire window.out hidden.b
+wire hidden.out second.in
+wire second.out both.b
+wire both.out level.a
+wire shape.out level.b
+wire level.out expression.left
+wire expression.left_out all.left
+wire all.left_out volume.left
+wire volume.left_out out.left
+
+knob fold.gain "Fold"
+knob stir.amount "Stir"
+knob cut.times "Voice"
+knob second.gain "Second"
+knob shape.decay "Decay"
+knob shape.release "Release"
+knob volume.level "Volume"

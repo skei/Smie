@@ -1,0 +1,15 @@
+# notes from the work on smie
+docs/internal/
+
+# what build/compile and build/release make
+build/smie
+build/smie-cli
+build/smie.clap
+build/smie.vst3/
+build/*.o
+build/*.zip
+build/*.tar.xz
+
+# your own graphs, and the code for exported plugins
+/graphs/
+/export/

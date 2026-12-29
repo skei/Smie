@@ -1,0 +1,111 @@
+smie-graph 4
+
+# a synth where the oscillators are made of small parts. a phasor says where we are in the wave, and the other modules make the sound from it.
+# on the left phase distortion: the envelope bends a sine, so it starts bright. on the right a saw, an octave below
+
+plugin name        "Smie Parts"
+plugin id          "audio.skei.smie.parts"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 260 -150
+
+node expression container 30 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node shape envelope 460 120
+show shape
+set shape.attack 0.003
+set shape.decay 0.9
+set shape.sustain 0.4
+set shape.release 0.4
+node bright gain 460 400
+show bright
+set bright.gain 0.42
+node where phasor 60 120
+node bend phase_bend 60 540
+set bend.middle 0.5
+node tone shape_sine 60 660
+node lower transpose 260 120
+set lower.semitones -12
+node where2 phasor 260 240
+node line shape_saw 260 360
+node clean polyblep 260 480
+node low_level gain 260 660
+set low_level.gain 0.25
+node both add 160 780
+node steady dc_blocker 40 880
+node level multiply 260 880
+node all voices 260 980
+node volume volume 260 1080
+set volume.level -14
+node out audio_out 260 1200
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out where.freq
+wire expression.out lower.freq
+wire keys.gate shape.gate
+wire shape.out bright.in
+wire where.phase bend.phase
+wire bright.out bend.mod
+wire bend.out tone.phase
+wire tone.out both.a
+wire lower.out where2.freq
+wire where2.phase line.phase
+wire line.out clean.in
+wire where2.phase clean.phase
+wire where2.step clean.step
+wire clean.out low_level.in
+wire low_level.out both.b
+wire both.out steady.in
+wire steady.out level.a
+wire shape.out level.b
+wire level.out expression.left
+wire expression.left_out all.left
+wire all.left_out volume.left
+wire volume.left_out out.left
+
+knob bright.gain "Bright"
+knob shape.decay "Decay"
+knob shape.sustain "Sustain"
+knob shape.release "Release"
+knob low_level.gain "Low"
+knob volume.level "Volume"

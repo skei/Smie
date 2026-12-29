@@ -1,0 +1,21 @@
+smie-graph 4
+
+# drive for left and right, without the harsh tones it makes when the sound is bright. everything in here runs 4 times as fast
+
+node clean_drive container 0 0
+show clean_drive
+pin clean_drive in signal left
+pin clean_drive in signal right
+pin clean_drive in param drive = 2 min 1 max 50
+pin clean_drive out signal left_out
+pin clean_drive out signal right_out
+oversample clean_drive 4
+node drive_left drive 0 0 clean_drive
+node drive_right drive 220 0 clean_drive
+
+wire clean_drive.left drive_left.in
+wire clean_drive.right drive_right.in
+wire clean_drive.drive drive_left.drive
+wire clean_drive.drive drive_right.drive
+wire drive_left.out clean_drive.left_out
+wire drive_right.out clean_drive.right_out

@@ -1,0 +1,1033 @@
+/*
+  the document: undo, knobs, files, export. smie_document_test <a copy of the project> <toolkit>
+*/
+
+#include <array>
+#include <chrono>
+#include "app/smie_document.h"
+#include "app/smie_loader.h"
+
+static int failed = 0;
+static int passed = 0;
+
+static void check(bool AOk, const char* AText) {
+  if (AOk) { passed++; return; }
+  failed++;
+  printf("FAILED: %s\n",AText);
+}
+
+#define CHECK(x) check((x),#x)
+
+static bool contains(const std::string& AText, const std::string& APart) {
+  return AText.find(APart) != std::string::npos;
+}
+
+// the colors, for smie and for the front of a plugin
+
+static void testThemes(const std::string& AHome, const std::string& AToolkit) {
+  SMIE_Theme colors;
+  for (const char* name : { "dark", "light", "warm", "track" }) CHECK(SMIE_Theme().load(AHome + "/themes/" + name + ".cfg").empty());
+  CHECK(colors.load(AHome + "/themes/dark.cfg").empty());
+  for (int i=0; i<SMIE_NUM_THEME_ITEMS; i++) CHECK(colors.getColor(i) == SMIE_THEME_ITEMS[i].color);
+  std::string mine = AHome + "/themes/mine.cfg";
+  SMIE_WriteFile(mine,"[front]\naccent = FF0010   # red\nback = red\nbanana = 112233\n[editor]\ntext = 000000\n");
+  SMIE_Strings errors = colors.load(mine);
+  CHECK((errors.size() == 2) && contains(errors[0],"mine.cfg:3:") && contains(errors[1],"banana"));
+  CHECK((colors.getGroupColor("filters") == 0x66b8fa) && (colors.getGroupColor("spectrum") == colors.getColor("editor","spectrum")) && (colors.getGroupColor("my own") == colors.getGroupColor("my own")));
+  // the color of the track in the host
+
+  SMIE_WriteFile(mine,"[front]\nsecond = track\npanel = track\n[editor]\ntext = track\n");
+  SMIE_Theme with_track;
+  errors = with_track.load(mine);
+  CHECK((errors.size() == 1) && contains(errors[0],"mine.cfg:5:") && with_track.isTrack(4) && with_track.isTrack(5) && !with_track.isTrack(3));
+  CHECK(contains(SMIE_Exporter::getColors(with_track,"MTheme"),"    MTheme.from_track.push_back(4);") && contains(SMIE_Exporter::getColors(with_track,"MTheme"),"push_back(5);  // panel"));
+  SMIE_KnobSigns signs;
+  uint32_t color = 0xff102030, before = signs.getRevision();
+  signs.setTrack("Bass",&color);
+  CHECK((signs.getRevision() != before) && (signs.getTrack() == "Bass") && signs.getTrackColor(&color) && (color == 0x102030));
+  signs.setTrack("Bass",nullptr);
+  CHECK(!signs.getTrackColor(&color));
+  SMIE_WriteFile(mine,"[front]\naccent = FF0010\n");
+
+  SMIE_Theme light, groups;
+  light.load(AHome + "/themes/light.cfg");
+  CHECK(light.getGroupColor("filters") < colors.getGroupColor("filters"));
+  std::string other = AHome + "/other_colors.cfg";
+  SMIE_WriteFile(other,"[groups]\nmy own = 010203\nin and out = 040506\nmidi = pink\n");
+  errors = groups.load(other);
+  CHECK((errors.size() == 1) && contains(errors[0],"other_colors.cfg:4:") && (groups.getGroupColor("my own") == 0x010203) && (groups.getGroupColor("in and out") == 0x040506));
+  CHECK((colors.getColor("front","accent") == 0xff0010) && (colors.getColor("editor","text") == 0));
+
+  SMIE_Document doc(AHome,AToolkit);
+  doc.checkModules();
+  CHECK(doc.listThemes() == SMIE_Strings({ "dark", "light", "mine", "track", "warm" }));
+  std::string old = doc.getState();
+  doc.setFrontTheme("mine");
+  CHECK(contains(doc.getState(),"smie-graph 6\n") && contains(doc.getState(),"plugin theme       \"mine\"\n"));
+  CHECK(doc.getTheme(doc.graph.info.theme).getColor("front","accent") == 0xff0010);
+  uint32_t revision = doc.revision;
+  std::error_code ec;
+  SMIE_WriteFile(mine,"[front]\naccent = 00ff00\n");
+  std::filesystem::last_write_time(mine,std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5),ec);
+  doc.checkModules();
+  CHECK((doc.revision != revision) && (doc.getTheme("mine").getColor("front","accent") == 0x00ff00));
+  doc.setFrontTheme("dark");
+  CHECK(doc.getState() == old);
+  doc.is_error = false;
+  CHECK((doc.getTheme("nothing").getColor("front","back") == 0x21242a) && doc.is_error);
+  std::filesystem::remove(mine,ec);
+}
+
+//----------
+
+// your own files in other folders, and the ones that come with smie are still there
+
+static void testFolders(const std::string& AHome, const std::string& AToolkit) {
+  std::string user = getenv("HOME");
+  std::error_code ec;
+  std::filesystem::create_directories(user + "/.config/smie",ec);
+  std::filesystem::create_directories(user + "/mine/modules",ec);
+  SMIE_WriteFile(user + "/.config/smie/settings.cfg","[folders]\nmodules = ~/mine/modules/\ncontainers = ~/mine/containers\ngraphs = ~/mine/graphs\nexport = out\nclap = " + user + "/plugins\nmusic = x\n[libraries]\nfolder = ~/mine\nfolder = ~/mine\nfolder = ~/isnt\n");
+  std::filesystem::create_directories(user + "/mine",ec);
+  SMIE_Folders folders(AHome);
+  CHECK((folders.getAll("graphs").size() == 1) && (folders.get("vst3") == user + "/.vst3"));
+  SMIE_Strings errors = folders.readSettings();
+  CHECK((errors.size() == 2) && contains(errors[0],"settings.cfg:7:") && contains(errors[0],"music") && contains(errors[1],"settings.cfg:11: there is no folder " + user + "/isnt"));
+  CHECK((folders.getLibraries().size() == 1) && (folders.getLibraries()[0] == user + "/mine"));
+  CHECK((folders.get("modules") == user + "/mine/modules") && (folders.get("export") == AHome + "/out") && (folders.get("clap") == user + "/plugins"));
+  CHECK((folders.findPlace("modules",AHome + "/modules/gain.mod") == 1) && (folders.findPlace("modules",user + "/mine/modules/x.mod") == 0) && (folders.findPlace("modules",user + "/x.mod") == -1));
+  CHECK(SMIE_Folders::shorten(user + "/a/b") == "~/a/b");
+  std::filesystem::remove(user + "/.config/smie/settings.cfg",ec);
+
+  SMIE_Document doc(AHome,AToolkit);
+  size_t before = doc.library.size();
+  std::string text;
+  CHECK(SMIE_ReadFile(AHome + "/modules/gain.mod",&text));
+  SMIE_WriteFile(user + "/mine/modules/gain.mod",text + "\n");
+  SMIE_WriteFile(user + "/mine/modules/mine.mod","module mine\nin signal in\nout signal out\nsample:\n  out = in;\n");
+  doc.setFolders(folders);
+  CHECK(!doc.is_error && (doc.library.size() == before + 1) && doc.library.find("mine"));
+  CHECK(doc.library.find("gain")->file == user + "/mine/modules/gain.mod");
+  CHECK(contains(doc.library.find("filter")->file,AHome));
+  size_t num_graphs = doc.listGraphs().size();
+  doc.graph.info.name = "Folder test";
+  doc.save();
+  CHECK(std::filesystem::exists(user + "/mine/graphs/folder_test.graph",ec) && !std::filesystem::exists(AHome + "/graphs/folder_test.graph",ec));
+  CHECK(doc.listGraphs().size() == num_graphs + 1);
+  doc.newGraph();
+  doc.open("graphs/folder_test");
+  CHECK(!doc.is_error && (doc.graph.info.name == "Folder test"));
+  doc.open("examples/pad");
+  CHECK(!doc.is_error);
+
+  // exports: a link to another folder stays a link
+
+  std::filesystem::create_directories(user + "/plugins",ec);
+  std::filesystem::create_directories(user + "/all",ec);
+  SMIE_WriteFile(user + "/all/folder_test.clap","old");
+  std::filesystem::create_symlink(user + "/all/folder_test.clap",user + "/plugins/folder_test.clap",ec);
+  doc.open("graphs/folder_test");
+  doc.startExport();
+  while (doc.isExporting()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  CHECK(doc.message == "exported to ~/plugins/folder_test.clap");
+  if (doc.is_error) printf("%s\n",doc.message.c_str());
+  CHECK(std::filesystem::is_symlink(user + "/plugins/folder_test.clap",ec) && (std::filesystem::file_size(user + "/all/folder_test.clap",ec) > 1000));
+  CHECK(std::filesystem::exists(AHome + "/out/folder_test/build.sh",ec));
+  std::filesystem::remove_all(AHome + "/out",ec);
+}
+
+//----------
+
+// compiling and loading extensions. in HOME, so it must be a temporary one
+
+static void testLoader(const std::string& AHome) {
+  std::string own = std::string(getenv("HOME")) + "/.config/smie/extensions/mine";
+  CHECK(contains(SMIE_Loader::find(AHome,"hello"),"/extensions/hello"));
+  CHECK(SMIE_Loader::find(AHome,"mine").empty());
+  CHECK(SMIE_Loader::find(AHome,"../extensions/hello").empty());
+  CHECK(SMIE_Loader::find(AHome,"").empty());
+  std::filesystem::create_directories(own);
+  CHECK(SMIE_Loader::find(AHome,"mine") == own);
+
+  auto load = [&](SMIE_Loader* ALoader) { return ALoader->load(AHome,"mine",own); };
+  { SMIE_Loader loader; CHECK(!load(&loader) && contains(loader.getErrors()[0],"no .c or .cpp")); }
+
+  // c and c++ together
+
+  std::string end = "static void* start(const smie_host* host) { (void)host; return (void*)get_number; }\nSMIE_EXTENSION(TITLE,start,0)\n";
+  std::string begin = "#include \"smie_api.h\"\n#include \"mine.h\"\n";
+  SMIE_WriteFile(own + "/mine.h","#ifdef __cplusplus\nextern \"C\"\n#endif\nint get_number(void);\n#define TITLE \"one\"\n");
+  SMIE_WriteFile(own + "/number.cpp","#include <string>\n#include \"mine.h\"\nint get_number(void) { return (int)std::string(\"12345\").size(); }\n");
+  SMIE_WriteFile(own + "/mine.c",begin + end);
+  SMIE_Loader first;
+  CHECK(load(&first) && (std::string(first.getExtension()->title) == "one"));
+  if (!first.getExtension()) { for (const std::string& error : first.getErrors()) printf("%s\n",error.c_str()); return; }
+  CHECK(((int(*)(void))first.getExtension()->start(nullptr))() == 5);
+
+  // the same again doesn't compile. a change in the .h file does, and the old one can still be used
+
+  std::string cache = std::string(getenv("HOME")) + "/.cache/smie/extensions";
+  auto count = [&]() { int result = 0; for (const auto& file : std::filesystem::directory_iterator(cache)) { (void)file; result++; } return result; };
+  auto when = [&]() { return std::filesystem::last_write_time(std::filesystem::directory_iterator(cache)->path()); };
+  auto before = when();
+  { SMIE_Loader again; CHECK(load(&again) && (count() == 1) && (when() == before)); }
+  SMIE_WriteFile(own + "/mine.h","#ifdef __cplusplus\nextern \"C\"\n#endif\nint get_number(void);\n#define TITLE \"two\"\n");
+  { SMIE_Loader second; CHECK(load(&second) && (std::string(second.getExtension()->title) == "two") && (count() == 1)); }
+  CHECK(((int(*)(void))first.getExtension()->start(nullptr))() == 5);
+
+  // mistakes
+
+  SMIE_WriteFile(own + "/mine.c",begin + "int x = y;\n" + end);
+  { SMIE_Loader loader; SMIE_Problem problem; CHECK(!load(&loader) && problem.parse(loader.getErrors()[0]) && (problem.line == 3) && (problem.file == own + "/mine.c")); }
+  SMIE_WriteFile(own + "/mine.c",begin + "int not_there(void);\nint x(void) { return not_there(); }\n" + end);
+  { SMIE_Loader loader; CHECK(!load(&loader) && contains(loader.getErrors()[0],"not_there")); }
+  SMIE_WriteFile(own + "/mine.c","int x;\n");
+  { SMIE_Loader loader; CHECK(!load(&loader) && contains(loader.getErrors()[0],"SMIE_EXTENSION")); }
+  SMIE_WriteFile(own + "/mine.c",begin + "#undef SMIE_API_VERSION\n#define SMIE_API_VERSION 1000\n" + end);
+  { SMIE_Loader loader; CHECK(!load(&loader) && contains(loader.getErrors()[0],"newer version")); }
+  SMIE_WriteFile(own + "/mine.c",begin + "int x = FROM_FLAGS;\n" + end);
+  { SMIE_Loader loader; CHECK(!load(&loader)); }
+  SMIE_WriteFile(own + "/flags","-DFROM_FLAGS=7\n-Wall\n");
+  { SMIE_Loader loader; CHECK(load(&loader)); }
+  CHECK(count() == 1);                                                                  // nothing is left behind
+  std::filesystem::remove_all(own);
+}
+
+int main(int argc, char** argv) {
+  if (argc != 3) return 1;
+  std::string home = argv[1];
+  SMIE_Document doc(home,argv[2]);
+  CHECK(!doc.is_error);
+  std::string start = doc.getState();
+
+  testLoader(home);
+  testThemes(home,argv[2]);
+  testFolders(home,argv[2]);
+
+  // a graph that something else has edited
+
+  std::string edited = start + "node extra gain 5 5\n";
+  CHECK(doc.changeGraph(edited).empty() && (doc.graph.findNode("extra") >= 0) && !doc.is_error);
+  doc.select("extra");
+  CHECK(!doc.changeGraph("nonsense").empty() && (doc.graph.findNode("extra") >= 0));
+  CHECK(doc.changeGraph(start).empty() && doc.selection.empty());
+  doc.undo();
+  doc.undo();
+  CHECK((doc.getState() == start) && !doc.canUndo());
+
+  // undo and redo
+
+  doc.addNode("filter",10,10);
+  doc.addNode("filter",20,20);
+  CHECK(doc.getSelected() == "filter2");
+  doc.connect({"in","left","filter1","in"});
+  std::string three = doc.getState();
+  const SMIE_Pin cutoff = doc.library.find("filter")->inputs[1];
+  for (int i=0; i<10; i++) doc.setValue("filter1",cutoff,500.0f + i);
+  doc.undo();                                     // all ten at once
+  CHECK(doc.getState() == three);
+  doc.undo();
+  doc.undo();
+  doc.undo();
+  CHECK(doc.getState() == start);
+  doc.undo();
+  CHECK(doc.message == "nothing to undo");
+  for (int i=0; i<4; i++) doc.redo();
+  CHECK(contains(doc.getState(),"set filter1.cutoff 509"));
+
+  // knobs
+
+  doc.clearKnobsChanged();
+  doc.toggleKnob("filter1","cutoff");
+  CHECK(doc.clearKnobsChanged() && !doc.clearKnobsChanged());
+  CHECK(fabsf(SMIE_KnobToValue(cutoff,doc.getKnobValue(0)) - 509.0f) < 0.01f);
+  std::string before = doc.getState();
+  doc.setKnobFromHost(0,doc.getKnobValue(0));     // the same value must not change the file
+  CHECK(doc.getState() == before);
+  doc.setKnobFromHost(0,1.0f);
+  CHECK(contains(doc.getState(),"set filter1.cutoff 18000"));
+  doc.addNode("arp",0,0);                        // whole numbers, from all sides
+  std::string arp = doc.graph.nodes.back().name;
+  before = doc.getState();                        // a number for a signal, and back
+  doc.setSignal("filter1","in",0.5f);
+  CHECK(contains(doc.getState(),"set filter1.in 0.5\n"));
+  doc.setSignal("filter1","in",0.25f);
+  doc.undo();
+  CHECK(contains(doc.getState(),"set filter1.in 0.5\n"));
+  doc.clearSignal("filter1","in");
+  CHECK(doc.getState() == before);
+  const SMIE_Pin octaves = doc.library.find("arp")->inputs[SMIE_Module::findPin(doc.library.find("arp")->inputs,"octaves")];
+  doc.toggleKnob(arp,"octaves");
+  doc.setValue(arp,octaves,2.7f);
+  CHECK(SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 3.0f);
+  before = doc.getState();
+  doc.setKnobFromHost(1,0.6f);                   // almost there, so it is still 3
+  CHECK((doc.getState() == before) && (fabsf(doc.snapKnob(1,0.6f) - doc.getKnobValue(1)) < 1e-6f));
+  doc.setKnobFromHost(1,0.9f);
+  CHECK(SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 4.0f);
+  std::string plain = doc.getState();             // the knob decides, and not the module
+  doc.setKnobShow(1,"rounded");
+  doc.setValue(arp,octaves,2.7f);
+  CHECK((SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 2.7f) && (SMIE_ShowValue(*doc.getKnobPin(1),2.7f) == "3"));
+  doc.setKnobShow(1,"off/on");
+  CHECK((SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 4.0f) && (SMIE_ShowValue(doc.getShownPin(arp,octaves),4.0f) == "on"));
+  CHECK(contains(doc.getState(),"smie-graph 10\n") && contains(doc.getState(),"octaves\" show \"off/on\"\n") && doc.clearKnobsChanged());
+  SMIE_Graph again;
+  CHECK((again.parse("f",doc.getState()) == "") && (again.toText() == doc.getState()) && (again.knobs[1].show == "off/on"));
+  CHECK(contains(again.parse("f","smie-graph 10\nnode a arp 0 0\nknob a.hold \"x\" show thing\n"),"show is whole"));
+  doc.setKnobShow(1,"");
+  CHECK(doc.getState() == plain);
+  doc.setKnobRange(1,"1 to 3");                  // a smaller range than the module has. it was 4
+  CHECK((SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 3.0f) && (doc.getKnobValue(1) == 1.0f) && (doc.getShownPin(arp,octaves).max_value == 3.0f));
+  CHECK(contains(doc.getState(),"smie-graph 17\n") && contains(doc.getState(),"octaves\" range 1 3\n") && doc.clearKnobsChanged());
+  CHECK((again.parse("f",doc.getState()) == "") && (again.toText() == doc.getState()));
+  doc.setKnobFromHost(1,0.0f);
+  CHECK(SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 1.0f);
+  for (const char* wrong : { "3 to 1", "1", "1 to x", "1 2 3", "-500 to 2" }) { std::string same = doc.getState(); doc.setKnobRange(1,wrong); CHECK(doc.getState() == same); }
+  CHECK(contains(again.parse("f","smie-graph 17\nnode a arp 0 0\nknob a.hold \"x\" range 1 0\n"),"range of a knob"));
+  doc.setKnobRange(1,"");
+  doc.setKnobFromHost(1,0.9f);
+  CHECK(doc.getState() == plain);
+  doc.select(arp);
+  doc.removeSelected();
+  doc.addNode("lfo",0,0);
+  doc.select("filter1");
+  doc.removeSelected();
+  CHECK(doc.graph.knobs.empty() && doc.clearKnobsChanged());
+
+  // notes: how many voices, and what a new synth is
+
+  doc.newGraph();
+  CHECK(!doc.graph.hasNotes(doc.library));
+  doc.new_kind = "instrument";
+  doc.newGraph();
+  CHECK(!doc.is_error && doc.graph.isSynth(doc.library));
+  doc.graph.info.voices = 3;
+  doc.changed();
+  CHECK(!doc.is_error && contains(doc.getState(),"plugin voices      3"));
+  CHECK(contains(doc.getCode(),"voice_count = 3"));
+  doc.new_kind = "effect";
+
+  // wires, names, and new graphs
+
+  doc.newGraph();
+  doc.addNode("filter",0,0);
+  doc.addNode("filter",0,0);
+  doc.connect({"in","left","filter1","in"});
+  doc.connect({"filter1","low","out","left"});
+  doc.moveWire({"in","left","filter1","in"},{"in","left","filter2","in"});
+  CHECK(contains(doc.getState(),"in.left filter2.in") && !contains(doc.getState(),"in.left filter1.in"));
+  doc.undo();
+  CHECK(contains(doc.getState(),"in.left filter1.in"));
+  doc.toggleKnob("filter1","cutoff");
+  doc.select("filter1");
+  doc.renameNode("filter1","tone");
+  CHECK(doc.getSelected() == "tone");
+  CHECK(contains(doc.getState(),"tone.low out.left") && contains(doc.getState(),"in.left tone.in") && contains(doc.getState(),"tone.cutoff"));
+  std::string renamed = doc.getState();
+  doc.renameNode("tone","filter2");               // taken
+  CHECK(doc.is_error && (doc.getState() == renamed));
+  doc.renameNode("tone","not a name");
+  CHECK(doc.is_error && (doc.getState() == renamed));
+  doc.newGraph();
+  CHECK(doc.getState() != renamed);
+  doc.undo();
+  CHECK(doc.getState() == renamed);
+
+  // several at once
+
+  doc.newGraph();
+  CHECK(!doc.isModified());
+  doc.addNode("saw",0,0);
+  doc.addNode("filter",0,100);
+  doc.setValue("saw1",doc.library.find("saw")->inputs[0],55.0f);
+  doc.connect({"saw1","out","filter1","in"});
+  doc.connect({"filter1","low","out","left"});
+  CHECK(doc.isModified());
+  doc.select("saw1");
+  doc.toggleSelected("filter1");
+  std::string copied = doc.copySelected();
+  std::string single = doc.getState();
+  doc.paste(copied,30);
+  CHECK((doc.selection == SMIE_Strings({ "saw2", "filter2" })) && !doc.is_error);
+  CHECK(contains(doc.getState(),"wire saw2.out filter2.in") && contains(doc.getState(),"set saw2.freq 55"));
+  CHECK(!contains(doc.getState(),"wire filter2.low"));
+  doc.undo();
+  CHECK((doc.getState() == single) && doc.selection.empty());
+  doc.redo();
+  doc.selectAll();
+  CHECK(doc.selection.size() == 6);
+  doc.removeSelected();
+  CHECK(doc.graph.nodes.empty() && doc.graph.wires.empty());
+  doc.undo();
+  doc.paste("rubbish",0);
+  CHECK(doc.graph.nodes.size() == 6);
+
+  // what a click changes in the examples is a knob, or it doesn't work on the front
+
+  int num_pictures = 0;
+  for (const std::string& name : doc.listGraphs()) {
+    if (name.compare(0,9,"examples/") != 0) continue;
+    doc.open(name);
+    for (const SMIE_Node& node : SMIE_Graph(doc.graph).nodes) {
+      if (!doc.hasMouse(node.name)) continue;
+      num_pictures++;
+      SMIE_PictureMouse click;
+      for (int y=5; y<150; y+=20) for (int x=5; x<150; x+=20) {
+        click.press((float)x,(float)y,false,false);
+        doc.message = "";
+        doc.sendMouse(node.name,&click,150.0f,150.0f,true);
+        if (contains(doc.message,"isn't a knob")) { printf("%s: %s\n",name.c_str(),doc.message.c_str()); CHECK(false); y = 150; break; }
+        click.release();
+        doc.sendMouse(node.name,&click,150.0f,150.0f,true);
+      }
+    }
+  }
+  CHECK(num_pictures >= 6);
+
+  // knobs in the graph
+
+  doc.newGraph();
+  doc.addNode("knob",0,0);
+  CHECK(contains(doc.getState(),"show knob1"));
+  doc.toggleShown();
+  CHECK(!contains(doc.getState(),"show"));
+  doc.selectAll();
+  CHECK(!doc.canTogglePicture());
+  doc.toggleShown();
+  CHECK(contains(doc.getState(),"show in\n") && contains(doc.getState(),"show knob1"));
+  doc.addNode("scope",0,0);
+  CHECK(doc.canTogglePicture() && contains(doc.getState(),"show scope1\n"));
+  doc.togglePicture();
+  CHECK(contains(doc.getState(),"show scope1 knobs\n"));
+  doc.toggleShown();
+  CHECK(!contains(doc.getState(),"show scope1"));
+  doc.togglePicture();
+  CHECK(contains(doc.getState(),"show scope1 picture\n"));
+  std::string shown = doc.getState();
+  doc.pushValue("knob1","value",1.0f);
+  CHECK((doc.getState() == shown) && (doc.getMeter("knob1","nothing") == 0.0f));
+
+  // skin says which knobs are the main ones, and the others have only all or none
+
+  doc.newGraph();
+  doc.addNode("skin",0,0);
+  doc.toggleShown();
+  CHECK(contains(doc.getState(),"show skin1 main\nshow skin1 picture\n") && contains(doc.getState(),"smie-graph 15"));
+  doc.togglePicture();
+  CHECK(contains(doc.getState(),"show skin1 main\n") && !contains(doc.getState(),"picture"));
+  std::string main_state = doc.getState();
+  SMIE_Graph main_graph;
+  CHECK((main_graph.parse("x",main_state) == "") && (main_graph.toText() == main_state));
+  doc.toggleShown();
+  CHECK(!contains(doc.getState(),"show skin1"));
+  doc.selectAll();
+  doc.toggleShown();
+  CHECK(contains(doc.getState(),"show skin1 knobs\n") && contains(doc.getState(),"show in\n"));
+  doc.toggleShown();
+  CHECK(contains(doc.getState(),"show skin1 main\n") && contains(doc.getState(),"show in\n"));
+  doc.toggleShown();
+  CHECK(!contains(doc.getState(),"show "));
+
+  // containers
+
+  doc.open("examples/synth");
+  std::string synth = doc.getState();
+  std::string code = doc.getCode();
+  size_t count = doc.graph.nodes.size();
+  doc.select("saw1");
+  doc.toggleSelected("saw2");
+  doc.toggleSelected("both");
+  doc.packSelected();
+  CHECK(!doc.is_error && (doc.getSelected() == "container1") && (doc.getCode() == code));
+  doc.renameNode("container1","tone");
+  doc.openContainer(doc.getSelected());
+  CHECK((doc.scope == "tone") && doc.selection.empty());
+  doc.selectAll();
+  CHECK(doc.selection.size() == 3);
+  doc.toggleSelected("saw1");
+  doc.packSelected();                                   // one more, inside
+  doc.openContainer("container1");
+  CHECK(doc.getPath() == SMIE_Strings({ "tone", "container1" }));
+  doc.addNode("lfo",0,0);
+  CHECK(doc.graph.nodes.back().parent == "container1");
+  doc.addPin("lfo1","rate",true);
+  doc.addPin("lfo1","out",false);
+  doc.renamePin("container1","rate","speed");
+  doc.toggleKnob("container1","speed");
+  CHECK(!doc.is_error && doc.getKnobPin(doc.graph.knobs.size() - 1));
+  doc.setValue("container1",*doc.getKnobPin(doc.graph.knobs.size() - 1),3.0f);
+  CHECK(contains(doc.getState(),"set container1.speed 3"));
+  doc.changeFace("container1","speed");
+  CHECK(contains(doc.getState(),"scale log face slider"));
+  doc.leaveContainer();
+  CHECK((doc.scope == "tone") && (doc.getSelected() == "container1"));
+  doc.leaveContainer();
+  CHECK((doc.scope == "") && (doc.getSelected() == "tone"));
+  doc.saveContainer();
+  CHECK(!doc.is_error && (doc.listContainers() == SMIE_Strings({ "tone" })));
+  std::string old_state = doc.getState();
+  auto fast = [&]() { return doc.graph.nodes[doc.graph.findNode("tone")].fast; };
+  for (int times : { 2, 4, 8, 1 }) { doc.changeFast("tone"); CHECK(!doc.is_error && (fast() == times)); }
+  CHECK(doc.getState() == old_state);
+  doc.changeFast("tone");
+  doc.undo();
+  CHECK((fast() == 1) && (doc.getState() == old_state));
+  auto hasOn = [&]() { return SMIE_Module::findPin(doc.graph.nodes[doc.graph.findNode("tone")].box.inputs,"on") >= 0; };
+  doc.changeSwitch("tone");
+  CHECK(!doc.is_error && hasOn() && contains(doc.getState(),"switch tone silent"));
+  while (doc.graph.nodes[doc.graph.findNode("tone")].can_switch != SMIE_SWITCH_NONE) doc.changeSwitch("tone");
+  CHECK(!doc.is_error && !hasOn() && (doc.getState() == old_state));
+  doc.saveContainer();
+  CHECK(doc.is_error);
+  size_t packed = doc.graph.nodes.size();
+  doc.paste(doc.copySelected(),30);
+  CHECK((doc.graph.nodes.size() == packed + 6) && (doc.getSelected() == "tone1"));
+  doc.openContainer("tone1");
+  doc.undo();                                           // the one we are inside is gone
+  CHECK(doc.scope.empty() && (doc.graph.nodes.size() == packed));
+  doc.newGraph();
+  doc.addContainer("tone",10,10);
+  CHECK(!doc.is_error && (doc.graph.nodes.size() == 8) && (doc.graph.nodes[doc.graph.findNode("container1")].parent == "tone"));
+  doc.select("tone");
+  doc.removeSelected();
+  CHECK(doc.graph.nodes.size() == 2);
+  doc.open("examples/synth");
+  CHECK(doc.getState() == synth);
+  doc.selectAll();
+  doc.packSelected();
+  CHECK(!doc.is_error && (doc.graph.nodes.size() == count + 1));
+  doc.unpackSelected();
+  size_t outside = 0;                                   // the container in it is one thing
+  for (const SMIE_Node& node : doc.graph.nodes) outside += node.parent.empty();
+  CHECK(!doc.is_error && (outside < count) && (doc.selection.size() == outside));
+  CHECK(doc.getState() == synth);
+
+  // state, with something that isn't there
+
+  std::string state = "smie-graph 1\nnode a not_here 0 0\n";
+  CHECK(doc.setState(state));
+  CHECK(doc.is_error && contains(doc.message,"not_here"));
+  CHECK(contains(doc.getState(),"node a not_here 0 0"));
+  CHECK(!doc.setState("rubbish"));
+  CHECK(contains(doc.getState(),"not_here"));
+
+  // files
+
+  size_t num_examples = doc.listGraphs().size();
+  CHECK(num_examples >= 23);
+  doc.open("examples/echo");
+  CHECK(!doc.is_error && (doc.graph.nodes.size() == 12));
+  doc.save();
+  CHECK(!doc.is_error && (doc.listGraphs().size() == num_examples + 1));
+  doc.open("examples/echo");
+  doc.save();
+  CHECK(doc.is_error);
+  doc.save();
+  CHECK(!doc.is_error);
+
+  // examples are in folders, and a name without the folder is found too. your own folders in graphs/ work the same way, but there
+  // a graph is saved where it was
+
+  SMIE_Strings names = doc.listGraphs();
+  auto isListed = [&names](const char* AName) { return std::find(names.begin(),names.end(),AName) != names.end(); };
+  CHECK(isListed("examples/effects/echo") && isListed("examples/instruments/pad") && isListed("examples/other/arp") && !isListed("examples/echo"));
+  CHECK((doc.findGraph("examples/echo") == doc.findGraph("examples/effects/echo")) && doc.isIncluded(doc.findGraph("examples/echo")));
+  std::string mine;
+  SMIE_ReadFile(doc.findGraph("examples/echo"),&mine);
+  std::filesystem::create_directories(home + "/graphs/live");
+  SMIE_WriteFile(home + "/graphs/live/smie_echo.graph",mine);
+  names = doc.listGraphs();
+  CHECK(isListed("graphs/live/smie_echo"));
+  doc.open("graphs/live/smie_echo");
+  doc.graph.info.description = "changed here";
+  doc.save();
+  mine = "";
+  SMIE_ReadFile(home + "/graphs/live/smie_echo.graph",&mine);
+  CHECK(!doc.is_error && contains(mine,"changed here"));
+  std::filesystem::remove_all(home + "/graphs/live");
+  doc.open("examples/echo");
+
+  // a module changed in another program, first with a mistake
+
+  std::string file = home + "/modules/mix.mod";
+  std::string text;
+  SMIE_ReadFile(file,&text);
+  doc.checkModules();
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  SMIE_WriteFile(file,text + "      out = oops;\n");
+  doc.checkModules();
+  CHECK(doc.is_error && (doc.message.compare(0,8,"mix.mod:") == 0));
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  SMIE_WriteFile(file,text);
+  doc.checkModules();
+  CHECK(!doc.is_error);
+
+  // the same from the editor in smie: all mistakes, with lines, also in modules that aren't used
+
+  int lines = 0;
+  for (char c : text) if (c == '\n') lines++;
+  SMIE_WriteFile(file,text + "      out = oops;\n      out = help;\n");
+  doc.moduleSaved(file);
+  CHECK(doc.is_error && (doc.message.compare(0,8,"mix.mod:") == 0));
+  SMIE_Problems problems = doc.getProblems(home + "/modules/../modules/mix.mod");
+  CHECK((problems.size() == 2) && (problems[1].line == lines + 2) && contains(problems[1].text,"help"));
+  CHECK(doc.getProblems(home + "/modules/saw.mod").empty());
+  SMIE_WriteFile(file,text);
+  doc.moduleSaved(file);
+  CHECK(!doc.is_error && contains(doc.message,"playing it") && doc.getProblems(file).empty());
+  std::string fresh = home + "/modules/fresh.mod";
+  SMIE_WriteFile(fresh,"module fresh\nout signal out\nsample:\n  out = x;\n");
+  doc.moduleSaved(fresh);
+  CHECK(doc.is_error && (doc.getProblems(fresh).size() == 1) && (doc.getProblems(fresh)[0].line == 4));
+  SMIE_WriteFile(fresh,"module fresh\nout signal out\nwrong\nsample:\n  out = 0.0f;\n");
+  doc.moduleSaved(fresh);
+  CHECK(doc.is_error && (doc.getProblems(fresh).size() == 1) && (doc.getProblems(fresh)[0].line == 3));
+  SMIE_WriteFile(fresh,"module fresh\nout signal out\nsample:\n  out = 0.0f;\n");
+  doc.moduleSaved(fresh);
+  CHECK(!doc.is_error && doc.library.find("fresh") && doc.getProblems(fresh).empty());
+
+  // sound files. one that isn't there doesn't stop the others
+
+  SMIE_Strings sounds = doc.listSounds();
+  CHECK(std::find(sounds.begin(),sounds.end(),"bell.wav") != sounds.end());
+  std::string without = doc.getState();
+  doc.graph.addNode("player","sampler",0,0);
+  doc.setFile("player","sound","bell.wav");
+  CHECK(!doc.is_error && contains(doc.getState(),"file player sound \"bell.wav\"\n"));
+  doc.setFile("player","sound","gone.wav");
+  CHECK(doc.is_error && contains(doc.message,"gone.wav"));
+  doc.setFile("player","sound","");
+  CHECK(!doc.is_error && !contains(doc.getState(),"\nfile "));
+  doc.setState(without);
+
+  // functions that several modules use: all of them are tried
+
+  std::string tools = home + "/modules/tools.h";
+  SMIE_WriteFile(tools,"static float half(float x) { return x * 0.5f; }\n");
+  doc.moduleSaved(tools);
+  CHECK(!doc.is_error && contains(doc.message,"write 'uses tools'"));
+  SMIE_WriteFile(fresh,"module fresh\nuses tools\nout signal out\nsample:\n  out = half(1.0f);\n");
+  doc.moduleSaved(fresh);
+  CHECK(!doc.is_error);
+  SMIE_WriteFile(tools,"// more\nstatic float half(float x) { return y * 0.5f; }\n");
+  doc.moduleSaved(tools);
+  CHECK(doc.is_error && (doc.message.compare(0,10,"tools.h:2:") == 0) && (doc.getProblems(tools).size() == 1) && (doc.getProblems(tools)[0].line == 2));
+  SMIE_WriteFile(tools,"static float half(float x) { return x * 0.25f; }\n");
+  doc.moduleSaved(tools);
+  CHECK(!doc.is_error && contains(doc.message,"1 module uses it") && doc.getProblems(tools).empty());
+
+  SMIE_Problem problem;
+  CHECK(problem.parse("/a b/c.mod:12:5: error: no: x") && (problem.file == "/a b/c.mod") && (problem.line == 12) && (problem.text == "no: x"));
+  CHECK(problem.parse("a.cfg:3: what") && (problem.line == 3) && (problem.text == "what"));
+  CHECK(!problem.parse("exported to ~/.clap") && !problem.parse("a: b") && !problem.parse(""));
+
+  // new graphs, and a module that is connected at once
+
+  doc.newGraph("empty");
+  CHECK(doc.graph.nodes.empty() && !doc.is_error);
+  doc.undo();
+  CHECK(!doc.graph.nodes.empty());
+  doc.newGraph("instrument");
+  CHECK(doc.graph.hasNotes(doc.library) && !doc.is_error);
+  doc.newGraph("notes");
+  CHECK(doc.graph.isNoteEffect(doc.library) && doc.graph.hasMidiIn(doc.library) && !doc.is_error);
+  doc.newGraph("effect");
+  CHECK(!doc.graph.hasNotes(doc.library) && (doc.graph.wires.size() == 2));
+  SMIE_WriteFile(home + "/templates/mine.graph","smie-graph 1\nplugin name Mine\nplugin id a.b\nnode f filter 0 0\n");
+  CHECK(doc.listTemplates() == SMIE_Strings({ "mine" }));
+  doc.openTemplate("mine");
+  CHECK((doc.graph.findNode("f") == 0) && doc.graph.info.id.empty() && (doc.graph.info.name == "Untitled"));
+  std::string empty_text = doc.graph.toText();
+  doc.addConnected("knob",10,-90,{ "", "out", "f", "cutoff" },{ { "low", 20.0f }, { "high", 18000.0f } });
+  CHECK(!doc.is_error && (doc.getSelected() == "knob1") && doc.graph.findInputWire("f","cutoff") && contains(doc.graph.toText(),"set knob1.high 18000"));
+  doc.undo();
+  CHECK(doc.graph.toText() == empty_text);
+  doc.addConnected("knob",10,-90,{ "", "nothing", "f", "cutoff" },{});
+  CHECK(doc.is_error && (doc.graph.toText() == empty_text));
+  doc.addConnected("multiply",10,90,{ "f", "low", "", "a" },{});
+  CHECK(doc.graph.findInputWire("multiply1","a") && doc.param_nodes.empty());
+  doc.addConnected("knob",10,-90,{ "", "out", "f", "cutoff" },{});
+  doc.addConnected("scale",10,0,{ "knob1", "out", "", "in" },{});
+  CHECK(doc.param_nodes.count("scale1") && (doc.param_nodes.size() == 1));
+  float comes_in = 0.0f;
+  CHECK(!doc.getShown("f","resonance",&comes_in));
+
+  // another latency: only saved when it isn't the usual one
+
+  doc.addNode("freeze",0,900);
+  std::string usual = doc.graph.toText(), late = doc.getSelected();
+  doc.setLatency(late,0.1f);
+  CHECK(!doc.is_error && contains(doc.graph.toText(),"latency " + late + " 0.1\n") && (doc.graph.toText().compare(0,14,"smie-graph 13\n") == 0));
+  doc.setLatency(late,0.05f);
+  CHECK(doc.graph.toText() == usual);
+  doc.undo();
+  doc.undo();
+  doc.undo();
+
+  // a wire that makes a loop
+
+  doc.addNode("gain",0,900);
+  std::string loop = doc.getSelected();
+  doc.addConnected("gain",0,1000,{ loop, "out", "", "in" },{});
+  std::string last = doc.getSelected();
+  std::string before_loop = doc.graph.toText();
+  SMIE_Wire back = { last, "out", loop, "in" };
+  CHECK(doc.needsDelay(back,"delay1") && doc.needsDelay(back,"delay") && !doc.needsDelay(back,"gain") && !doc.needsDelay({ loop, "out", last, "in" },"delay1") && (doc.graph.toText() == before_loop));
+  doc.connectThrough(back,"delay1");
+  CHECK(!doc.is_error && (doc.getSelected() == "delay11") && (doc.graph.findInputWire(loop,"in")->from_node == "delay11") && (doc.graph.findInputWire("delay11","in")->from_node == last));
+  doc.undo();
+  CHECK(doc.graph.toText() == before_loop);
+  doc.connectThrough({ loop, "out", loop, "in" },"delay");
+  CHECK(!doc.is_error && doc.graph.findInputWire("delay1","in"));
+  doc.undo();
+  doc.undo();
+  doc.undo();
+
+  // the order of the pins on a container
+
+  doc.select("f");
+  doc.packSelected();
+  std::string container = doc.getSelected();
+  doc.openContainer(container);
+  doc.addPin("f","resonance",true);
+  const SMIE_Pins* pins = &doc.graph.nodes[doc.graph.findNode(container)].box.inputs;
+  CHECK((pins->size() == 2) && ((*pins)[0].name == "cutoff"));
+  doc.movePin(container,"resonance",-1);
+  pins = &doc.graph.nodes[doc.graph.findNode(container)].box.inputs;
+  CHECK((*pins)[0].name == "resonance");
+  doc.movePin(container,"resonance",-1);
+  doc.movePin(container,"cutoff",1);
+  CHECK(((*pins)[0].name == "resonance") && doc.graph.check(doc.library).empty());
+
+  // the front follows, when things get other names, go into containers, or are removed
+
+  doc.open("examples/pad");
+  SMIE_KnobPages pages = SMIE_FrontLayout::getPages(doc.graph,doc.library);
+  CHECK((pages.size() == 3) && (pages[0].name == "Saws, Filter, Movement") && (pages[1].name == "Amount, Loudness, Space") && (pages[2].name == "Knobs"));
+  auto knobAt = [&](int APage, int AIndex) { int knob = pages[APage].knobs[AIndex]; return (knob >= 0) ? doc.graph.knobs[knob].node + "." + doc.graph.knobs[knob].pin : ""; };
+  CHECK((knobAt(0,0) == "big.detune") && (knobAt(0,7) == "sweep.decay") && (knobAt(1,2) == "loudness.attack") && (knobAt(2,0) == "loud.level") && (knobAt(2,1) == ""));
+  auto countFront = [&doc](int AKind) {
+    int result = 0;
+    for (const SMIE_FrontItem& item : SMIE_FrontLayout::get(doc.graph,doc.library).items) if (item.kind == AKind) result++;
+    return result;
+  };
+  CHECK((countFront(SMIE_FRONT_VIEW) == 3) && (countFront(SMIE_FRONT_KNOB) == (int)doc.graph.knobs.size()));
+  int front_knobs = countFront(SMIE_FRONT_KNOB);
+  doc.renameNode("wave","picture");
+  doc.renameNode("room","hall");
+  doc.select("hall");
+  doc.packSelected();
+  CHECK((countFront(SMIE_FRONT_VIEW) == 3) && (countFront(SMIE_FRONT_KNOB) == front_knobs));
+  std::string text_with_front = doc.getState();
+  doc.removeSelected();
+  doc.select("picture");
+  doc.removeSelected();
+  CHECK((countFront(SMIE_FRONT_VIEW) == 2) && (countFront(SMIE_FRONT_KNOB) == front_knobs - 2));
+  doc.undo();
+  doc.undo();
+  CHECK(doc.getState() == text_with_front);
+  doc.select("picture");
+  doc.paste(doc.copySelected(),30.0f);
+  CHECK(countFront(SMIE_FRONT_VIEW) == 3);        // the copy isn't on top of the first one
+
+  // presets
+
+  doc.open("examples/pad");
+  CHECK((doc.graph.presets.size() == 4) && (doc.getPreset() == 0) && doc.isPreset(0));
+  std::string first_state = doc.getState();
+  doc.stepPreset(-1);
+  CHECK((doc.getPreset() == 3) && doc.clearKnobsChanged() && (doc.getState() != first_state));
+  doc.undo();
+  CHECK((doc.getState() == first_state) && (doc.getPreset() == 0));
+  doc.choosePreset(2);
+  const SMIE_Pin* the_cutoff = doc.getKnobPin(3);
+  CHECK(the_cutoff && (the_cutoff->name == "cutoff"));
+  doc.setValue("filter",*the_cutoff,5000.0f);
+  CHECK((doc.getPreset() == 2) && !doc.isPreset(2));
+  doc.savePreset(doc.graph.presets[2]);
+  CHECK((doc.graph.presets.size() == 4) && doc.isPreset(2) && (doc.graph.knobs[3].getPreset(2) == 5000.0f));
+  doc.savePreset("Mine");
+  CHECK((doc.graph.presets.size() == 5) && (doc.getPreset() == 4));
+  doc.renamePreset(4,"Brass");
+  CHECK(doc.is_error && (doc.graph.presets[4] == "Mine"));
+  doc.renamePreset(4,"Yours");
+  CHECK((doc.graph.presets[4] == "Yours") && (doc.getPreset() == 4));
+  CHECK(countFront(SMIE_FRONT_PRESETS) == 1);
+  SMIE_FrontLayout::clear(&doc.graph);            // the automatic front has them too
+  CHECK((countFront(SMIE_FRONT_PRESETS) == 1) && !doc.graph.front_presets.used);
+  doc.undo();
+  doc.redo();
+  doc.savePreset("  ");
+  CHECK(doc.is_error && (doc.graph.presets.size() == 5));
+  doc.renameNode("filter","sieve");               // the presets follow
+  doc.choosePreset(0);
+  CHECK(SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode("sieve")],*doc.getKnobPin(3)) == 600.0f);
+  doc.toggleKnob("room","damping");               // a new knob: the presets have what it is now
+  CHECK((doc.graph.knobs.back().pin == "damping") && (doc.graph.knobs.back().getPreset(1) == 0.5f));
+  doc.removePreset(1);
+  CHECK((doc.graph.presets.size() == 4) && (doc.graph.presets[1] == "Plucked glass") && (doc.graph.knobs[3].getPreset(1) == 5000.0f));
+  doc.open("examples/echo");
+  CHECK((doc.getPreset() == -1) && doc.graph.presets.empty());
+  doc.stepPreset(1);
+
+  // export, to ~/.clap ($HOME is a temporary directory in the tests)
+
+  // libraries: what an exported plugin needs, and one that isn't here
+
+  std::string before_links = doc.getState();
+  for (const char* name : { "m", "smie_isnt" }) {
+    SMIE_WriteFile(fresh,"module fresh\nlink " + std::string(name) + "\nout signal out\nsample:\n  out = 0.0f;\n");
+    doc.moduleSaved(fresh);
+    CHECK(doc.is_error == (name[0] == 's'));
+    if (doc.is_error) CHECK((doc.message.compare(0,12,"fresh.mod:2:") == 0) && (doc.getProblems(fresh).size() == 1));
+    if (doc.graph.findNode("linked") < 0) doc.graph.addNode("linked","fresh",0,0);
+    doc.startExport();
+    while (doc.isExporting()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(contains(doc.message,(name[0] == 's') ? "the library smie_isnt isn't installed" : ". it only works where this is installed: m"));
+    if (doc.is_error != (name[0] == 's')) printf("%s\n",doc.message.c_str());
+  }
+  SMIE_WriteFile(fresh,"module fresh\nout signal out\nsample:\n  out = 0.0f;\n");
+  doc.setState(before_links);
+
+  doc.graph.info.id = "";
+  doc.startExport();
+  while (doc.isExporting()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  if (doc.is_error) printf("%s\n",doc.message.c_str());
+  CHECK(!doc.is_error);
+  CHECK(std::filesystem::exists(std::string(getenv("HOME")) + "/.clap/smie_echo.clap"));
+  doc.startExport(true);
+  while (doc.isExporting()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  CHECK(!doc.is_error);
+  bool has_vst3 = false;
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(std::string(getenv("HOME")) + "/.vst3/smie_echo.vst3")) {
+    if (entry.path().filename() == "smie_echo.so") has_vst3 = true;
+  }
+  CHECK(has_vst3);
+
+  // clicks in the picture of a module. everything until the button is released is one undo step
+
+  doc.open("examples/groove");
+  CHECK(!doc.is_error && doc.hasMouse("line") && !doc.hasMouse("kick") && !doc.hasMouse("line","mouse_wheel"));
+  std::string groove = doc.getState();
+  SMIE_PictureMouse mouse;
+  mouse.press(8.0f,10.0f,false,false);                                 // the first step in the upper row
+  CHECK(doc.sendMouse("drums",&mouse,320.0f,168.0f));
+  CHECK(doc.graph.nodes[doc.graph.findNode("drums")].getListValue(doc.library.find("drum_grid")->lists[0],112) == 1.0f);
+  for (int i=1; i<=5; i++) { mouse.moveTo(8.0f + 20.0f * i,10.0f,false,false); doc.sendMouse("drums",&mouse,320.0f,168.0f); }
+  mouse.release();
+  doc.sendMouse("drums",&mouse,320.0f,168.0f);
+  doc.endEdit();
+  CHECK(contains(doc.getState(),"1 1 1 1 1 1") && doc.isModified());
+  std::string drawn = doc.getState();
+  mouse.press(8.0f,1.0f,false,false);
+  doc.sendMouse("line",&mouse,320.0f,150.0f);
+  mouse.moveTo(312.0f,129.0f,false,false);                             // a line down over all of them, in one move
+  doc.sendMouse("line",&mouse,320.0f,150.0f);
+  mouse.release();
+  doc.sendMouse("line",&mouse,320.0f,150.0f);
+  doc.endEdit();
+  CHECK(contains(doc.getState(),"values line note 24 23 21 19 18 16 14 13 11 10 8 6 5 3 1\n"));
+  if (!contains(doc.getState(),"values line note 24 23 21 19 18 16 14 13 11 10 8 6 5 3 1\n")) printf("%s\n",doc.getState().c_str());
+  doc.undo();
+  CHECK(doc.getState() == drawn);
+  doc.undo();
+  CHECK(doc.getState() == groove);
+  doc.redo();
+  CHECK(doc.getState() == drawn);
+  CHECK(!doc.sendMouse("kick",&mouse,10.0f,10.0f));
+  doc.undo();
+
+  // the compressor, the gate and the limiter: what is under the mouse is dragged, and nothing else changes
+
+  auto drag = [&](const std::string& AName, float AFromX, float AFromY, float AToX, float AToY, bool ATwice=false) {
+    std::string name = AName + "1";
+    doc.newGraph("effect");
+    doc.addNode(AName,0,0);
+    name = doc.getSelected();
+    SMIE_PictureMouse hand;
+    const float h = (AName == "limiter") ? 130.0f : 170.0f;
+    hand.press(AFromX,AFromY,false,false);
+    doc.sendMouse(name,&hand,360.0f,h);
+    for (int i=1; i<=4; i++) { hand.moveTo(AFromX + (AToX - AFromX) * i / 4,AFromY + (AToY - AFromY) * i / 4,false,false); doc.sendMouse(name,&hand,360.0f,h); }
+    if (ATwice) { hand.clickAgain(); doc.sendMouse(name,&hand,360.0f,h); }
+    hand.release();
+    doc.sendMouse(name,&hand,360.0f,h);
+    doc.endEdit();
+    std::string text;
+    const SMIE_Node& node = doc.graph.nodes[doc.graph.findNode(name)];
+    for (const SMIE_Pin& pin : doc.library.find(AName)->inputs) {
+      if ((pin.type != SMIE_PIN_PARAM) || (SMIE_Graph::getValue(node,pin) == pin.value)) continue;
+      char part[100];
+      snprintf(part,sizeof(part),"%s %.2f ",pin.name.c_str(),SMIE_Graph::getValue(node,pin));
+      text += part;
+    }
+    return text;
+  };
+  const float line = 170.0f * 26.0f / 66.0f;
+  CHECK(drag("compressor",50,line,50,line + 170.0f * 10.0f / 66.0f) == "threshold -30.00 ");
+  CHECK(drag("compressor",50,line,50,900) == "threshold -60.00 ");
+  CHECK(drag("compressor",50,line,50,line + 20.0f,true) == "");           // a double-click takes it back
+  CHECK(drag("compressor",50,140,50,140 - 170.0f * 6.0f / 66.0f) == "gain 6.00 ");
+  CHECK(drag("compressor",355,55,355,-900) == "ratio 1.00 ");
+  CHECK(drag("compressor",355,55,355,900) == "ratio 20.00 ");
+  CHECK(drag("compressor",198 + 162.0f * 37.0f / 66.0f - 12.0f,170.0f * 29.0f / 66.0f + 12.0f,150,200).substr(0,5) == "knee ");
+  CHECK(drag("gate",50,170.0f * 46.0f / 86.0f,50,170.0f * 56.0f / 86.0f) == "threshold -50.00 ");
+  CHECK(drag("gate",330,163,330,163 - 170.0f * 40.0f / 86.0f) == "closed -40.00 ");
+  CHECK(drag("limiter",50,130.0f * 12.3f / 42.0f,50,130.0f * 18.3f / 42.0f) == "limit -6.30 ");
+  CHECK(drag("limiter",50,100,50,100 - 130.0f * 3.0f / 42.0f) == "gain 3.00 ");
+  const float middle = 360.0f * 1.69897f / 3.0f;                            // 1000 Hz
+  CHECK(drag("equalizer",middle,85,middle,85.0f - 170.0f * 6.0f / 48.0f) == "middle 6.00 ");
+  CHECK(drag("equalizer",middle,85,middle + 120.0f,85) == "middle_freq 10000.00 ");
+  CHECK(drag("equalizer",middle,85,middle,-900) == "middle 18.00 ");
+  CHECK(drag("equalizer",middle,85,middle + 40.0f,30,true) == "");
+  CHECK(drag("equalizer",6,85,120.0f * 0.69897f + 6.0f,40).substr(0,8) == "low_cut ");      // up does nothing there
+  CHECK(drag("echoes",67,50,45.5f,50) == "beats 0.50 ");              // 4 beats across, and it stays on the sixteenths
+  CHECK(drag("echoes",67,50,67,50.0f - 77.0f * 0.25f) == "loud 0.75 ");
+  CHECK(drag("echoes",135,120,135,900) == "again 1.00 ");
+  CHECK(drag("echoes",135,120,135,-900) == "again 0.00 ");
+  CHECK(drag("echoes",300,6.0f + 79.0f * 0.26144f,300,300) == "tone 200.00 ");
+  CHECK(drag("echoes",67,50,120,70,true) == "");
+  CHECK(drag("shaper",50,85,50,85.0f - 170.0f * 6.0f / 44.0f) == "drive 18.00 ");
+  CHECK(drag("shaper",350,10,350,900).find("top 0.05") != std::string::npos);
+  CHECK(drag("shaper",350,10,320,40,true) == "");
+  printf("the knee: %s\n",drag("compressor",198 + 162.0f * 37.0f / 66.0f - 12.0f,170.0f * 29.0f / 66.0f + 12.0f,250,150).c_str());
+
+  // blocks in lanes: 32 steps of 10 pixels after the names, and ten lanes of 20
+
+  doc.newGraph("effect");
+  doc.addNode("timeline",0,0);
+  const std::string lanes = doc.getSelected();
+  auto draw = [&](std::vector<std::array<float,2>> APath, bool ATwice=false) {
+    SMIE_PictureMouse hand;
+    auto send = [&]() { doc.sendMouse(lanes,&hand,372.0f,218.0f); };
+    hand.press(52.0f + APath[0][0] * 10.0f,APath[0][1] * 20.0f,false,false);
+    send();
+    for (size_t i=1; i<APath.size(); i++) { hand.moveTo(52.0f + APath[i][0] * 10.0f,APath[i][1] * 20.0f,false,false); send(); }
+    if (ATwice) { hand.release(); send(); hand.press(52.0f + APath[0][0] * 10.0f,APath[0][1] * 20.0f,false,false); send(); hand.clickAgain(); send(); }
+    hand.release();
+    send();
+    doc.endEdit();
+    std::string text;
+    const SMIE_Node& node = doc.graph.nodes[doc.graph.findNode(lanes)];
+    const std::vector<SMIE_List>& lists = doc.library.find("timeline")->lists;
+    for (int i=0; i<640; i++) {
+      const float value = node.getListValue(lists[0],i);
+      if (value <= 0.0f) continue;
+      if (value < 0.06f) { text += "-"; continue; }
+      char part[50];
+      snprintf(part,sizeof(part)," %d:%d(%.0f)",i / 64,i % 64,(value - 0.1f) / 0.009f);
+      text += part;
+    }
+    for (int i=0; i<10; i++) if (node.getListValue(lists[1],i) > 0.5f) text += " no " + std::to_string(i);
+    return text;
+  };
+  auto drawnAs = [](const std::string& AText, const char* AWanted) { if (AText != AWanted) printf("blocks:%s, and not%s\n",AText.c_str(),AWanted); return AText == AWanted; };
+  CHECK(drawnAs(draw({{4.5f,0.5f},{5.5f,0.5f},{7.5f,0.5f}})," 0:4(60)---"));                     // a new one
+  CHECK(drawnAs(draw({{12.5f,0.5f},{9.5f,0.5f},{2.0f,0.5f}})," 0:4(60)--- 0:8(60)----"));        // to the left, until the other one
+  CHECK(drawnAs(draw({{12.8f,0.5f},{9.5f,0.5f}})," 0:4(60)--- 0:8(60)-"));                       // its right end
+  CHECK(drawnAs(draw({{7.8f,0.5f},{20.0f,0.5f}})," 0:4(60)--- 0:8(60)-"));                       // there is no room
+  CHECK(drawnAs(draw({{8.5f,0.5f},{12.0f,0.6f},{14.5f,0.9f}})," 0:4(60)--- 0:14(60)-"));         // moved
+  CHECK(drawnAs(draw({{14.5f,0.5f},{5.0f,0.5f},{0.5f,0.5f}})," 0:0(60)- 0:4(60)---"));           // over the other one
+  CHECK(drawnAs(draw({{0.5f,0.5f},{0.5f,1.0f},{0.5f,1.5f}})," 0:0(40)- 0:4(60)---"));            // 20 pixels down is 20 less
+  CHECK(drawnAs(draw({{5.5f,0.5f}},true)," 0:0(40)-"));
+  CHECK(drawnAs(draw({{30.5f,9.5f},{50.0f,9.5f}})," 0:0(40)- 9:30(70)-"));
+  CHECK(drawnAs(draw({{-3.0f,2.5f}})," 0:0(40)- 9:30(70)- no 2"));
+  CHECK(drawnAs(draw({{-3.0f,2.5f}})," 0:0(40)- 9:30(70)-"));
+  CHECK(drawnAs(draw({{1.7f,10.4f},{8.5f,10.4f}})," 0:0(40)- 9:30(70)-"));                       // the number 1 to the number 3: a copy
+  CHECK(contains(doc.getState(),"values " + lanes + " block3 0.45999998 0.02") && contains(doc.getState(),"set " + lanes + ".pattern 3") && !contains(doc.getState()," block2 "));
+  CHECK(drawnAs(draw({{3.5f,2.5f}})," 0:0(40)- 9:30(70)-") && contains(doc.getState(),"values " + lanes + " block3 0.45999998 0.02"));       // drawn in that one
+  draw({{1.7f,10.4f}});
+  CHECK(!contains(doc.getState(),"set " + lanes + ".pattern 3"));
+  for (int i=0; i<3; i++) doc.undo();
+  doc.undo();
+  doc.undo();
+  doc.undo();
+  CHECK(!contains(doc.getState()," 0.73"));
+
+  // a module that changes its params. on the front only the knobs can be changed
+
+  std::string plus = home + "/modules/plus.mod";
+  SMIE_WriteFile(plus,"module plus\nin param x = 1 min 0 max 5\nin param y = 1 min 0 max 5\nout signal out\nsize 40 40\nsample:\n  out = x + y;\ngfx:\n  gfx_rect(0,0,x,y);\nmouse:\n  if (mouse_begin) { x += 1.0f; y += 10.0f; }\n  x += mouse_wheel;\n");
+  doc.newGraph("effect");
+  doc.checkModules();
+  doc.addNode("plus",0,0);
+  std::string node = doc.getSelected();
+  doc.toggleKnob(node,"x");
+  for (int i=0; i<2; i++) {
+    doc.is_error = false;
+    mouse.press(1.0f,1.0f,false,false);
+    CHECK(doc.sendMouse(node,&mouse,40.0f,40.0f,i == 0));
+    doc.endEdit();
+    CHECK(contains(doc.message,"isn't a knob") == (i == 0));
+    CHECK(contains(doc.getState(),"set " + node + ".x " + std::to_string(2 + i)) && (contains(doc.getState(),"set " + node + ".y 5") == (i == 1)));
+    doc.message = "";
+  }
+  CHECK(doc.hasMouse(node,"mouse_wheel"));
+  mouse.turn(1.0f,1.0f,-1.0f,false,false);
+  doc.sendMouse(node,&mouse,40.0f,40.0f);
+  CHECK(contains(doc.getState(),"set " + node + ".x 2"));
+  std::filesystem::remove(plus);
+  doc.checkModules();
+
+  // options for the export, from settings.cfg
+
+  SMIE_Folders folders = doc.getFolders();
+  SMIE_Config settings;
+  settings.parse("settings.cfg","[export]\noptimize = -O1 -march=x86-64\nvendor = Somebody\n");
+  CHECK(folders.read(settings).empty());
+  doc.setFolders(folders);
+  doc.newGraph("instrument");
+  CHECK((doc.graph.info.vendor == "Somebody") && !doc.is_error);
+  doc.open("examples/echo");
+  CHECK(doc.graph.info.vendor == "skei.audio");
+  settings.parse("settings.cfg","[export]\noptimize = -O1; echo oh no\nsomething = 1\n");
+  CHECK((folders.read(settings).size() == 2) && (folders.getExport("optimize") == "-O1 -march=x86-64"));
+  doc.graph.info.id = "com.somebody.echo";
+  doc.renameCopy("Other Echo");
+  CHECK((doc.graph.info.id == "com.somebody.other_echo") && (doc.graph.info.name == "Other Echo"));
+  doc.saveAs("Third Echo");
+  CHECK(!doc.is_error && std::filesystem::exists(doc.getSavePath("Third Echo")) && (doc.graph.info.id == "com.somebody.third_echo"));
+  doc.saveAs("Other Echo");
+  doc.saveAs("Third Echo");                       // it has been asked about already
+  CHECK(!doc.is_error && !doc.isModified());
+  doc.saveAs("Other Echo");
+  doc.startExport();
+  while (doc.isExporting()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::string script;
+  CHECK(!doc.is_error && SMIE_ReadFile(folders.get("export") + "/other_echo/build.sh",&script));
+  CHECK(script.find("OPTIMIZE:--O1 -march=x86-64}") != std::string::npos);
+
+  // a graph from another folder goes back there, and the one that was open before it does not
+
+  std::string other = home + "/other", saved;
+  std::filesystem::create_directories(other);
+  std::string echo = other + "/an old echo.graph";
+  doc.open("examples/echo");
+  doc.saveAs("Same Name");
+  std::string first = doc.getState();
+  CHECK(SMIE_WriteFile(echo,first) && doc.openFile(echo));
+  CHECK(SMIE_Document::readFileAbout(echo,&saved) == doc.graph.info.description);
+  CHECK(saved.empty());
+  doc.graph.info.url = "changed";
+  doc.changed("",false);
+  doc.save();
+  CHECK(!doc.is_error && SMIE_ReadFile(echo,&saved) && (saved == doc.getState()) && (saved != first));
+  CHECK(SMIE_ReadFile(doc.getSavePath("Same Name"),&saved) && (saved == first));
+  CHECK(doc.openFile(echo));
+  doc.undo();
+  doc.graph.info.url = "changed again";
+  doc.changed("",false);
+  doc.save();
+  CHECK(doc.is_error && (doc.message.find("graphs/same_name.graph") == 0));       // it isn't from the other folder any more
+  CHECK(doc.openFile(echo));
+  doc.renamePlugin("New Name");
+  doc.save();
+  CHECK(!doc.is_error && std::filesystem::exists(other + "/new_name.graph"));
+  SMIE_WriteFile(other + "/wrong.graph","rubbish\n");
+  SMIE_Document::readFileAbout(other + "/wrong.graph",&saved);
+  CHECK(!saved.empty() && !doc.openFile(other + "/wrong.graph") && !doc.openFile(other + "/not_there.graph"));
+
+  printf("document: %i passed, %i failed\n",passed,failed);
+  return failed ? 1 : 0;
+}

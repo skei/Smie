@@ -1,0 +1,45 @@
+smie-graph 16
+
+# a compressor to drag in: the threshold is the line on top of the sound, the sound itself is how loud it comes out,
+# and the ratio and the knee are dots on the curve
+
+plugin name        "Smie Compressor"
+plugin id          "audio.skei.smie.compressor"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node press compressor 0 140
+show press picture
+node out audio_out 20 460
+
+wire in.left press.left
+wire in.right press.right
+wire press.left_out out.left
+wire press.right_out out.right
+
+knob press.threshold "Threshold"
+knob press.ratio "Ratio"
+knob press.knee "Knee"
+knob press.attack "Attack"
+knob press.release "Release"
+knob press.gain "Gain"
+
+preset "Gentle" press.threshold -24 press.ratio 2 press.knee 12 press.attack 0.015 press.release 0.2 press.gain 3
+preset "Drums, more punch" press.threshold -18 press.ratio 5 press.knee 3 press.attack 0.03 press.release 0.12 press.gain 4
+preset "Voice" press.threshold -26 press.ratio 3.5 press.knee 8 press.attack 0.004 press.release 0.15 press.gain 6
+preset "Flat as a pancake" press.threshold -40 press.ratio 12 press.knee 6 press.attack 0.001 press.release 0.08 press.gain 18
+
+front size 640 440
+front text "Smie Compressor" 20 8 240 34 24
+front text "drag the line, the dots and the sound" 21 43 380 18 12
+front presets 440 18 180 26
+front view press 20 70 600 260
+front knob press.threshold 30 342 80 90
+front knob press.ratio 130 342 80 90
+front knob press.knee 230 342 80 90
+front knob press.attack 330 342 80 90
+front knob press.release 430 342 80 90
+front knob press.gain 530 342 80 90

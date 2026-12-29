@@ -1,0 +1,63 @@
+smie-graph 17
+
+# follows the tempo of the song: a small melody, an echo in time, and a filter that moves over two bars
+
+plugin name        "Smie Beat"
+plugin id          "audio.skei.smie.beat"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node clock clock 80 40
+set clock.length 0.3
+node melody steps 80 140
+set melody.depth 440
+set melody.step1 0.25
+set melody.step2 0.297302
+set melody.step3 0.374577
+set melody.step4 0.5
+set melody.step5 0.445449
+set melody.step6 0.374577
+set melody.step7 0.297302
+set melody.step8 0.33371
+node string string 80 260
+set string.ring 1.5
+
+node sum mix 80 380
+node dotted beat_time 320 380
+node echo delay 320 480
+node feedback gain 320 580
+set feedback.gain 0.45
+
+node sweep beat_lfo 320 40
+set sweep.beats 8
+set sweep.depth 1500
+node tone filter 80 480
+set tone.cutoff 2500
+node volume gain 80 580
+set volume.gain 0.5
+node out audio_out 80 680
+
+wire clock.gate melody.clock
+wire clock.start melody.reset
+wire clock.gate string.gate
+wire melody.out string.freq
+wire string.out sum.a
+wire dotted.time echo.time
+wire sum.out echo.in
+wire echo.out feedback.in
+wire feedback.out sum.b
+wire sum.out tone.in
+wire sweep.out tone.mod
+wire tone.low volume.in
+wire volume.out out.left
+
+knob tone.cutoff "Cutoff"
+knob sweep.depth "Sweep" range 0 4000
+knob clock.beats "Step"
+knob clock.swing "Swing"
+knob dotted.beats "Echo"
+knob feedback.gain "Feedback" range 0 0.95
+knob string.ring "Ring"
+knob volume.gain "Volume"

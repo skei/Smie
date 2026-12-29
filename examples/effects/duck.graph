@@ -1,0 +1,41 @@
+smie-graph 2
+
+# turns the sound down each time something else plays, like a bass that makes room for the kick.
+# choose the other sound where the DAW shows "Sidechain" for this plugin
+
+plugin name        "Smie Duck"
+plugin id          "audio.skei.smie.duck"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node side side_in 340 0
+node duck compressor 60 140
+show duck picture
+set duck.threshold -30
+set duck.ratio 6
+set duck.attack 0.003
+set duck.release 0.2
+node seen scope 540 140
+show seen
+node loud volume 60 460
+show loud
+node out audio_out 80 600
+
+wire in.left duck.left
+wire in.right duck.right
+wire side.left duck.listen_left
+wire side.right duck.listen_right
+wire side.left seen.in
+wire duck.left_out loud.left
+wire duck.right_out loud.right
+wire loud.left_out out.left
+wire loud.right_out out.right
+
+knob duck.threshold "Threshold"
+knob duck.ratio "Ratio"
+knob duck.attack "Attack"
+knob duck.release "Release"
+knob loud.level "Volume"

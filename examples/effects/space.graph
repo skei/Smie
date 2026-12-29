@@ -1,0 +1,51 @@
+smie-graph 2
+
+# puts a sound in a room: chorus, a stereo reverb, and a compressor that holds it together
+
+plugin name        "Smie Space"
+plugin id          "audio.skei.smie.space"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 60 0
+node wide chorus 0 100
+show wide
+set wide.mix 0.25
+node room reverb 0 240
+show room
+set room.size 0.8
+set room.time 3
+set room.mix 0.35
+node glue compressor 0 380
+show glue
+set glue.threshold -18
+set glue.ratio 2
+set glue.attack 0.02
+set glue.release 0.25
+node loud volume 40 540
+show loud
+node out audio_out 60 680
+
+wire in.left wide.left
+wire in.right wide.right
+wire wide.left_out room.left
+wire wide.right_out room.right
+wire room.left_out glue.left
+wire room.right_out glue.right
+wire glue.left_out loud.left
+wire glue.right_out loud.right
+wire loud.left_out out.left
+wire loud.right_out out.right
+
+knob wide.rate "Chorus speed"
+knob wide.depth "Chorus depth"
+knob wide.mix "Chorus"
+knob room.size "Size"
+knob room.time "Time"
+knob room.damping "Damping"
+knob room.mix "Reverb"
+knob glue.threshold "Threshold"
+knob glue.ratio "Ratio"
+knob loud.level "Volume"

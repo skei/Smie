@@ -1,0 +1,17 @@
+smie-graph 1
+plugin name "Smie Library"
+plugin id "audio.skei.smie.library"
+plugin vendor "skei.audio"
+plugin type effect
+
+node in audio_in 0 0
+node half library 0 100
+node other library 200 100
+node out audio_out 0 200
+
+wire in.left half.in
+wire in.right other.in
+wire half.out out.left
+wire other.out out.right
+
+knob half.amount "Amount"

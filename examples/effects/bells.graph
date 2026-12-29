@@ -1,0 +1,43 @@
+smie-graph 1
+
+# an effect that makes anything into metal and mist. the green wires carry a spectrum: all the frequencies in the sound.
+# move the frequencies, and let them die away slowly. it is only late once, in from_spectrum
+
+plugin name        "Smie Bells"
+plugin id          "audio.skei.smie.bells"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 120 0
+node split to_spectrum 120 120
+node band spectrum_band 120 240
+show band
+set band.low 150
+set band.high 8000
+node move spectrum_shift 120 440
+show move
+set move.shift 180
+node mist spectrum_smear 120 620
+show mist
+set mist.time 4
+set mist.mix 0.7
+node join from_spectrum 120 820
+node level gain 120 940
+set level.gain 0.7
+node out audio_out 120 1060
+
+wire in.left split.in
+wire split.out band.in
+wire band.out move.in
+wire move.out mist.in
+wire mist.out join.in
+wire join.out level.in
+wire level.out out.left
+
+knob move.shift "Metal"
+knob mist.time "Time"
+knob mist.mix "Mist"
+knob band.low "Low"
+knob level.gain "Volume"
