@@ -109,6 +109,12 @@ inline const char* SMIE_GetShow(const SMIE_Pin& APin) {
 
 inline bool SMIE_HasNames(const SMIE_Pin& APin) { return strchr(SMIE_GetShow(APin),'/') != nullptr; }
 
+// what a param looks like when nobody has said it. three names or more are easiest to choose from a list
+
+inline const char* SMIE_GetUsualFace(const SMIE_Pin& APin) {
+  return (std::count(APin.show.begin(),APin.show.end(),'/') > 1) ? "list" : "knob";
+}
+
 inline bool SMIE_IsWhole(const SMIE_Pin& APin) { return (APin.show == "whole") || (APin.show == "rounded"); }
 
 // from the lowest to the highest value. 0 = anything between them
@@ -333,7 +339,7 @@ public:
     text += " = " + SMIE_FloatToText(APin.value) + " min " + SMIE_FloatToText(APin.min_value) + " max " + SMIE_FloatToText(APin.max_value);
     if (!APin.unit.empty()) text += " unit " + SMIE_Quote(APin.unit);
     if (APin.is_log) text += " scale log";
-    if (APin.face != "knob") text += " face " + APin.face;
+    if (APin.face != SMIE_GetUsualFace(APin)) text += " face " + APin.face;
     if (!APin.show.empty()) text += " show " + SMIE_Quote(APin.show);
     return text;
   }
@@ -604,6 +610,7 @@ public:
     if ((findPin(inputs,pin.name) >= 0) || (findPin(outputs,pin.name) >= 0)) return "two pins are called '" + pin.name + "'";
     if (!is_input && (AWords.size() > 3)) return "an output has only a type and a name";
     if ((pin.type == SMIE_PIN_SPECTRUM) && (AWords.size() > 3)) return "a spectrum has only a type and a name";
+    bool has_face = false;
     for (size_t i=3; i<AWords.size(); i+=2) {
       const std::string& key = AWords[i];
       if (i + 1 >= AWords.size()) return "missing value after '" + key + "'";
@@ -615,12 +622,13 @@ public:
         continue;
       }
       if (key == "face") {
-        static const char* faces[] = { "knob", "slider", "number", "switch", "button", "none", "gfx" };
+        static const char* faces[] = { "knob", "slider", "number", "switch", "button", "list", "none", "gfx" };
         if (pin.type != SMIE_PIN_PARAM) return "only params have a face";
         bool found = false;
         for (const char* face : faces) if (text == face) found = true;
-        if (!found) return "face is knob, slider, number, switch, button, none or gfx";
+        if (!found) return "face is knob, slider, number, switch, button, list, none or gfx";
         pin.face = text;
+        has_face = true;
         continue;
       }
       if (key == "show") {
@@ -658,6 +666,7 @@ public:
       if ((pin.show == "whole") && ((pin.min_value != floorf(pin.min_value)) || (pin.max_value != floorf(pin.max_value)))) return "min and max must be whole numbers when it shows whole numbers";
       if (pin.is_log && (pin.show.find('/') != std::string::npos)) return "the scale can't be log when each step has a name";
     }
+    if (!has_face) pin.face = SMIE_GetUsualFace(pin);
     if (is_input) inputs.push_back(pin);
     else outputs.push_back(pin);
     return "";

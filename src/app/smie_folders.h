@@ -77,13 +77,14 @@ inline std::string SMIE_FindHome(const std::string& ABuilt) {
   return !own.empty() ? own : !ABuilt.empty() ? ABuilt : ".";
 }
 
-// SA_Toolkit2, for exporting plugins. toolkit/ in the smie folder is the one that comes with smie, when it is ready to use
+// SA_Toolkit2, for exporting plugins. toolkit/ in the smie folder is the one that comes with smie, when it is ready to use.
+// -main is what github calls it in a zip
 
 inline std::string SMIE_FindToolkit(const std::string& AHome, const std::string& ABuilt) {
   const char* toolkit = getenv("SA_TOOLKIT");
   if (toolkit && toolkit[0]) return toolkit;
   std::error_code ec;
-  for (const std::string& path : { AHome + "/toolkit", ABuilt }) if (!path.empty() && std::filesystem::is_regular_file(path + "/src/sat.h",ec)) return path;
+  for (const std::string& path : { AHome + "/toolkit", ABuilt, AHome + "/../SA_Toolkit2", AHome + "/../SA_Toolkit2-main" }) if (!path.empty() && std::filesystem::is_regular_file(path + "/src/sat.h",ec)) return path;
   return AHome + "/../SA_Toolkit2";
 }
 

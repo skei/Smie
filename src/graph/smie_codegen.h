@@ -442,11 +442,18 @@ private:
 
   //----------
 
+  // a node called last_note, with the pin velocity, would get the name of something else
+
+  static std::string getLocalName(const std::string& ANode, const std::string& APin) {
+    std::string name = ANode + "_" + APin;
+    return SMIE_IsName(name) ? name : name + "_pin";
+  }
+
   // where an output is. params from voices are remembered until all samples are done
 
   std::string getOutputName(const std::string& ANode, const SMIE_Pin& APin) const {
     bool is_kept = (APin.type == SMIE_PIN_PARAM) && MIsVoice[MGraph.findNode(ANode)];
-    return (is_kept ? "voice->voice_values." : "") + ANode + "_" + APin.name;
+    return is_kept ? "voice->voice_values." + ANode + "_" + APin.name : getLocalName(ANode,APin.name);
   }
 
   std::string getOutputName(const SMIE_Wire& AWire) const {
@@ -723,14 +730,14 @@ private: // source
     std::string copy;
     MSource += AIndent + "{ /* " + ANode.name + ": " + module.name + " */\n";
     writeNoteNames(ASection.code,inner,module.voices == SMIE_VOICES_START,isVoice(ANode));
-    if (scanCode(ASection.code,"last_note_key"))      MSource += inner + "const float last_note_key = self->last_note.key;\n";
-    if (scanCode(ASection.code,"last_note_gate"))     MSource += inner + "const float last_note_gate = (self->last_note.num_held > 0) ? 1.0f : 0.0f;\n";
-    if (scanCode(ASection.code,"last_note_velocity")) MSource += inner + "const float last_note_velocity = self->last_note.velocity;\n";
-    if (scanCode(ASection.code,"last_note_bend"))     MSource += inner + "const float last_note_bend = self->last_note.bend;\n";
-    if (scanCode(ASection.code,"last_note_number"))   MSource += inner + "const int last_note_number = self->last_note.number;\n";
-    if (scanCode(ASection.code,"last_note_held"))     MSource += inner + "const int last_note_held = self->last_note.num_held;\n";
-    if (scanCode(ASection.code,"last_note_keys"))     MSource += inner + "const int* const last_note_keys = self->last_note.held_keys;\n";
-    if (scanCode(ASection.code,"last_note_velocities")) MSource += inner + "const float* const last_note_velocities = self->last_note.held_velocities;\n";
+    if (scanCode(ASection.code,"last_note_key"))      MSource += inner + "const float last_note_key = self->last_note_state.key;\n";
+    if (scanCode(ASection.code,"last_note_gate"))     MSource += inner + "const float last_note_gate = (self->last_note_state.num_held > 0) ? 1.0f : 0.0f;\n";
+    if (scanCode(ASection.code,"last_note_velocity")) MSource += inner + "const float last_note_velocity = self->last_note_state.velocity;\n";
+    if (scanCode(ASection.code,"last_note_bend"))     MSource += inner + "const float last_note_bend = self->last_note_state.bend;\n";
+    if (scanCode(ASection.code,"last_note_number"))   MSource += inner + "const int last_note_number = self->last_note_state.number;\n";
+    if (scanCode(ASection.code,"last_note_held"))     MSource += inner + "const int last_note_held = self->last_note_state.num_held;\n";
+    if (scanCode(ASection.code,"last_note_keys"))     MSource += inner + "const int* const last_note_keys = self->last_note_state.held_keys;\n";
+    if (scanCode(ASection.code,"last_note_velocities")) MSource += inner + "const float* const last_note_velocities = self->last_note_state.held_velocities;\n";
     if (scanCode(ASection.code,"note_send")) MSource += inner + "int* const send_note = &" + getSenderPlace(ANode) + ";\n";
     if (scanCode(ASection.code,"note_send") || scanCode(ASection.code,"midi_send")) MSource += inner + "const int send_time = " + ((&ASection == &module.block) ? "0" : "frame") + ";\n";
     if (scanCode(ASection.code,"midi_controls")) MSource += inner + "const float* const midi_controls = self->note_controls;\n";
@@ -870,8 +877,8 @@ private:
       if (MIsVoice[index] != AVoices) continue;
       const SMIE_Node& node = MGraph.nodes[index];
       for (const SMIE_Pin& pin : getModule(node).outputs) {
-        if (pin.type == AType) MSource += AIndent + "float " + node.name + "_" + pin.name + " = 0.0f;\n";
-        if ((pin.type == SMIE_PIN_SPECTRUM) && (AType == SMIE_PIN_SIGNAL)) MSource += AIndent + getPinCode(pin) + node.name + "_" + pin.name + " = 0;\n";
+        if (pin.type == AType) MSource += AIndent + "float " + getLocalName(node.name,pin.name) + " = 0.0f;\n";
+        if ((pin.type == SMIE_PIN_SPECTRUM) && (AType == SMIE_PIN_SIGNAL)) MSource += AIndent + getPinCode(pin) + getLocalName(node.name,pin.name) + " = 0;\n";
       }
     }
   }
@@ -883,7 +890,7 @@ private:
     std::string& c = MSource;
     c += "/* " + clean(MGraph.info.name) + ". made with smie */\n\n";
     c += "#include <math.h>\n#include <stdint.h>\n#include <string.h>\n";
-    if (isDrawnWith("gfx_number")) c += "#include <stdio.h>\n";
+    if (isDrawnWith("gfx_number") || isDrawnWith("snprintf")) c += "#include <stdio.h>\n";
     if (!MOptions.live) c += "#include \"" + p + ".h\"\n";
     else c += MHeader;
     c += "\n";
@@ -1089,7 +1096,7 @@ private:
       c += "  { \"#state\", offsetof(" + p + ",note_state), sizeof(((" + p + "*)0)->note_state), 0, 1 },\n";
     }
     if (hasControls()) c += "  { \"#controls\", offsetof(" + p + ",note_controls), sizeof(((" + p + "*)0)->note_controls), 0, 1 },\n";
-    if (usesLastNote()) c += "  { \"#last\", offsetof(" + p + ",last_note), sizeof(((" + p + "*)0)->last_note), 0, 1 },\n";
+    if (usesLastNote()) c += "  { \"#last\", offsetof(" + p + ",last_note_state), sizeof(((" + p + "*)0)->last_note_state), 0, 1 },\n";
     if (hasSends()) {                         // all of them, or nothing. see the engine
       std::string names = std::to_string(getNumVoices());
       for (const std::string& name : getSenders(false)) names += " " + name;
@@ -1314,7 +1321,7 @@ private:
     c += "void " + p + "_reset(" + p + "* self) {\n  const float sr = self->sr;\n  (void)sr;\n";
     if (hasFast(false)) c += "  memset(&self->fast_filters,0,sizeof(self->fast_filters));\n";
     for (size_t i=0; i<getSenders(false).size(); i++) c += "  " + p + "_end_sent(self,&self->sent_notes[" + std::to_string(i) + "],0);\n";
-    if (usesLastNote()) c += "  memset(&self->last_note,0,sizeof(self->last_note));\n  self->last_note.key = 60.0f;\n";
+    if (usesLastNote()) c += "  memset(&self->last_note_state,0,sizeof(self->last_note_state));\n  self->last_note_state.key = 60.0f;\n";
     writeHeldResets(false);
     writeShownResets();
     writeResets(false);

@@ -25,6 +25,10 @@ private:
   bool                        MIsMarking    = false;    // with the mouse
   bool                        MMarkLines    = false;    // whole lines
   size_t                      MMarkFrom     = 0;
+  size_t                      MWidest       = 0;        // columns in the longest line
+  SAT_Rect                    MSideBar      = {};       // the scroll bar at the bottom. no size: everything can be seen
+  double                      MSideSpeed    = 1.0;      // how much a pixel on it scrolls
+  bool                        MSideDrag     = false;
 
 protected:
 
@@ -50,6 +54,7 @@ public: // drawing
   void drawBuffer(SAT_Rect ARect) {
     fill(ARect,SMIE_ColorBack);
     MTextArea = ARect;
+    MSideBar = SAT_Rect(0,0,0,0);
     if (!MBuffer) return;
     updateColors();
     double size = S(12);
@@ -58,7 +63,11 @@ public: // drawing
     MCharWidth = textWidth("MMMMMMMMMM",size) / 10.0;
     MGutter = MCharWidth * (std::to_string(MBuffer->getNumLines()).size() + 2);
     if (MGutter < MCharWidth * 5) MGutter = MCharWidth * 5;
-    updateScroll();
+    double widest = getWidest() * MCharWidth;
+    bool is_wide = (widest > ARect.w - MGutter - S(16));
+    if (is_wide) ARect.h = MTextArea.h = fmax(ARect.h - S(12),0.0);      // so the bar isn't on top of the last line
+    updateScroll(widest);
+    if (is_wide) drawSideBar(widest);
 
     size_t cursor_line = MBuffer->findLine(MBuffer->getCursor());
     size_t first = (size_t)(MScroll / MLineHeight);
@@ -100,6 +109,7 @@ public: // mouse
 //------------------------------
 
   void mouseClick(uint32_t AButton, uint32_t AState) override {
+    if (clickSideBar(AButton)) return;
     if (!MBuffer || !MTextArea.contains(MMouse.x,MMouse.y)) return;
     size_t pos = findMousePos();
     if (AButton == SAT_BUTTON_LEFT) {
@@ -125,9 +135,10 @@ public: // mouse
     MBuffer->selectWord();
   }
 
-  void mouseRelease(uint32_t AButton) override { MIsMarking = false; }
+  void mouseRelease(uint32_t AButton) override { MIsMarking = false; MSideDrag = false; }
 
   void mouseMove(double ADeltaX, double ADeltaY, uint32_t AState) override {
+    if (MSideDrag) { MScrollX += ADeltaX * MSideSpeed; return; }
     if (!MIsMarking || !MBuffer || ((ADeltaX == 0.0) && (ADeltaY == 0.0))) return;
     size_t pos = findMousePos();
     if (MMarkLines) MBuffer->selectLines(MMarkFrom,MBuffer->findLine(pos));
@@ -222,13 +233,56 @@ private:
     MSpansBuffer = MBuffer;
     MSpansVersion = MBuffer->getVersion();
     MSpans.clear();
+    MWidest = 0;
     SMIE_Highlighter highlighter(MLanguage);
-    for (size_t i=0; i<MBuffer->getNumLines(); i++) MSpans.push_back(highlighter.nextLine(MBuffer->getLine(i)));
+    for (size_t i=0; i<MBuffer->getNumLines(); i++) {
+      MSpans.push_back(highlighter.nextLine(MBuffer->getLine(i)));
+      MWidest = std::max(MWidest,(size_t)MBuffer->getColumn(MBuffer->getLineEnd(i)));
+    }
   }
 
   //----------
 
-  void updateScroll() {
+  // the text of a mistake is at the end of its line
+
+  size_t getWidest() const {
+    size_t result = MWidest;
+    for (const SMIE_TextMark& mark : MBuffer->marks) if (mark.line < MBuffer->getNumLines()) result = std::max(result,(size_t)MBuffer->getColumn(MBuffer->getLineEnd(mark.line)) + 3 + mark.text.size());
+    return result;
+  }
+
+  //----------
+
+  // MTextArea stops above it
+
+  void drawSideBar(double AWidest) {
+    double view = MTextArea.w - MGutter;
+    double all = AWidest + S(16);
+    double track = view - S(12);
+    if (track < S(40)) return;
+    double length = fmax(track * view / all,S(24));
+    MSideSpeed = (all - view) / (track - length);
+    MSideBar = SAT_Rect(MTextArea.x + MGutter + MScrollX / MSideSpeed,MTextArea.y + MTextArea.h + S(3),length,S(6));
+    fill(MSideBar,(MSideDrag || isOnSideBar()) ? SMIE_ColorDim : SMIE_ColorLine,S(3));
+  }
+
+  bool isOnSideBar() const {
+    return (MSideBar.w > 0.0) && isHover(SAT_Rect(MTextArea.x + MGutter,MTextArea.y + MTextArea.h,MTextArea.w - MGutter,S(12)));
+  }
+
+  // beside the bar: it jumps to the mouse
+
+  bool clickSideBar(uint32_t AButton) {
+    if (!isOnSideBar()) return false;
+    if (AButton != SAT_BUTTON_LEFT) return true;
+    MSideDrag = true;
+    if ((MMouse.x < MSideBar.x) || (MMouse.x > MSideBar.x + MSideBar.w)) MScrollX += (MMouse.x - MSideBar.x - MSideBar.w * 0.5) * MSideSpeed;
+    return true;
+  }
+
+  //----------
+
+  void updateScroll(double AWidest) {
     double width = MTextArea.w - MGutter - S(8);
     MContentHeight = MBuffer->getNumLines() * MLineHeight + S(8);
     if (MShowCursor) {
@@ -242,6 +296,7 @@ private:
     }
     if (MScroll > MContentHeight - MTextArea.h) MScroll = MContentHeight - MTextArea.h;
     if (MScroll < 0.0) MScroll = 0.0;
+    MScrollX = fmin(MScrollX,AWidest + S(16) - (MTextArea.w - MGutter));
     if (MScrollX < 0.0) MScrollX = 0.0;
   }
 

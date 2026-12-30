@@ -76,6 +76,31 @@ struct Player {
 
 };
 
+// a hand with a mouse, in the picture of a module
+
+struct Hand {
+  Player*           player;
+  std::string       node;
+  float             w, h;
+  SMIE_PictureMouse mouse;
+
+  Hand(Player* APlayer, const std::string& ANode, float AWidth, float AHeight) : player(APlayer), node(ANode), w(AWidth), h(AHeight) {}
+
+  void tell() {
+    mouse.user = this;
+    mouse.set_param = [](void* AUser, const char* AName, int, float AValue) { ((Hand*)AUser)->player->set(AName,AValue); };
+    mouse.set_value = [](void* AUser, const char* AName, int, int AIndex, float AValue) { ((Hand*)AUser)->player->set(std::string(AName) + "." + std::to_string(AIndex),AValue); };
+    player->engine.mouse(node,&mouse,w,h);
+  }
+
+  void press(float AX, float AY, bool AShift=false) { mouse.press(AX,AY,AShift,false); tell(); }
+  void move(float AX, float AY, bool AShift=false)  { mouse.moveTo(AX,AY,AShift,false); tell(); }
+  void release()                                    { mouse.release(); tell(); }
+  void click(float AX, float AY)                    { press(AX,AY); release(); }
+  void twice(float AX, float AY)                    { click(AX,AY); press(AX,AY); mouse.clickAgain(); tell(); release(); }
+  void drag(float AX, float AY, float AToX, float AToY, bool AShift=false) { press(AX,AY,AShift); move((AX + AToX) * 0.5f,(AY + AToY) * 0.5f,AShift); move(AToX,AToY,AShift); release(); }
+};
+
 //----------------------------------------------------------------------
 
 static double dB(double A) { return 20.0 * log10(A + 1e-12); }
@@ -520,6 +545,80 @@ static void testTimeline() {
   chain.play(96000 * 4);
   CHECK(isNear(chain.left[50000],0.8,0.0001) && isNear(chain.left[146000],0.2,0.0001) && isNear(chain.left[242000],0.4,0.0001) && isNear(chain.left[338000],0.8,0.0001));
   CHECK(isNear(chain.right[146000],50000.0 / 96000.0,0.001) && (chain.right[96010] < 0.01f));
+  // one knob goes through them, and not the song. what the outputs give can be chosen
+
+  Player knob("node x lanes 0 0\nset x.steps 16\nset x.follow 1\n" + blocks(8,{{0,4,4,0.5f},{1,15,1,1},{7,0,16,1}}) + "wire x.gate1 out.left\nwire x.ramp1 out.right\nnode y gain 0 0\nset y.gain 1\nwire x.gate2 y.in\n");
+  auto at_place = [&](float APlace, float AGate, float ARamp) { knob.set("x.place",APlace); knob.play(4800); return isNear(knob.left[4790],AGate,0.0001) && isNear(knob.right[4790],ARamp,0.0001); };
+  knob.engine.setSong(120.0f,0.0,true);
+  CHECK(at_place(0.0f,0.0f,0.0f) && at_place(0.375f,0.5f,0.5f) && at_place(0.3125f,0.5f,0.25f) && at_place(0.51f,0.0f,0.0f) && at_place(1.0f,0.0f,0.0f));
+  knob.set("x.gates",1.0f);
+  knob.set("x.ramps",1.0f);
+  CHECK(at_place(0.3125f,1.0f,0.75f));
+  knob.set("x.ramps",2.0f);
+  CHECK(at_place(0.3125f,1.0f,0.5f) && at_place(0.9f,0.0f,0.0f));
+  knob.set("x.ramps",3.0f);
+  CHECK(at_place(0.3125f,1.0f,0.5f) && at_place(0.9f,0.0f,0.5f));
+
+  // keys: 36 is the lane at the top. with a controller for how much
+
+  auto press = [](Player& APlayer, int AKey, float AVelocity) {
+    SMIE_NoteEvent event;
+    event.type = (AVelocity > 0.0f) ? SMIE_NoteEvent::ON : SMIE_NoteEvent::OFF; event.channel = 0; event.key = AKey; event.value = AVelocity;
+    APlayer.engine.note(event);
+  };
+  Player hand("plugin type effect\nnode x lanes 0 0\nset x.steps 16\nset x.keys 1\n" + blocks(8,{{0,0,16,0.25f}}) + "wire x.gate1 out.left\nwire x.gate2 out.right\n");
+  hand.engine.setSong(120.0f,0.0,true);
+  hand.play(4800);
+  CHECK(isNear(hand.left[4000],0.25,0.0001) && (hand.right[4000] == 0.0f));
+  press(hand,36,0.75f);
+  press(hand,37,0.5f);
+  hand.play(4800);
+  CHECK(isNear(hand.left[4000],0.75,0.01) && isNear(hand.right[4000],0.5,0.01));
+  press(hand,36,0.0f);
+  hand.play(4800);
+  CHECK(isNear(hand.left[4000],0.25,0.0001) && isNear(hand.right[4000],0.5,0.01));
+  hand.set("x.keys",2.0f);
+  hand.play(4800);
+  CHECK((hand.left[4000] == 0.0f) && isNear(hand.right[4000],0.5,0.01));
+  hand.set("x.keys",0.0f);
+  hand.play(4800);
+  CHECK(isNear(hand.left[4000],0.25,0.0001) && (hand.right[4000] == 0.0f));
+
+  // a key in the timeline: backwards from when it was hit. and the double one, for so long that it has to begin again
+
+  Player glitch("plugin type effect\nnode x timeline 0 0\nset x.steps 16\nset x.keys 1\nwire in.left x.left\nwire x.left_out out.left\n");
+  glitch.engine.setSong(120.0f,0.0,true);
+  glitch.play(24064,input);
+  press(glitch,37,1.0f);
+  glitch.play(12000,[&](int i) { return wave(24064 + i); });
+  CHECK(same(glitch.left,0,12000,[](double i) { return 24064.0 - i; }));
+  press(glitch,37,0.0f);
+  press(glitch,40,1.0f);
+  glitch.play(96000,[&](int i) { return wave(i); });
+  CHECK(same(glitch.left,48000,24000,[](double i) { return 24000.0 + 2.0 * i; }));
+
+  // random blocks with the mouse. a lane that is off is left alone, and none at all takes them away
+
+  Player dice("node x lanes 0 0\nset x.steps 32\n" + blocks(8,{{2,3,5,1}}) + "values x mute 0 0 1\nwire x.gate1 out.left\n");
+  Hand mouse(&dice,"x",420,198);
+  auto filled = [&](int ALane) { int n = 0; for (int i=0; i<64; i++) if (dice.values["x.block." + std::to_string(ALane * 64 + i)]->load() > 0.0f) n++; return n; };
+  mouse.click(340,190);
+  CHECK((filled(2) == 5) && (dice.values["x.seed.0"]->load() > 0.0f));
+  int sum = 0;
+  for (int turn=0; turn<40; turn++) { mouse.click(340,190); for (int lane=0; lane<8; lane++) if (lane != 2) sum += filled(lane); }
+  CHECK((sum > 40 * 7 * 32 * 0.2) && (sum < 40 * 7 * 32 * 0.32));
+  mouse.drag(340,190,420,190);
+  CHECK(dice.values["x.chance.0"]->load() == 1.0f);
+  mouse.click(7,5);                                                       // only the first one
+  CHECK((filled(0) == 32) && (filled(1) < 32));
+  mouse.click(40,5);
+  CHECK((dice.values["x.mute.0"]->load() == 1.0f) && (filled(0) == 32));
+  mouse.drag(340,190,200,190);
+  mouse.click(340,190);
+  CHECK((filled(0) == 32) && (filled(1) == 0) && (filled(7) == 0) && (filled(2) == 5));
+  dice.play(96000);
+  CHECK(dice.engine.getNumBroken() == 0);
+
   std::string text = blocks(10,{{0,4,3,0.6f}});
   text.replace(text.find(" block ") + 6,0,"2");
   Player second("node x timeline 0 0\nset x.steps 16\nset x.pattern 2\n" + text + "wire in.left x.left\nwire x.left_out out.left\n");
@@ -1540,7 +1639,7 @@ static void testMidi() {
     event.what = AValue;
     AP->engine.note(event);
   };
-  Player f("node k last_note 0 0\nnode z scale 0 0\nset z.to_high 0.001\nwire k.freq z.in\nwire z.out out.left\nwire k.gate out.right\n");
+  Player f("node last_note last_note 0 0\nnode z scale 0 0\nset z.to_high 0.001\nwire last_note.freq z.in\nwire z.out out.left\nwire last_note.gate out.right\n");
   auto at = [&](float AFreq, float AGate) { f.play(512); return (fabsf(f.left[511] - AFreq * 0.001f) < 1e-4f) && (f.right[511] == AGate); };
   CHECK(at(261.63f,0));
   midi(&f,0x90,69,100);  CHECK(at(440,1) && (f.right[0] == 0.0f) && (f.right[64] == 1.0f));
@@ -2464,7 +2563,420 @@ static void testChanceFilter() {
 
 //----------
 
+// lines to drag between low and high parts, and a filter with several kinds
+
+static void testCrossover() {
+  auto wave = [](double AHz) { return [=](int i) { return (float)(0.3 * sin(6.283185307179586 * AHz * i / 48000.0)); }; };
+  auto gain = [&](Player* APlayer, double AHz) {                       // in dB
+    APlayer->play(9600,wave(AHz));
+    APlayer->play(9600,wave(AHz));
+    return dB(loudness(APlayer->left) / (0.3 * sqrt(0.5)));
+  };
+  const std::string wires = "wire in.left x.left\nwire x.left_out out.left\nwire x.right_out out.right\n";
+  const float w = 420, h = 200;
+  auto across = [&](double AHz) { return (float)(6.0 + (w - 12.0) * log10(AHz / 20.0) / 3.0); };
+  auto up = [&](double ADb) { return (float)(6.0 + (h - 12.0) * (12.0 - ADb) / 48.0); };
+
+  // nothing changed: as loud everywhere, however many there are
+
+  for (int count=0; count<=8; count++) {
+    std::string values = "values x bands " + std::to_string(count) + "\nvalues x edges 0.1 0.2 0.35 0.5 0.6 0.8 0.95\n";
+    Player p("node x band_levels 0 0\n" + values + wires);
+    double most = 0.0;
+    for (double hz : { 25.0, 100.0, 200.0, 632.0, 2500.0, 5000.0, 15000.0 }) most = fmax(most,fabs(gain(&p,hz)));
+    if (most > 0.05) printf("band_levels %i: %.3f dB wrong\n",count,most);
+    CHECK(most < 0.05);
+  }
+
+  // the mouse: lines, levels, mute, solo, more and fewer
+
+  Player p("node x band_levels 0 0\n" + wires);
+  Hand hand(&p,"x",w,h);
+  auto value = [&](const char* AName) { return p.values[std::string("x.") + AName]->load(); };
+  hand.drag(across(500),up(0),across(500),up(-20));
+  CHECK((value("bands.0") == 3.0f) && isNear(value("level.1"),-20.0,0.5) && isNear(gain(&p,700),-20.0,1.0) && isNear(gain(&p,30),0.0,0.1) && isNear(gain(&p,15000),0.0,0.1));
+  hand.drag(6 + (w - 12) * 0.333f,50,across(1000),50);
+  CHECK(isNear(value("edges.0"),(across(1000) - 6) / (w - 12),0.01) && isNear(gain(&p,300),0.0,0.3));
+  hand.drag(across(1000),50,across(15000),50);                          // not over the next one
+  CHECK((value("edges.0") < value("edges.1") - 0.04f) && (value("edges.0") > value("edges.1") - 0.06f));
+  hand.twice(across(100),40);                                           // a new line
+  CHECK((value("bands.0") == 4.0f) && isNear(value("edges.0"),(across(100) - 6) / (w - 12),0.001) && isNear(value("level.2"),-20.0,0.5));
+  hand.twice(6 + (w - 12) * value("edges.1") + 12,up(value("level.2")));
+  CHECK((value("bands.0") == 4.0f) && (value("level.2") == 0.0f) && isNear(gain(&p,2300),0.0,0.1));
+  hand.drag(across(400),up(0),across(400),up(12) - 50);
+  CHECK((value("level.1") == 12.0f) && isNear(gain(&p,400),12.0,0.2));
+  const float row = h - 6 - 12;                   // the buttons of the second part, 100 to 2000 Hz
+  const float center = 6 + (w - 12) * 0.5f * (value("edges.0") + value("edges.1"));
+  hand.click(center - 17,row);
+  CHECK((value("off.1") == 1.0f) && (gain(&p,400) < -40.0) && isNear(gain(&p,30),0.0,0.2));
+  hand.click(center,row);
+  CHECK((value("off.1") == 2.0f) && isNear(gain(&p,400),12.0,0.2) && (gain(&p,20) < -30.0) && (gain(&p,15000) < -40.0));
+  hand.click(center,row);
+  hand.click(center + 17,row);
+  CHECK((value("bands.0") == 3.0f) && (value("off.1") == 0.0f) && (value("level.0") == 0.0f) && (value("level.1") == 0.0f) && isNear(gain(&p,400),0.0,0.1));
+  hand.twice(6 + (w - 12) * value("edges.0"),60);
+  hand.twice(6 + (w - 12) * value("edges.0"),60);
+  CHECK((value("bands.0") == 1.0f) && isNear(gain(&p,400),0.0,0.1));
+  for (int i=0; i<20; i++) hand.twice(20 + i * 20,40);                  // never more than eight
+  CHECK((value("bands.0") <= 8.0f) && (value("bands.0") >= 7.0f));
+  srand(5);
+  bool fine = true;
+  for (int i=0; i<600; i++) {
+    const float x = (float)(rand() % 420), y = (float)(rand() % 200), x2 = (float)(rand() % 500 - 40), y2 = (float)(rand() % 260 - 30);
+    if (i % 3) hand.drag(x,y,x2,y2,i & 8); else hand.twice(x,y);
+    for (int j=1; j<(int)value("bands.0"); j++) {
+      const float edge = p.values["x.edges." + std::to_string(j - 1)]->load(), next = (j < (int)value("bands.0") - 1) ? p.values["x.edges." + std::to_string(j)]->load() : 1.0f;
+      if (!(edge > 0.04f) || !(next > edge + 0.04f)) fine = false;
+    }
+    if ((value("bands.0") < 1.0f) || (value("bands.0") > 8.0f)) fine = false;
+    if (i % 20 == 0) { p.play(480,wave(200)); if (!(largest(p.left) < 4.0f)) fine = false; }
+  }
+  CHECK(fine);
+
+  // other levels, other numbers of parts: no clicks
+
+  Player c("node x band_levels 0 0\n" + wires);
+  c.play(9600,wave(150));
+  c.set("x.level.0",-30.0f);
+  c.play(4800,[&](int i) { return wave(150)(9600 + i); });
+  CHECK(largestStep(c.left) < 0.01f);
+  c.set("x.level.0",0.0f);
+  c.play(4800,[&](int i) { return wave(150)(14400 + i); });
+  c.set("x.bands.0",1.0f);
+  c.play(4800,[&](int i) { return wave(150)(19200 + i); });
+  CHECK(largestStep(c.left) < 0.015f);
+
+  // each part with its own outputs, and together again
+
+  Player s("node x band_split 0 0\nvalues x bands 4\nvalues x edges 0.2 0.4 0.8 0 0 0 0\nnode a add 0 0\nnode b add 0 0\nnode c add 0 0\nwire in.left x.left\nwire x.left_1 a.a\nwire x.left_2 a.b\nwire x.left_3 b.a\nwire x.left_4 b.b\nwire a.out c.a\nwire b.out c.b\nwire c.out out.left\n");
+  double wrong = 0.0;
+  for (double hz : { 40.0, 79.6, 300.0, 1500.0, 5023.0, 12000.0 }) wrong = fmax(wrong,fabs(gain(&s,hz)));
+  if (wrong > 0.05) printf("band_split: %.3f dB wrong\n",wrong);
+  CHECK(wrong < 0.05);
+  const double where[4] = { 30, 178, 1260, 14000 };
+  for (int i=0; i<4; i++) {
+    Player one("node x band_split 0 0\nvalues x bands 4\nvalues x edges 0.2 0.4 0.8 0 0 0 0\nwire in.left x.left\nwire x.left_" + std::to_string(i + 1) + " out.left\n");
+    for (int j=0; j<4; j++) CHECK((i == j) ? (gain(&one,where[j]) > -1.5) : (gain(&one,where[j]) < -18.0));
+  }
+
+  // the compressor: -10.5 dB in, and the threshold at -30.5
+
+  auto press = [&](const std::string& ASets, double AHz, double ALevel=0.3) {
+    Player k("node x band_compressor 0 0\nset x.automatic 0\nvalues x threshold -30.4576 -30.4576 -30.4576 0 0 0 0 0\n" + ASets + wires);
+    auto quiet = [&](int i) { return (float)(wave(AHz)(i) * ALevel / 0.3); };
+    k.play(48000,quiet);
+    k.play(48000,quiet);
+    return dB(loudness(k.left) / (ALevel * sqrt(0.5)));
+  };
+  CHECK(isNear(press("set x.down 0\n",800),0.0,0.05));
+  CHECK(isNear(press("set x.down 1\n",800),-20.0,1.5) && isNear(press("set x.down 0.5\n",800),-10.0,0.7));
+  CHECK(isNear(press("set x.down 1\n",40),-20.0,1.5) && isNear(press("set x.down 1\n",10000),-20.0,1.5));
+  CHECK(isNear(press("set x.down 1\nset x.mix 0\n",800),0.0,0.05));
+  CHECK(isNear(press("set x.down 0\nset x.up 1\n",800,0.003),14.0,1.0) && isNear(press("set x.down 0\nset x.up 1\n",800,0.00005),0.0,1.0));
+  CHECK(isNear(press("set x.down 0\nvalues x gain 0 6 0 0 0 0 0 0\n",800),6.0,0.2));
+  Player k("node x band_compressor 0 0\n" + wires);
+  k.play(48000,wave(800));
+  Hand knob(&k,"x",w,h);
+  knob.mouse.turn(across(800),60,2.0f,false,false);
+  knob.tell();
+  CHECK(k.values["x.gain.1"]->load() == 1.0f);
+
+  // the filter with several kinds
+
+  auto filter = [&](int AKind, double AHz, const std::string& AMore="set x.resonance 0\n") {
+    Player f("node x multi_filter 0 0\nset x.kind " + std::to_string(AKind) + "\n" + AMore + wires);
+    return gain(&f,AHz);
+  };
+  CHECK(isNear(filter(0,100),0.0,0.1) && isNear(filter(0,1000),-3.0,0.2) && isNear(filter(0,4000),-24.5,1.5));
+  CHECK(isNear(filter(1,100),0.0,0.1) && isNear(filter(1,1000),-3.0,0.3) && (filter(1,4000) < -46.0));
+  CHECK(isNear(filter(2,1000),0.0,0.1) && (filter(2,100) < -12.0) && (filter(2,10000) < -12.0));
+  CHECK(isNear(filter(3,10000),0.0,0.1) && isNear(filter(3,250),-24.0,1.5));
+  CHECK(isNear(filter(4,10000),0.0,0.1) && isNear(filter(4,250),-48.0,2.0));
+  CHECK((filter(5,1000) < -40.0) && isNear(filter(5,50),0.0,0.4) && isNear(filter(6,1000),12.0,0.2) && isNear(filter(6,30),0.0,0.4));
+  CHECK(filter(1,1000,"set x.resonance 0.98\n") > 20.0);
+  Player g("node x multi_filter 0 0\n" + wires);
+  float step = 0.0f;
+  for (int i=0; i<14; i++) { g.set("x.kind",(float)(i * 3 % 7)); g.play(4800,[&](int j) { return wave(150)(i * 4800 + j); }); step = fmaxf(step,largestStep(g.left)); }
+  if (step > 0.08f) printf("multi_filter: a step of %.3f\n",step);
+  CHECK(step < 0.08f);
+}
+
+//----------------------------------------------------------------------
+
 // a landscape: the right pitch, about as loud everywhere, larger is brighter, and nothing between the overtones
+
+// widgets: xy_pad, range, bend and curve_points
+
+static void testWidgets() {
+  auto value = [](Player& APlayer, const std::string& AName) { return APlayer.values[AName]->load(); };
+
+  Player p("node x xy_pad 0 0\nset x.glide 0\nset x.free 0\nwire x.x_out out.left\nwire x.y_out out.right\nnode g gain 0 0\nset g.gain 0.5\nwire x.gate g.in\n");
+  Hand pad(&p,"x",200,100);
+  p.play(480);
+  CHECK((p.left[400] == 0.5f) && (p.right[400] == 0.5f));
+  pad.press(50,20);
+  CHECK((value(p,"x.touch.0") == 1.0f) && (value(p,"x.x") == 0.25f) && isNear(value(p,"x.y"),0.8,1e-6));
+  pad.move(400,-20);                                                  // outside of it
+  p.play(480);
+  CHECK((p.left[400] == 1.0f) && (p.right[400] == 1.0f));
+  pad.release();
+  CHECK((value(p,"x.touch.0") == 0.0f) && (value(p,"x.x") == 1.0f));
+  p.set("x.let_go",1.0f);
+  pad.click(20,20);
+  CHECK((value(p,"x.x") == 0.5f) && (value(p,"x.y") == 0.5f));
+
+  // a path with straight lines around a square, with the same time for each side
+
+  std::string square = "node x xy_pad 0 0\nset x.glide 0\nset x.play 1\nset x.round 0\nset x.beats 4\nvalues x path_x 0.2 0.8 0.8 0.2\nvalues x path_y 0.2 0.2 0.8 0.8\nvalues x points 4\nwire x.x_out out.left\nwire x.y_out out.right\n";
+  Player q(square);
+  q.engine.setSong(60.0f,0.0,true);
+  q.play(48000 * 4);
+  CHECK(isNear(q.left[1],0.2,0.001) && isNear(q.left[24000],0.5,0.002) && isNear(q.right[24000],0.2,0.001) && isNear(q.left[72000],0.8,0.001) && isNear(q.right[72000],0.5,0.002) && isNear(q.right[168000],0.5,0.002));
+  q.set("x.way",1.0f);                                                // there and back: three sides in 2 beats
+  q.engine.setSong(60.0f,0.0,true);
+  q.play(48000 * 4);
+  CHECK(isNear(q.right[48000],0.5,0.003) && isNear(q.left[48000],0.8,0.003) && isNear(q.left[95990],0.2,0.003) && isNear(q.right[95990],0.8,0.003) && isNear(q.right[144000],0.5,0.003));
+  q.set("x.way",0.0f);
+  q.set("x.clock",1.0f);
+  q.set("x.seconds",1.0f);
+  q.play(48000);
+  const Sound once = q.left;
+  q.play(48000);
+  CHECK((largestStep(once) < 0.001f) && (largest(once) > 0.79f) && isNear(once[30000],q.left[30000],0.001));
+  for (float round : { 0.0f, 0.5f, 1.0f }) for (float pace : { 0.0f, 1.0f }) {
+    q.set("x.round",round);
+    q.set("x.pace",pace);
+    q.play(480);
+    q.play(48000);
+    CHECK((largestStep(q.left) < 0.001f) && (largestStep(q.right) < 0.001f) && (largest(q.left) <= 1.0f));
+    float slow = 1.0f, fast = 0.0f;
+    for (int i=0; i<48000-480; i+=480) {
+      const float far = hypotf(q.left[i + 480] - q.left[i],q.right[i + 480] - q.right[i]);
+      slow = fminf(slow,far);
+      fast = fmaxf(fast,far);
+    }
+    if (pace == 0.0f) CHECK(slow > fast * 0.65f);                     // the corners are cut a little
+  }
+
+  // points with the mouse
+
+  Hand path(&q,"x",100,100);
+  path.press(80,50);                                                  // on the right side of the square, so between the second and the third
+  path.move(90,50);
+  path.release();
+  CHECK((value(q,"x.points.0") == 5.0f) && isNear(value(q,"x.path_x.2"),0.9,1e-6) && isNear(value(q,"x.path_y.2"),0.5,1e-6) && isNear(value(q,"x.path_y.3"),0.8,1e-6) && isNear(value(q,"x.path_x.4"),0.2,1e-6));
+  path.twice(90,50);
+  CHECK((value(q,"x.points.0") == 4.0f) && isNear(value(q,"x.path_x.2"),0.8,1e-6) && isNear(value(q,"x.path_y.3"),0.8,1e-6));
+  path.drag(20,20,30,10);
+  CHECK((value(q,"x.points.0") == 4.0f) && isNear(value(q,"x.path_x.3"),0.3,1e-6) && isNear(value(q,"x.path_y.3"),0.9,1e-6));
+  for (int i=0; i<4; i++) path.twice(100.0f * value(q,"x.path_x.0"),100.0f * (1.0f - value(q,"x.path_y.0")));
+  CHECK(value(q,"x.points.0") == 2.0f);                               // two must be left
+  for (int i=0; i<40; i++) path.click(3.0f + 13.0f * (float)(i % 8),5.0f + 18.0f * (float)(i / 8));
+  CHECK(value(q,"x.points.0") == 32.0f);
+  q.play(4800);
+  CHECK(q.engine.getNumBroken() == 0);
+
+  // the first change of the path it begins with
+
+  Player f("node x xy_pad 0 0\nset x.play 1\nwire x.x_out out.left\n");
+  Hand first(&f,"x",100,100);
+  first.drag(50,88,60,88);
+  CHECK((value(f,"x.points.0") == 5.0f) && isNear(value(f,"x.path_x.4"),0.6,1e-6) && isNear(value(f,"x.path_x.0"),0.15,1e-6) && isNear(value(f,"x.path_y.1"),0.85,1e-6));
+
+  // range
+
+  Player r("node x range 0 0\nnode a gain 0 0\nset a.gain 0.0001\nnode b gain 0 0\nset b.gain 0.0001\nwire x.low a.in\nwire x.high b.in\nwire a.out out.left\nwire b.out out.right\n");
+  Hand bar(&r,"x",208,40);                                            // 200 between the edges
+  auto both = [&](double ALow, double AHigh) { r.play(9600); return isNear(r.left[9599] * 10.0,ALow,0.0002 + ALow * 0.001) && isNear(r.right[9599] * 10.0,AHigh,0.0002 + AHigh * 0.001); };
+  CHECK(both(0.02 * pow(1000.0,0.25),0.02 * pow(1000.0,0.75)));
+  bar.drag(104,10,124,10);
+  CHECK(isNear(value(r,"x.from"),0.35,1e-5) && isNear(value(r,"x.to"),0.85,1e-5));
+  bar.drag(104,10,504,10);                                            // it stops at the edge, and is as wide as before
+  CHECK(isNear(value(r,"x.from"),0.5,1e-5) && isNear(value(r,"x.to"),1.0,1e-5));
+  bar.drag(104,10,64,10);
+  CHECK(isNear(value(r,"x.from"),0.3,1e-5) && isNear(value(r,"x.to"),1.0,1e-5));
+  bar.drag(204,10,24,10);                                             // an end can't go past the other one
+  CHECK(isNear(value(r,"x.from"),0.3,1e-5) && isNear(value(r,"x.to"),0.3,1e-5));
+  bar.click(184,10);
+  CHECK(isNear(value(r,"x.to"),0.9,1e-5));
+  bar.twice(100,10);
+  CHECK((value(r,"x.from") == 0.0f) && (value(r,"x.to") == 1.0f) && both(0.02,20.0));
+  r.set("x.kind",2.0f);
+  r.set("x.lowest",1.0f);
+  r.set("x.highest",16.0f);
+  r.set("x.from",0.3f);
+  CHECK(both(0.006,0.016));
+
+  // bend
+
+  Player b("node ph phasor 0 0\nset ph.freq 1\nnode x bend 0 0\nwire ph.phase x.in\nwire x.out out.left\n");
+  Hand up(&b,"x",90,70);
+  for (float bend : { -1.0f, -0.4f, 0.0f, 0.004f, 0.4f, 1.0f }) for (float way : { 0.0f, 1.0f }) {
+    b.set("x.bend",bend);
+    b.set("x.way",way);
+    b.play(480);
+    b.play(47000);
+    float most = 0.0f, least = 1.0f;
+    for (float x : b.left) { most = fmaxf(most,x); least = fminf(least,x); }
+    CHECK((least >= 0.0f) && (most <= 1.0f) && (most - least > 0.8f));
+    int wrong = 0;                                                    // it only goes one way, until it begins again
+    for (int i=1; i<47000; i++) if ((b.left[i] - b.left[i - 1]) * ((way > 0.5f) ? -1.0f : 1.0f) < -1e-6f) wrong++;
+    CHECK(wrong <= 1);
+  }
+  b.set("x.way",0.0f);
+  up.drag(40,30,40,60);                                               // down: slow at the start
+  CHECK(isNear(value(b,"x.bend"),1.0,1e-5));
+  up.twice(40,30);
+  CHECK(value(b,"x.bend") == 0.0f);
+
+  // a curve
+
+  Player c("node ph phasor 0 0\nset ph.freq 1\nnode x curve_points 0 0\nset x.low -1\nwire ph.phase x.in\nwire x.out out.left\n");
+  Hand pen(&c,"x",212,112);                                           // 200 x 100 inside of the edges
+  c.engine.setSong(60.0f,0.0,true);
+  c.play(48000);
+  CHECK(isNear(c.left[24000],0.0,0.001) && isNear(c.left[36000],0.5,0.001));
+  pen.press(106,16);                                                  // a new point in the middle, up
+  pen.release();
+  CHECK((value(c,"x.points.0") == 3.0f) && isNear(value(c,"x.point_x.1"),0.5,1e-5) && isNear(value(c,"x.point_y.1"),0.9,1e-5) && (value(c,"x.point_y.2") == 1.0f));
+  c.play(48000);
+  CHECK(isNear(c.left[12000],-0.1,0.003) && isNear(c.left[24000],0.8,0.002) && isNear(c.left[36000],0.9,0.002));
+  pen.press(56,61);                                                   // the line before it
+  pen.move(56,81);
+  pen.release();
+  CHECK((value(c,"x.points.0") == 3.0f) && isNear(value(c,"x.bend.0"),0.16,1e-5));
+  c.play(48000);
+  CHECK((c.left[12000] < -0.2f) && isNear(c.left[24000],0.8,0.002));
+  pen.drag(106,16,500,56);                                            // no further than the next point
+  CHECK((value(c,"x.point_x.1") == 1.0f) && isNear(value(c,"x.point_y.1"),0.5,1e-5));
+  c.play(48000);
+  CHECK(c.engine.getNumBroken() == 0);
+  for (int i=0; i<30; i++) pen.click(15.0f + 6.0f * (float)i,(i & 1) ? 10.0f : 100.0f);
+  CHECK(value(c,"x.points.0") == 16.0f);
+  for (float line : { 0.0f, 1.0f }) {
+    c.set("x.line",line);
+    c.play(48000);
+    float most = -9.0f, least = 9.0f;
+    for (float x : c.left) { most = fmaxf(most,x); least = fminf(least,x); }
+    CHECK((c.engine.getNumBroken() == 0) && (most <= 1.0f) && (least >= -1.0f) && (most > 0.8f) && (least < -0.8f));
+  }
+  for (int i=0; i<20; i++) pen.twice(6.0f + 200.0f * value(c,"x.point_x.1"),6.0f + 100.0f * (1.0f - value(c,"x.point_y.1")));
+  CHECK(value(c,"x.points.0") == 2.0f);
+}
+
+// what was played some beats ago: buffer and time_curve. and a file where the place is moved: scrub
+
+static void testBuffers() {
+  auto wave = [](double i) { return (float)(0.4 * sin(i * 0.011 + i * i * 0.0000002)); };
+  auto input = [&](int i) { return wave(i); };
+  auto same = [&](const Sound& ASound, int AFrom, int ACount, std::function<double(double)> AWhere) {
+    double most = 0.0;
+    for (int i=600; i<ACount-10; i++) most = fmax(most,fabs(ASound[AFrom + i] - wave(AWhere(i))));
+    if (most > 0.02) printf("buffer: wrong by %.3f\n",most);
+    return most < 0.02;
+  };
+
+  // 4 beats of 24000, with two slices in each. nothing is held: as it was
+
+  Player p("node x buffer 0 0\nwire in.left x.left\nwire x.left_out out.left\nwire x.active out.right\n");
+  Hand hand(&p,"x",400,100);
+  p.engine.setSong(120.0f,0.0,true);
+  p.play(96000,input);
+  CHECK(same(p.left,0,96000,[](double i) { return i; }) && (largest(p.right) == 0.0f));
+  hand.press(75,50);                                                  // the slice from 12000 to 24000
+  p.play(48000,[&](int i) { return wave(96000 + i); });
+  CHECK(same(p.left,0,12000,[](double i) { return 12000 + i; }) && same(p.left,12000,12000,[](double i) { return 12000 + i; }) && same(p.left,24000,12000,[](double i) { return 12000 + i; }) && (average(p.right) == 1.0));
+  hand.move(175,50);                                                  // and the two after it
+  p.play(480);
+  hand.release();
+  p.play(4800,input);
+  CHECK(same(p.left,0,4800,[](double i) { return i; }));
+  CHECK(isNear(p.values["x.from"]->load(),0.125,1e-6) && isNear(p.values["x.until"]->load(),0.5,1e-6));
+
+  // the gate, with other speeds
+
+  for (float speed : { 0.5f, 1.0f, 2.0f }) for (float back : { 0.0f, 1.0f }) {
+    Player q("node x buffer 0 0\nset x.from 0.5\nset x.until 0.75\nset x.speed " + std::to_string(speed) + "\nset x.reverse " + std::to_string(back) + "\nnode k knob 0 0\nset k.value 0\nwire k.out x.gate\nwire in.left x.left\nwire x.left_out out.left\n");
+    q.engine.setSong(120.0f,0.0,true);
+    q.play(96000,input);
+    q.set("k.value",1.0f);
+    q.play(48000,input);
+    const int turn = (int)(24000.0f / speed);
+    CHECK(same(q.left,0,(turn < 48000) ? turn : 48000,[=](double i) { return (back > 0.5f) ? 71999.0 - speed * i : 48000.0 + speed * i; }));
+    CHECK(largestStep(q.left) < 0.1f);
+  }
+
+  // chance: other slices, but always some that were there
+
+  Player c("node x buffer 0 0\nset x.chance 1\nset x.backwards 0.5\nwire in.left x.left\nwire x.left_out out.left\nwire x.active out.right\n");
+  c.engine.setSong(120.0f,0.0,true);
+  c.play(96000 * 4,[](int) { return 0.5f; });
+  CHECK((c.right[5000] == 0.0f) && (c.right[20000] == 1.0f) && (average(c.right) > 0.95));
+  float least = 1.0f;
+  for (float x : c.left) least = fminf(least,x);
+  CHECK(least > 0.49f);
+  for (float tempo : { 20.0f, 90.0f, 200.0f }) for (float rate : { 44100.0f, 192000.0f }) {
+    Player r("node x buffer 0 0\nset x.chance 0.7\nset x.backwards 0.5\nset x.beats 16\nset x.slices 3\nset x.speed 3\nwire in.left x.left\nwire x.left_out out.left\n",rate);
+    r.engine.setSong(tempo,3.0,true);
+    r.play((int)rate * 4,sine(200.0,0.5,rate));
+    r.engine.setSong(tempo * 1.3f,-7.0,true);
+    r.play((int)rate * 4,sine(200.0,0.5,rate));
+    CHECK((r.engine.getNumBroken() == 0) && (largest(r.left) < 1.1f) && (loudness(r.left) > 0.2));
+  }
+
+  // a curve: as it is, half as fast, and again
+
+  const std::string wires = "wire in.left x.left\nwire x.left_out out.left\nwire x.back out.right\n";
+  Player t("node x time_curve 0 0\n" + wires);
+  t.engine.setSong(120.0f,0.0,true);
+  t.play(96000,input);
+  CHECK((largest(t.right) == 0.0f) && same(t.left,0,96000,[](double i) { return i; }));
+  Player slow("node x time_curve 0 0\nvalues x point_x 0 1\nvalues x point_y 1 0.5\n" + wires);
+  slow.engine.setSong(120.0f,0.0,true);
+  slow.play(96000,input);
+  CHECK(same(slow.left,0,96000,[](double i) { return i * 0.5; }));
+  Player again("node x time_curve 0 0\nvalues x point_x 0 0.5 0.5 1\nvalues x point_y 1 1 0.75 0.75\nvalues x points 4\n" + wires);
+  again.engine.setSong(120.0f,0.0,true);
+  again.play(96000,input);
+  CHECK(same(again.left,0,48000,[](double i) { return i; }) && same(again.left,48000,48000,[](double i) { return 24000 + i; }) && (largestStep(again.left) < 0.05f));
+  Player down("node x time_curve 0 0\nvalues x point_x 0 0.5 1\nvalues x point_y 1 1 0\nvalues x points 3\n" + wires);       // backwards
+  down.engine.setSong(120.0f,0.0,true);
+  down.play(96000,input);
+  CHECK(same(down.left,48000,48000,[](double i) { return 48000 - i; }));
+
+  // points on sixteenths, and a pattern that is copied
+
+  Hand pen(&t,"x",412,234);                                           // 400 x 200 inside of the edges
+  pen.drag(110,60,113,108);
+  CHECK((t.values["x.points.0"]->load() == 3.0f) && isNear(t.values["x.point_x.1"]->load(),0.25,1e-6) && isNear(t.values["x.point_y.1"]->load(),0.5,1e-6));
+  pen.drag(20,220,80,220);                                            // 1 to 3
+  CHECK((t.values["x.pattern"]->load() == 3.0f) && (t.values["x.points.2"]->load() == 3.0f) && isNear(t.values["x.point_x.33"]->load(),0.25,1e-6));
+  pen.click(20,220);
+  CHECK((t.values["x.pattern"]->load() == 1.0f) && (t.values["x.points.0"]->load() == 3.0f));
+  t.play(96000,input);
+  CHECK(isNear(t.right[24000],0.5,0.001) && (t.engine.getNumBroken() == 0));
+
+  // a file, and a place that stands still or moves
+
+  const std::string file = "node x scrub 0 0\nfile x sound \"bell.wav\"\nset x.freq 261.6256\nset x.place 0.1\nset x.spray 0\nwire x.left out.left\nwire x.right out.right\n";
+  Player still(file);
+  still.play(48000);
+  still.play(48000);
+  CHECK((loudness(still.left,0,24000) > 0.01) && isNear(dB(loudness(still.left,0,24000) / loudness(still.left,24000,48000)),0.0,1.0) && (largestStep(still.left) < 0.3f));
+  Player tape(file + "set x.kind 1\n");
+  tape.play(48000);
+  tape.play(48000);
+  CHECK(loudness(tape.left) < 0.0001);                                // it is silent when it isn't moved
+  tape.set("x.place",0.3f);
+  tape.play(4800);
+  CHECK((loudness(tape.left) > 0.005) && (tape.engine.getNumBroken() == 0));
+  Hand mouse(&tape,"x",100,50);
+  mouse.click(75,10);
+  CHECK(tape.values["x.place"]->load() == 0.75f);
+  Player none("node x scrub 0 0\nwire x.left out.left\n");
+  none.play(4800);
+  CHECK(largest(none.left) == 0.0f);
+}
 
 static void testTerrain() {
   auto play = [](double AHz, const std::string& ASettings) {
@@ -2984,6 +3496,9 @@ int main(int argc, char** argv) {
   testPieces();
   testChanceFilter();
   testTerrain();
+  testWidgets();
+  testBuffers();
+  testCrossover();
   testWavelets();
   testLoudness();
   testClicks();

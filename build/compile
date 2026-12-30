@@ -29,7 +29,8 @@ CLI=$!
 
 HOME_DIR="$(cd .. && pwd)"
 TOOLKIT="${SA_TOOLKIT:-$HOME_DIR/../SA_Toolkit2}"
-[ -d "$TOOLKIT/src" ] || { echo "can't find SA_Toolkit2 in $TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
+if [ ! -d "$TOOLKIT/src" ] && [ -z "$SA_TOOLKIT" ]; then TOOLKIT="$HOME_DIR/../SA_Toolkit2-main"; fi      # as in the zip from github
+[ -d "$TOOLKIT/src" ] || { echo "can't find SA_Toolkit2 beside this folder. get it from https://github.com/skei/SA_Toolkit2, or set SA_TOOLKIT to where it is"; exit 1; }
 TOOLKIT="$(cd "$TOOLKIT" && pwd)"
 
 FLAGS="-std=gnu++17 -O2 -fPIC -fvisibility=hidden -fno-exceptions -Wall -Wno-unused -Wno-address"

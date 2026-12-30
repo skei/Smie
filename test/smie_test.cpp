@@ -261,7 +261,7 @@ static void testGraph(const SMIE_Library& ALibrary, const std::string& AExamples
   CHECK(contains(graph.parse("f","smie-graph 1\nnode a sine 0 0\nnode a sine 0 0\n"),"f:3:"));
   CHECK(graph.toText() == before);
   CHECK(contains(graph.parse("f","hello\n"),"not a smie graph"));
-  CHECK(contains(graph.parse("f","smie-graph 18\n"),"newer"));
+  CHECK(contains(graph.parse("f","smie-graph 19\n"),"newer"));
   {
     SMIE_Graph late;      // with a container that keeps a param after flatten()
     CHECK(late.parse("f","smie-graph 2\nnode in audio_in 0 0\nnode box container 0 0\npin box in signal a\npin box in param x = 1\npin box out signal b\nnode g gain 0 0 box\nnode l limiter 0 0\nnode out audio_out 0 0\n"

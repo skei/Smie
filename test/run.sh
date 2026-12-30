@@ -189,7 +189,7 @@ function part_export {
     else echo "skipped: clap-validator was not found"; fi
   done
 
-  for name in pad space duck drums chords arp tuned robot bells waves samples amp glitch octaves broken shadow follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain; do
+  for name in pad space duck drums chords arp tuned robot bells waves samples amp glitch octaves broken shadow hand dictator jump time scrub sweep multiband layers follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain; do
     build/smie-cli export examples/*/$name.graph --toolkit "$TOOLKIT" --out "$TEMP/$name" >/dev/null || { fail "export $name"; continue; }
     validate_vst3 "$TEMP/$name/"*.vst3
     [ -z "$VALIDATOR" ] || "$VALIDATOR" validate "$TEMP/$name/"*.clap > "$TEMP/validator.txt" 2>&1 || { fail "clap-validator $name"; cat "$TEMP/validator.txt"; }
@@ -481,6 +481,12 @@ function part_front {
   grep -q "Detune = 0.4000" "$TEMP/front.txt" || { fail "turning a knob in an exported plugin"; cat "$TEMP/front.txt"; }
   [ "$(grep -c "^pixels .*: [1-9][0-9][0-9][0-9]" "$TEMP/front.txt")" = "2" ] || { fail "two themes in an exported plugin"; cat "$TEMP/front.txt"; }
 
+  # a list on the front: open it, and choose the fourth. then the wheel, for the next one
+
+  build/smie-cli export examples/effects/sweep.graph --toolkit "$TOOLKIT" --out "$TEMP/sweep" >/dev/null || fail "export sweep"
+  ( echo "show wait 1000"; sleep 2; xdotool mousemove 70 237 click 1; sleep 0.5; echo "params 1"; xdotool mousemove 70 225 click 1; sleep 0.5; echo "params 1"; xdotool mousemove 70 238 click 5; sleep 0.5; echo "params 1 quit" ) | "$TEMP/smie_window_host" "$TEMP/sweep/smie_sweep.clap" > "$TEMP/front.txt" || fail "the window of sweep"
+  [ "$(grep "Kind = " "$TEMP/front.txt" | sed 's/.*(\(.*\)).*/\1/' | tr '\n' ' ')" = "steep-low high steep-high " ] || { fail "a list in an exported plugin"; cat "$TEMP/front.txt"; }
+
   # pictures: a slider with a handle, a switch with two frames, and a button. the background has a color that nothing else has
 
   python3 -I -c '
@@ -722,6 +728,27 @@ function part_programs {
   xdotool mousemove 300 300 click 1; $K ctrl+s; sleep 1
   kill $SMIE; wait $SMIE 2>/dev/null
   grep -q "// more" "$TEMP/modules/louder.mod" || fail "the text editor"
+
+  # three files. the first tab is dragged behind the second one, the x closes it, and the middle button the one after it.
+  # and the bar at the bottom shows the end of a long line
+
+  mkdir "$TEMP/tabs"
+  for i in 1 2 3; do echo "file $i" > "$TEMP/tabs/number$i.txt"; done
+  printf '%0200d\n' 0 > "$TEMP/tabs/number2.txt"
+  build/smie --config text_editor "$TEMP/tabs/number1.txt" > "$TEMP/standalone.txt" 2>&1 &
+  SMIE=$!
+  sleep 2
+  for y in 131 154; do $K ctrl+o; sleep 0.5; xdotool mousemove 85 $y click 1; sleep 0.5; done
+  xdotool mousemove 40 71 mousedown 1 mousemove 60 71; sleep 0.1; xdotool mousemove 130 71; sleep 0.2; xdotool mouseup 1; sleep 0.3
+  xdotool mousemove 60 71; sleep 0.2; xdotool click 1; sleep 0.3                                            # number2
+  xdotool mousemove 200 672 mousedown 1 mousemove 400 672; sleep 0.1; xdotool mousemove 890 672; sleep 0.2; xdotool mouseup 1; sleep 0.3
+  xdotool mousemove 860 95 click 1 type "x"; sleep 0.3; $K ctrl+s; sleep 0.3
+  xdotool mousemove 150 71; sleep 0.3; xdotool mousemove 189 71; sleep 0.2; xdotool click 1; sleep 0.3      # number1 is gone, and number2 is still shown
+  xdotool mousemove 150 71 click 2; sleep 0.3                                                             # number3
+  xdotool mousemove 300 300 click 1 type "y"; sleep 0.3; $K ctrl+s; sleep 0.5
+  kill $SMIE; wait $SMIE 2>/dev/null
+  [ "$(cat "$TEMP/tabs/number1.txt" "$TEMP/tabs/number3.txt" | tr -d '\n')" = "file 1file 3" ] || fail "the tabs of the text editor"
+  [ "$(head -c 150 "$TEMP/tabs/number2.txt" | tr -d 0)" = "" ] && grep -q "x" "$TEMP/tabs/number2.txt" && grep -q "y" "$TEMP/tabs/number2.txt" || fail "the scroll bar of the text editor"
 }
 
 function part_extension {

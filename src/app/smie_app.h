@@ -647,7 +647,7 @@ public: // what the user changed in the layout. the config file is never changed
       return "beats per minute, from 10 to 999";
     };
     question.button = [read](const std::string& AText) -> std::string { float tempo; return read(AText,&tempo) ? "Set" : ""; };
-    question.done = [this,read](const std::string& AText) { float tempo; if (read(AText,&tempo)) setTempo(tempo); };
+    question.done = [this,read](const std::string& AText) { float tempo = 120.0f; if (read(AText,&tempo)) setTempo(tempo); };
     askText(question);
   }
 

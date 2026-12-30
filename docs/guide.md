@@ -112,11 +112,17 @@ Open an example with **Open** (Ctrl+O), and see how it is made:
 | `synth`, `pad`, `lead` | synths, from small to large |
 | `compressor`, `gate`, `limiter` | effects that you drag in, right on the picture of the sound |
 | `equalizer`, `echoes`, `shaper` | the same: dots on the spectrum, echoes to move, and a curve to bend |
-| `timeline` | messes up a loop, with blocks that you draw, in eight patterns. `lanes` is the same picture for turning your own effects on and off |
+| `timeline` | messes up a loop, with blocks that you draw, in eight patterns. `lanes` is the same picture for turning your own effects on and off. *Random* draws new blocks |
+| `dictator` | the same lanes, and one slider that goes through all of them |
+| `multiband`, `layers` | the sound in parts, from low to high, with lines to drag between them: a compressor for each, or an effect for each |
+| `sweep` | one filter of seven kinds, chosen from a list, and moved by the song |
+| `jump`, `time` | the last beats, to jump around in, or with time drawn as a curve |
 | `echo`, `space`, `duck`, `amp`, `glitch` | more effects |
 | `drums`, `beat`, `arp`, `chords` | drums, and things that play by themselves or make notes |
 | `samples`, `waves` | sound files and wavetables |
+| `scrub` | a sound file that you drag through |
 | `terrain` | a landscape that is the sound, and a loop in it to drag |
+| `hand` | a pad to drag in, or a dot that walks along a path you draw, and curves to bend. The modules `xy_pad`, `range`, `bend` and `curve_points` can be used for anything |
 | `octaves`, `broken` | nine octaves to drag in, the hits apart from the rest, and a sound that falls apart |
 | `follow` | listens to a drum loop, plays along, and finds the beat |
 | `robot`, `tuned`, `bells` | effects that are played from the keyboard, or work on frequencies |

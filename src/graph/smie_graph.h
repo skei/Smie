@@ -1139,7 +1139,7 @@ public: // file
         else {
           float number = 0.0f;
           if (!SMIE_ParseFloat(words[1],&number) || (number < 1.0f) || (number != floorf(number))) error = "this is not a smie graph";
-          else if (number > 17.0f) error = "made by a newer version";
+          else if (number > 18.0f) error = "made by a newer version";
         }
         has_header = true;
       }
@@ -1193,10 +1193,13 @@ public: // file
     for (const SMIE_Knob& k : knobs) if (!k.picture.empty()) has_pictures = true;
     bool has_range = false;
     for (const SMIE_Knob& k : knobs) if (k.has_range) has_range = true;
+    bool has_list = false;                                            // the face. has_lists is for values
+    for (const SMIE_Knob& k : knobs) if (k.face == "list") has_list = true;
+    for (const SMIE_Node& node : nodes) for (const SMIE_Pin& pin : node.box.inputs) if ((pin.face == "list") && (pin.face != SMIE_GetUsualFace(pin))) has_list = true;
     bool has_show = false;
     for (const SMIE_Knob& k : knobs) if (!k.show.empty()) has_show = true;
     for (const SMIE_Node& node : nodes) for (const SMIE_Pin& pin : node.box.inputs) if (node.isContainer() && !pin.show.empty()) has_show = true;
-    std::string text = std::string("smie-graph ") + (has_range ? "17" : (has_pictures && (front_width > 0.0f)) ? "16" : has_main ? "15" : has_lists ? "14" : has_latency ? "13" : (!presets.empty() || front_presets.used) ? "12" : !getBoxThemes().empty() ? "11" : has_show ? "10" : !info.pass ? "9" : has_files ? "8" : has_spectrum ? "7" : !info.theme.empty() ? "6" : is_switched ? "5" : is_fast ? "4" : (front_width > 0.0f) ? "3" : is_new ? "2" : "1") + "\n\n";
+    std::string text = std::string("smie-graph ") + (has_list ? "18" : has_range ? "17" : (has_pictures && (front_width > 0.0f)) ? "16" : has_main ? "15" : has_lists ? "14" : has_latency ? "13" : (!presets.empty() || front_presets.used) ? "12" : !getBoxThemes().empty() ? "11" : has_show ? "10" : !info.pass ? "9" : has_files ? "8" : has_spectrum ? "7" : !info.theme.empty() ? "6" : is_switched ? "5" : is_fast ? "4" : (front_width > 0.0f) ? "3" : is_new ? "2" : "1") + "\n\n";
     text += "plugin name        " + SMIE_Quote(info.name) + "\n";
     text += "plugin id          " + SMIE_Quote(info.id) + "\n";
     text += "plugin vendor      " + SMIE_Quote(info.vendor) + "\n";
@@ -1389,7 +1392,7 @@ private:
     for (SMIE_Knob& knob : knobs) {
       if (knob.node + "." + knob.pin != AWords[2]) continue;
       std::string face = (AWords.size() == 8) ? AWords[7] : "";
-      if (!face.empty() && (face != "knob") && (face != "slider") && (face != "number") && (face != "switch") && (face != "button")) return "the face is knob, slider, number, switch or button";
+      if (!face.empty() && (face != "knob") && (face != "slider") && (face != "number") && (face != "switch") && (face != "button") && (face != "list")) return "the face is knob, slider, number, switch, button or list";
       knob.front = place;
       knob.face = face;
       return "";

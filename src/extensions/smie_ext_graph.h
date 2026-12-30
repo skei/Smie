@@ -455,6 +455,7 @@ private:
       if (pin.face == "knob") face.rect.h = 52.0 * z;
       if (pin.face == "slider") face.rect.w = 130.0 * z;
       if (pin.face == "number") face.rect.w = 70.0 * z;
+      if (pin.face == "list") face.rect.w = 96.0 * z;
       x += face.rect.w;
       height = fmax(height,face.rect.h);
       ABox->faces.push_back(face);
@@ -600,6 +601,27 @@ private:
 
   //----------
 
+  // all the values a param can have, when they are only some
+
+  void openChoices(const std::string& ANode, const SMIE_Pin& APin, float AValue) {
+    SMIE_MenuItems items;
+    int steps = SMIE_GetSteps(APin);
+    for (int i=0; i<=steps; i++) {
+      float value = APin.min_value + (APin.max_value - APin.min_value) * (float)i / (float)steps;
+      SMIE_MenuItem item;
+      item.title = formatPin(APin,value);
+      item.checked = (SMIE_SnapValue(APin,AValue) == SMIE_SnapValue(APin,value));
+      item.run = [this,ANode,APin,value]() {
+        MDocument->setValue(ANode,APin,SMIE_SnapValue(APin,value));
+        MDocument->endEdit();
+      };
+      items.push_back(item);
+    }
+    MApp->openPopup(MMouse.x,MMouse.y,items);
+  }
+
+  //----------
+
   // ACount: how many there are. if there is only one, it needs no name
 
   void drawFace(const SMIE_Node& ANode, const FaceBox& AFace, size_t ACount) {
@@ -608,7 +630,9 @@ private:
     SMIE_Pin pin = MDocument->getShownPin(node,AFace.pin);
     float value = SMIE_Graph::getValue(ANode,pin);
     if (AFace.is_wired) { drawWired(ANode,AFace,ACount); return; }
-    if (pin.face != "number") hint(AFace.rect,describePin(node,pin,true));
+    bool is_list = (pin.face == "list") && (SMIE_GetSteps(pin) > 0);
+    bool is_number = (pin.face == "number") || ((pin.face == "list") && !is_list);     // without steps there is nothing to choose from
+    if (!is_number) hint(AFace.rect,describePin(node,pin,true));
     double amount = SMIE_ValueToKnob(pin,value);
     bool active = (MDragNode == node) && (MDragPin == pin.name);
     bool bright = active || (isHover(AFace.rect) && (MAction == NOTHING) && MDragPin.empty());
@@ -641,7 +665,16 @@ private:
       double length = inner.w - 6.0 * z;
       addArea(rect,[this,node,pin,value,length]() { startDrag(node,pin,value,length,false); });
     }
-    else if (pin.face == "number") {
+    else if (is_list) {
+      fill(inner,SMIE_ColorBack,3.0 * z);
+      drawText(SAT_Rect(inner.x + 5.0 * z,inner.y,inner.w - 18.0 * z,inner.h),formatPin(pin,value),bright ? SMIE_ColorSignal : SMIE_ColorText,-1,11.0 * z);
+      double x = inner.x2() - 8.0 * z, y = inner.y + inner.h * 0.5;
+      MPainter->setDrawColor(bright ? SMIE_ColorSignal : SMIE_ColorParam);
+      MPainter->setLineWidth(1.5 * z);
+      for (double side : { -3.0 * z, 3.0 * z }) MPainter->drawLine(x + side,y - 1.5 * z,x,y + 1.5 * z);
+      addArea(rect,[this,node,pin,value]() { openChoices(node,pin,value); });
+    }
+    else if (is_number) {
       if (MApp->typing.name == getTypingName(node + "." + pin.name)) {      // there has to be room for typing, also when everything is small
         double w = fmax(inner.w,S(54)), h = fmax(inner.h,S(16));
         inner = SAT_Rect(cx - w * 0.5,inner.y + (inner.h - h) * 0.5,w,h);

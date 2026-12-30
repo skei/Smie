@@ -285,6 +285,7 @@ int main(int argc, char** argv) {
   CHECK(SMIE_Graph::getValue(doc.graph.nodes[doc.graph.findNode(arp)],octaves) == 1.0f);
   for (const char* wrong : { "3 to 1", "1", "1 to x", "1 2 3", "-500 to 2" }) { std::string same = doc.getState(); doc.setKnobRange(1,wrong); CHECK(doc.getState() == same); }
   CHECK(contains(again.parse("f","smie-graph 17\nnode a arp 0 0\nknob a.hold \"x\" range 1 0\n"),"range of a knob"));
+  CHECK((again.parse("f","smie-graph 18\nnode f multi_filter 0 0\nknob f.kind \"Kind\"\nfront size 200 100\nfront knob f.kind 10 10 110 50 list\n") == "") && contains(again.toText(),"smie-graph 18\n"));     // a list on the front
   doc.setKnobRange(1,"");
   doc.setKnobFromHost(1,0.9f);
   CHECK(doc.getState() == plain);

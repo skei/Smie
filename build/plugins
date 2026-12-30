@@ -7,6 +7,7 @@
 set -e
 cd "$(dirname "$0")/.."
 
+[ -n "$SA_TOOLKIT" ] || [ -d ../SA_Toolkit2 ] || SA_TOOLKIT="$PWD/../SA_Toolkit2-main"      # as in the zip from github
 export SA_TOOLKIT="${SA_TOOLKIT:-$PWD/../SA_Toolkit2}"
 [ -f "$SA_TOOLKIT/src/sat.h" ] || { echo "can't find SA_Toolkit2 in $SA_TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
 [ -x build/smie-cli ] || { echo "build/smie-cli isn't there. run ./compile first"; exit 1; }
@@ -57,8 +58,8 @@ function list {
   echo "button you can type a value."
   echo
   echo "They are made with Smie, a modular synth for musicians, and a workshop for coders. Each plugin is a graph of small"
-  echo "modules, put together without writing a plugin. Smie itself isn't in this package, and isn't out yet. When it is, all of"
-  echo "these can be opened in it, changed, and made into plugins again."            # until it is out
+  echo "modules, put together without writing a plugin. Smie isn't in this package, but it is free, with all the source code:"
+  echo "https://github.com/skei/Smie   There all of these can be opened, changed, and made into plugins again."
   echo
   echo "WHEN SOMETHING DOESN'T WORK"
   echo

@@ -335,7 +335,7 @@ void PATCH_midi(PATCH* self, int status, int data1, int data2) {
     case 0xa0: PATCH_note_change(self,-1,channel,data1,PATCH_PRESSURE,value); break;
     case 0xd0: self->note_channels[channel].pressure = (float)data1 / 127.0f; break;
     case 0xe0: self->note_channels[channel].bend = (float)(data2 * 128 + data1 - 8192) / 8192.0f * ((self->note_zones.range[channel] > 0.0f) ? self->note_zones.range[channel] : 2.0f);
-      if ((self->last_note.num_held == 0) || (PATCH_get_zone(self,channel) == 16) || (self->last_note.held[self->last_note.num_held - 1].channel == channel)) self->last_note.bend = self->note_channels[channel].bend;  /*last*/
+      if ((self->last_note_state.num_held == 0) || (PATCH_get_zone(self,channel) == 16) || (self->last_note_state.held[self->last_note_state.num_held - 1].channel == channel)) self->last_note_state.bend = self->note_channels[channel].bend;  /*last*/
       break;
     case 0xb0:
       if (data1 == 120) PATCH_last_off(self,-1,channel,-1);  /*last*/

@@ -385,20 +385,6 @@ private: // drawing
 
   //----------
 
-  void drawCross(SAT_Rect ARect) {
-    bool hover = isHover(ARect);
-    if (hover) fill(ARect,SMIE_ColorLine,S(3));
-    double x = ARect.x + ARect.w * 0.5;
-    double y = ARect.y + ARect.h * 0.5;
-    double r = S(3);
-    MPainter->setDrawColor(hover ? SMIE_ColorText : SMIE_ColorDim);
-    MPainter->setLineWidth(S(1.5));
-    MPainter->drawLine(x - r,y - r,x + r,y + r);
-    MPainter->drawLine(x - r,y + r,x + r,y - r);
-  }
-
-  //----------
-
   void drawDropPlace() {
     SMIE_DockSide side = SMIE_DOCK_TAB;
     int index = -1;

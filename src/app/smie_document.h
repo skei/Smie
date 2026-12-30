@@ -708,7 +708,7 @@ public: // containers
   // how a param looks on the container: the next kind each time
 
   void changeFace(const std::string& AContainer, const std::string& APin) {
-    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "none" };
+    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "list", "none" };
     if (!isContainer(AContainer)) return;
     for (SMIE_Pin& pin : graph.nodes[graph.findNode(AContainer)].box.inputs) {
       if ((pin.name != APin) || (pin.type != SMIE_PIN_PARAM)) continue;

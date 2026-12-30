@@ -176,7 +176,7 @@ public:
   }
 
   static const SMIE_Strings& getFaces() {
-    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button" };
+    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "list" };
     return faces;
   }
 
@@ -207,6 +207,7 @@ public:
     *AHeight = 90.0f;
     if (AFace == "slider") { *AWidth = 140.0f; *AHeight = 50.0f; }
     if (AFace == "number") { *AWidth = 80.0f; *AHeight = 50.0f; }
+    if (AFace == "list") { *AWidth = 110.0f; *AHeight = 50.0f; }
     if ((AFace == "switch") || (AFace == "button")) *AHeight = 50.0f;
   }
 

@@ -132,7 +132,9 @@ If you have your own folder with modules, a unit there is used instead of one wi
 | `polyblep` | sharp edges without the false tones |
 | `wavetable` | what `wavetable` and `wavetable_file` share |
 | `dynamics` | the picture of how loud the sound was, with a line and dots to drag, for `compressor`, `gate` and `limiter`. The dots and the texts are used in `equalizer`, `echoes` and `shaper` too |
-| `timeline` | lanes with blocks that you draw, move and make longer, in time with the song, for `timeline` and `lanes` |
+| `timeline` | lanes with blocks that you draw, move and make longer, in time with the song, with patterns, random blocks and keys, for `timeline` and `lanes` |
+| `widgets` | things to drag, without any sound: a pad with two directions, a path through points, a curve that is drawn and bent, a bar with two ends, a row of numbers to choose from. For `xy_pad`, `range`, `bend`, `curve_points` and `time_curve`, and for your own. See [Widgets for your own modules](#widgets-for-your-own-modules) |
+| `crossover` | the sound in 1 to 8 parts, from low to high, and the picture to drag them in, for `band_levels`, `band_compressor` and `band_split`. It needs two more: `uses gfx fft crossover`. How to use it is at the top of `crossover.h` |
 | `clouds` | for sound that is stretched until it is a cloud |
 | `convolve` | for the sound of a room, from a recording |
 | `pipe` | parts for instruments that are blown |
@@ -461,10 +463,10 @@ All params get a knob, and the connected ones only show the value, so most modul
 
 | in the first part of the file | |
 |---|---|
-| `in param x face slider` | `knob` (if nothing is said), `slider`, `number`, `switch`, `button` or `none`. A switch and a button give min or max |
+| `in param x face slider` | `knob` (if nothing is said), `slider`, `number`, `switch`, `button`, `list` or `none`. A switch and a button give min or max. A list opens when it is clicked, and shows every step, so it needs `show` |
 | `in param x min 1 max 8 show whole` | whole numbers: it snaps to them when it is turned, and has no decimals. min and max must be whole too |
 | `in param x max 8 show rounded` | only the text is a whole number. The value is still anything between them |
-| `in param x min 1 max 3 show up/down/random` | a name for each step, the lowest first. `false/true` is one too. A switch and a button have `off/on` if nothing is said |
+| `in param x min 1 max 3 show up/down/random` | a name for each step, the lowest first. `false/true` is one too. With three names or more it is a list to choose from, if no `face` is said. A switch and a button have `off/on` if nothing is said |
 | `meter level` | shows the state variable `level`, from 0 to 1. It must be declared as `float level;` on its own line in `state:`. In voices, it is the largest of them |
 
 The same can be chosen for one knob on the plugin, without changing the module: right-click it in the panel *Knobs*, and *The values are*. In the graph it is
@@ -647,6 +649,40 @@ The code runs when the left button is pressed, each time the mouse moves while i
 For a line or a dot that is dragged, see `compressor.mod`: a function in `include:` says what is at a place, `mouse:` remembers it in `mouse_keep[0]` when the button is pressed, and `gfx:` makes it brighter.
 `sequencer.mod` and `drum_grid.mod` are examples to copy, and `examples/other/groove.graph` uses both.
 
+### Widgets for your own modules
+
+The unit `widgets` has the drawing and the mouse for some things to drag. The sound is yours. Here is a tremolo where you draw the shape of it:
+
+```
+module my_tremolo
+group effects
+uses gfx widgets
+values shape_x 16 = 0 min 0 max 1
+values shape_y 16 = 0 min 0 max 1
+values bend 16 = 0 min -1 max 1
+values points 1 = 0 min 0 max 16
+in signal in
+in param beats = 1 min 0.125 max 8
+out signal out
+size 200 100
+state:
+    float now;
+sample:
+    const double place = song_beat / beats;
+    s.now = (float)(place - floor(place));
+    out = in * widget_curve(shape_x,shape_y,bend,points[0],0,s.now);
+gfx:
+    const int hot = mouse_down ? (int)mouse_keep[0] : mouse_over ? widget_curve_at(shape_x,shape_y,bend,points[0],0,mouse_x,mouse_y,0,0,gfx_w,gfx_h) : 0;
+    widget_grid(gfx,0,0,gfx_w,gfx_h,8,4);
+    widget_curve_draw(gfx,shape_x,shape_y,bend,points[0],0,s.now,hot,0,0,gfx_w,gfx_h);
+mouse:
+    float count = points[0];
+    if (widget_curve_mouse(shape_x,shape_y,bend,&count,0,mouse_keep,mouse_x,mouse_y,mouse_move_y,mouse_begin,mouse_down,mouse_twice,mouse_shift,0,0,gfx_w,gfx_h)) points[0] = count;
+```
+
+The others work in the same way: one function draws, one says what the mouse is over, and one is for the mouse. All of them are at the top of `modules/widgets.h`, and `xy_pad.mod`, `range.mod`, `bend.mod` and `curve_points.mod` are
+short examples to copy. Bands to drag, like in a multiband compressor, are in a unit of their own, `crossover`, because the sound is in it too: `band_levels.mod` is the shortest one that uses it. The colors are from the theme, so a widget on the front looks like the box it is in.
+
 ## Containers (built)
 
 A container is a node with other nodes in it. In the graph file (then the first line is `smie-graph 2`):
@@ -704,6 +740,7 @@ knob lp.cutoff "Cutoff"            # a parameter in the finished plugin
 - Never change `plugin id` after you have used the plugin in a song.
 - `preset "Low" lp.cutoff 200` is the knobs under a name, one line for each preset, after the `knob` lines. A knob that isn't in the line stays as it is when the preset is chosen.
   The DAW finds a preset by its name, and shows them in this order. `smie-graph 12` means that there are presets.
+- `smie-graph 18` means that a knob is a list on the front.
 - `smie-graph 17` means that a knob has its own range.
 - `smie-graph 15` means that a module only shows its main knobs.
 - `smie-graph 14` means that there are lists of values.
@@ -723,7 +760,7 @@ front box  "Space" 410 300 190 125 light              # with other colors, a fil
 front view wave 20 55 210 100                         # the picture from the module wave
 front knob filter.cutoff 255 194 70 90
 front presets 480 14 200 26                           # where the presets are chosen. needs smie-graph 12
-front knob room.mix 420 386 170 34 slider             # knob if nothing is said, or slider, number, switch, button
+front knob room.mix 420 386 170 34 slider             # knob if nothing is said, or slider, number, switch, button, list (needs smie-graph 18)
 ```
 
 What is inside a box has the colors of the box: the smallest one around the middle of it that has any. A box without a name of a theme is as what is

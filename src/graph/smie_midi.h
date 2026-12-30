@@ -55,7 +55,7 @@ void PATCH_midi(PATCH* self, int status, int data1, int data2) {
       if (data2 > 0) PATCH_note_on(self,-1,channel,data1,value);
       else PATCH_note_off(self,-1,channel,data1);
       break;
-    case 0xe0: self->last_note.bend = (float)(data2 * 128 + data1 - 8192) / 4096.0f; break;  /*last*/
+    case 0xe0: self->last_note_state.bend = (float)(data2 * 128 + data1 - 8192) / 4096.0f; break;  /*last*/
     case 0xb0:
       self->note_controls[data1 & 127] = value;
       if ((data1 == 120) || (data1 == 123)) PATCH_note_off(self,-1,channel,-1);
@@ -76,43 +76,43 @@ static const char* const SMIE_LAST_STRUCT = R"(  struct {                  /* th
     struct { int id; int channel; } held[16];
     int held_keys[16];
     float held_velocities[16];
-  } last_note;
+  } last_note_state;
 )";
 
 static const char* const SMIE_LAST_SOURCE = R"(/* the key that was hit last */
 
 static void PATCH_last_move(PATCH* self, int from, int to) {
-  self->last_note.held[to] = self->last_note.held[from];
-  self->last_note.held_keys[to] = self->last_note.held_keys[from];
-  self->last_note.held_velocities[to] = self->last_note.held_velocities[from];
+  self->last_note_state.held[to] = self->last_note_state.held[from];
+  self->last_note_state.held_keys[to] = self->last_note_state.held_keys[from];
+  self->last_note_state.held_velocities[to] = self->last_note_state.held_velocities[from];
 }
 
 static void PATCH_last_off(PATCH* self, int id, int channel, int key) {
   int from, to = 0;
-  for (from=0; from<self->last_note.num_held; from++) {
-    int is_same = ((channel < 0) || (self->last_note.held[from].channel == channel)) && ((key < 0) || (self->last_note.held_keys[from] == key));
-    if ((id >= 0) && (self->last_note.held[from].id >= 0)) is_same = (self->last_note.held[from].id == id);
+  for (from=0; from<self->last_note_state.num_held; from++) {
+    int is_same = ((channel < 0) || (self->last_note_state.held[from].channel == channel)) && ((key < 0) || (self->last_note_state.held_keys[from] == key));
+    if ((id >= 0) && (self->last_note_state.held[from].id >= 0)) is_same = (self->last_note_state.held[from].id == id);
     if (!is_same) PATCH_last_move(self,from,to++);
   }
-  self->last_note.num_held = to;
-  if (to > 0) self->last_note.key = (float)self->last_note.held_keys[to - 1];
+  self->last_note_state.num_held = to;
+  if (to > 0) self->last_note_state.key = (float)self->last_note_state.held_keys[to - 1];
 }
 
 static void PATCH_last_on(PATCH* self, int id, int channel, int key, float velocity) {
   int i;
   PATCH_last_off(self,-1,channel,key);
-  if (self->last_note.num_held == 16) {
+  if (self->last_note_state.num_held == 16) {
     for (i=1; i<16; i++) PATCH_last_move(self,i,i - 1);
-    self->last_note.num_held = 15;
+    self->last_note_state.num_held = 15;
   }
-  i = self->last_note.num_held++;
-  self->last_note.held[i].id = id;
-  self->last_note.held[i].channel = channel;
-  self->last_note.held_keys[i] = key;
-  self->last_note.held_velocities[i] = velocity;
-  self->last_note.key = (float)key;
-  self->last_note.velocity = velocity;
-  self->last_note.number++;
+  i = self->last_note_state.num_held++;
+  self->last_note_state.held[i].id = id;
+  self->last_note_state.held[i].channel = channel;
+  self->last_note_state.held_keys[i] = key;
+  self->last_note_state.held_velocities[i] = velocity;
+  self->last_note_state.key = (float)key;
+  self->last_note_state.velocity = velocity;
+  self->last_note_state.number++;
 }
 
 )";

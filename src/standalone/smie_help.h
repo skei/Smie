@@ -54,6 +54,8 @@ static const char* SMIE_HELP_CONFIG = R"(a config is a program, or a plugin, mad
   graphs     = all                      matching: list only the graphs that are the same as type
   type       = effect                   or instrument, or notes
   sound      = yes                      no: only for editing text
+  status     = yes                      no: without the line at the bottom
+  scale      = 1                        the size of everything, 0.5 to 3
   width      = 1100
   height     = 720
 

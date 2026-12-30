@@ -13,6 +13,8 @@ What you export has a window of its own, and needs nothing from Smie. These are 
 
 ![Four plugins made with Smie](docs/pictures/plugins.png)
 
+**[The manual](docs/smie-manual.pdf)** is a book with everything: all the modules with pictures, things to build, and how it works inside.
+
 New here? [docs/guide.md](docs/guide.md) is a short guide: a first sound, a first module and a first plugin.
 [docs/module-list.md](docs/module-list.md) has all the modules, and what they do.
 What it can't do, and why, is in [docs/caveats.md](docs/caveats.md), and how to build it in [BUILD.md](BUILD.md).
@@ -20,11 +22,11 @@ What it can't do, and why, is in [docs/caveats.md](docs/caveats.md), and how to 
 ## Install
 
 Needs 64-bit Linux with X11 (or XWayland) and OpenGL, and `gcc`, because Smie compiles the graph while you work.
-Unpack the zip where it can stay, for example in your home folder, and write this in that folder:
+Get the zip from the [releases](https://github.com/skei/Smie/releases), unpack it where it can stay, for example in your home folder, and write this in that folder:
 
     bash install.sh
 
-If you have the source code instead, for example from GitHub, build it first, see [BUILD.md](BUILD.md).
+If you have the source code instead (the green button on GitHub gives you that), build it first, see [BUILD.md](BUILD.md).
 `install.sh` makes links to the plugins in `~/.clap` and `~/.vst3`, and says if something is missing. Nothing else is changed. If you move the folder, do it again.
 `bash install.sh remove` takes the links away.
 
@@ -165,6 +167,7 @@ The menus show the rest of the shortcuts. To change them, open *Shortcuts* from 
 `equalizer.graph` has a dot for each part of the sound, on top of what you hear, and the wheel makes it wider or narrower. `echoes.graph` shows each echo where it comes in the bar: drag them. `shaper.graph` is distortion where you bend the curve.
 `timeline.graph` messes up loops: draw blocks in ten lanes, and the loop is repeated, played backwards, stopped like a tape, crushed or sent to an echo inside of them.
 There are eight patterns: click on a number, or drag it to another one to copy it. Automate *Pattern* in the DAW, or let *Chain* play some of them after each other.
+*Random* fills all of the lanes with new blocks, and a drag on it says how much. The die beside a name does it for one lane. With *Keys*, each lane has a key, from 36 (C) and up.
 Hold Shift to move slowly, and double-click to take one of them back. The pictures belong to the modules, so your own plugins get them too.
 `examples/instruments/drums.graph` is three drums on the keys 36 (C), 38 (D) and 42 (F#), each with its own output. `extra_out` is output 2 to 8, choose with `number`.
 In the DAW, Smie always has 8 outputs in stereo, and an exported plugin has as many as the graph uses. `key_range` lets only some keys through, and a DAW that can show names on the keys gets them from what the modules are called, like `kick_key` for *kick*.
@@ -174,6 +177,15 @@ instrument after it for each key. A graph with `note_out` and no sound in or out
 In the DAW, **Smie Notes** is Smie as a note effect: put it before an instrument, on the same track. It has no sound, only notes.
 Pitch bend, pressure and controllers go through it, if the graph doesn't use them itself. *Other midi* in the inspector stops them. In a graph with sound, use Smie or Smie Synth.
 `examples/effects/robot.graph` is a voice effect: sing or speak into it, and send notes to it from another track. `freeze`, `denoise` and `pitch_shift` are made the same way, with frequencies, and are 0.05 s late. The DAW makes up for that.
+`examples/effects/hand.graph` is played with the mouse: hold the pad and drag, and a filter and echoes follow your hand. Or let the dot walk along a path that you draw, in time with the song.
+The pad, the range slider and the curves in it are modules (`xy_pad`, `range`, `bend`, `curve_points`), so they can move anything.
+
+`examples/effects/dictator.graph` has six effects and one slider: draw where on the slider each of them is on, or click on Random, and play all of them with one hand.
+`examples/effects/multiband.graph` is a compressor for each part of the sound: drag the lines between the parts, and up and down for how loud each can be. A double-click makes a new part, and there is mute and solo.
+`layers.graph` has the same picture, with an effect for each part, and `band_levels` is only the volumes. `sweep.graph` has a filter with seven kinds in a list.
+`examples/effects/jump.graph` remembers the last beats: hold the mouse on the picture, and that part is played again and again. In `time.graph` you draw where in the last beats the sound comes from: backwards, slower, or a tape that stops.
+In `examples/instruments/scrub.graph` you drag through a sound file, as if the mouse was the needle.
+
 `examples/effects/shadow.graph` needs no keys: somebody sings together with you, an octave below, or another place you choose. Your own voice can get a smaller or a larger head, or become a whisper. Nothing in it is late. `voice_shape` and `voice_size` do that, and `show_value` is the number that shows your tone. Put it on any wire.
 `examples/instruments/waves.graph` is a pad that moves through a wavetable.
 `examples/instruments/terrain.graph` is a landscape that each note runs around in. How high the ground is, is the sound. Drag the loop to another place, and its edge to make it larger.
@@ -200,7 +212,7 @@ New modules show their knobs in the graph. Drag a knob up or down (with Shift: s
 - **knob**, **slider**, **number**, **onoff** and **button** are modules with nothing else. Connect one to as many params as you want. The first two go from `low` to `high`,
   which you set on the right. **button** is 1 as long as you hold it.
 - **meter** shows how loud something is, from -60 dB to 0. Put it anywhere on a signal wire. **envelope** shows where it is.
-- A container shows the params nobody has connected on the outside. Inside it, click on `knob` beside a pin to get a slider, number, switch or button instead,
+- A container shows the params nobody has connected on the outside. Inside it, click on `knob` beside a pin to get a slider, number, switch, button or list instead,
   and the arrows to change the order.
 - **scale** and the other modules under *math* fit something to a param: connect the pressure to `scale`, set `to_low` and `to_high`, and connect it to `detune` in `saws`.
 
@@ -217,7 +229,7 @@ an exported plugin too, both CLAP and VST3.
 - **Select several** with shift-click, or by dragging a frame around them. The arrow keys move them, and Delete takes them away. The plugin still has
   the knobs you take away, and **+ Knob** puts them back.
 - **+ Text** and **+ Box** make text and frames. Double-click to write something else. A box takes what is inside with it when you move it.
-- **knob** (when one is selected) changes how it looks: knob, slider, number, switch or button.
+- **knob** (when one is selected) changes how it looks: knob, slider, number, switch, button or list. A list opens when it is clicked, and is for knobs with steps, like the kind of a filter.
 - **Colors** (when a frame is selected) gives the frame and all that is in it other colors than the rest, from the files in `themes/`. In a theme a color can also be `track`, and then it is the color of the track in the DAW. The theme *track* has that on the knobs.
 - **Automatic** forgets what you have changed.
 

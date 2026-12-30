@@ -458,7 +458,8 @@ private:
   SMIE_PictureMouse           MPicture    = {};
   bool                        MShift      = false;
   bool                        MCtrl       = false;
-  bool                        MListOpen   = false;  // the list of presets. it is over everything else
+  bool                        MListOpen   = false;  // a list to choose from. it is over everything else
+  int                         MListKnob   = -1;     // the knob it is for, or -1 when it is the presets
   int                         MListFirst  = 0;      // the first one that can be seen, when there isn't room for all
 
 public:
@@ -577,7 +578,7 @@ public: // from the window. in pixels
   // returns true if something was turned, or will be
 
   bool pressFront() {
-    if (pressPresets()) return true;
+    if (pressList()) return true;
     int index = findItem(true);
     if (index < 0) return false;
     const SMIE_FrontItem& item = MItems[index];
@@ -596,6 +597,10 @@ public: // from the window. in pixels
     if (item.face == "button") {
       MPushed = item.knob;
       setKnob(item.knob,1.0);
+      return true;
+    }
+    if (hasList(item)) {
+      openList(item,item.knob);
       return true;
     }
     bool slider = (item.face == "slider");
@@ -644,7 +649,7 @@ public: // from the window. in pixels
 
   bool turnWheel(double ASteps, bool ASlowly) {
     const SMIE_FrontItem* presets = findPresets();
-    if (MListOpen && presets) {
+    if (MListOpen) {
       MListFirst -= (ASteps > 0.0) ? 1 : -1;                      // getList keeps it inside
       return true;
     }
@@ -662,6 +667,7 @@ public: // from the window. in pixels
       return true;
     }
     int knob = MItems[index].knob;
+    if (hasList(MItems[index])) ASteps = -ASteps;                 // down is the next one, as in the list
     double step = (MItems[index].face == "switch") ? 1.0 : fmax(ASlowly ? 0.005 : 0.03,getKnobStep(knob));
     setKnob(knob,fmin(fmax(getKnob(knob) + ASteps * step,0.0),1.0));
     endKnob(knob);
@@ -678,7 +684,7 @@ public: // from the window. in pixels
   void closeList() { MListOpen = false; }
 
 //------------------------------
-private: // presets. in units
+private: // presets and lists. in units
 //------------------------------
 
   static constexpr double LINE = 20.0;            // the height of one in the list
@@ -702,10 +708,41 @@ private: // presets. in units
     if (count > 0) choosePreset((now < 0) ? ((AStep > 0) ? 0 : count - 1) : (now + AStep + count) % count);
   }
 
+  // a knob with only some values can be a list with all of them
+
+  bool hasList(const SMIE_FrontItem& AItem) {
+    return (AItem.kind == SMIE_FRONT_KNOB) && (AItem.face == "list") && (getKnobStep(AItem.knob) > 0.0);
+  }
+
+  // what the open list belongs to
+
+  const SMIE_FrontItem* findListItem() {
+    if (MListKnob < 0) return findPresets();
+    for (const SMIE_FrontItem& item : MItems) if ((item.knob == MListKnob) && hasList(item)) return &item;
+    return nullptr;
+  }
+
+  int countList() { return (MListKnob < 0) ? getNumPresets() : (int)floor(1.0 / getKnobStep(MListKnob) + 1.5); }
+  int getChosen() { return (MListKnob < 0) ? getPreset() : (int)floor(getKnob(MListKnob) / getKnobStep(MListKnob) + 0.5); }
+  std::string getListName(int ALine) { return (MListKnob < 0) ? getPresetName(ALine) : getKnobText(MListKnob,ALine * getKnobStep(MListKnob)); }
+
+  void choose(int ALine) {
+    if (MListKnob < 0) { choosePreset(ALine); return; }
+    setKnob(MListKnob,fmin(ALine * getKnobStep(MListKnob),1.0));
+    endKnob(MListKnob);
+  }
+
+  void openList(const SMIE_FrontItem& AItem, int AKnob) {
+    SAT_Rect list;
+    MListKnob = AKnob;
+    MListFirst = getChosen() - getList(AItem,&list) / 2;          // so the one that is chosen can be seen
+    MListOpen = true;
+  }
+
   // below the name if there is room, else as close as it can be. returns how many can be seen
 
   int getList(const SMIE_FrontItem& AItem, SAT_Rect* ARect) {
-    int count = getNumPresets();
+    int count = countList();
     int visible = (int)fmin(count,fmax(floor((MFrontHeight - 12.0) / LINE),1.0));
     MListFirst = (int)fmax(fmin(MListFirst,count - visible),0.0);
     double width = fmin(fmax(AItem.w,140.0),MFrontWidth - 4.0);
@@ -728,28 +765,24 @@ private: // presets. in units
 
   // returns true if the click was for this. when the list is open, all of them are
 
-  bool pressPresets() {
-    const SMIE_FrontItem* item = findPresets();
-    if (!item) { MListOpen = false; return false; }
+  bool pressList() {
     if (MListOpen) {
-      int line = findLine(*item);
+      const SMIE_FrontItem* open = findListItem();
+      if (!open) { MListOpen = false; return false; }
+      int line = findLine(*open);
       SAT_Rect list;
-      getList(*item,&list);
+      getList(*open,&list);
       if ((line < 0) && isMouseIn(list.x,list.y,list.w,list.h)) return true;    // the edge
       MListOpen = false;
-      if (line >= 0) choosePreset(line);
+      if (line >= 0) choose(line);
       return true;
     }
-    if (!isOver(*item)) return false;
+    const SMIE_FrontItem* item = findPresets();
+    if (!item || !isOver(*item)) return false;
     double arrow = getArrow(*item);
     if (MFrontX < item->x + arrow) stepPreset(-1);
     else if (MFrontX >= item->x + item->w - arrow) stepPreset(1);
-    else {
-      SAT_Rect list;
-      int visible = getList(*item,&list);
-      MListFirst = getPreset() - visible / 2;                     // so the one that is chosen can be seen
-      MListOpen = true;
-    }
+    else openList(*item,-1);
     return true;
   }
 
@@ -842,7 +875,7 @@ protected: // drawing. in units
     }
     int now = getPreset();
     std::string name = (now >= 0) ? getPresetName(now) + (isPresetChanged() ? " *" : "") : "Presets";
-    drawLabel(AItem.x + arrow,AItem.y,AItem.w - arrow * 2.0,AItem.h,name,12.0,((now >= 0) || is_over || MListOpen) ? bright : dim,0);
+    drawLabel(AItem.x + arrow,AItem.y,AItem.w - arrow * 2.0,AItem.h,name,12.0,((now >= 0) || is_over || (MListOpen && (MListKnob < 0))) ? bright : dim,0);
   }
 
   // over everything else
@@ -852,23 +885,23 @@ protected: // drawing. in units
   //----------
 
   void drawList() {
-    const SMIE_FrontItem* item = findPresets();
+    const SMIE_FrontItem* item = MListOpen ? findListItem() : nullptr;
     if (!item) MListOpen = false;
     if (!MListOpen) return;
     MColors = getColors(*item);
     SAT_Rect list;
     int visible = getList(*item,&list);
     int over = findLine(*item);
-    int now = getPreset();
+    int now = getChosen();
     fillPart(list.x,list.y,list.w,list.h,MColors->colors[SMIE_THEME_BACK],4.0);
     framePart(list.x,list.y,list.w,list.h,MColors->line,4.0);
     for (int i=0; i<visible; i++) {
       int preset = MListFirst + i;
       double y = list.y + 4.0 + i * LINE;
       if (preset == over) fillPart(list.x + 3.0,y,list.w - 6.0,LINE,MColors->dial,3.0);
-      drawLabel(list.x + 12.0,y,list.w - 24.0,LINE,getPresetName(preset),12.0,MColors->colors[(preset == now) ? SMIE_THEME_ACCENT : SMIE_THEME_BRIGHT],-1);
+      drawLabel(list.x + 12.0,y,list.w - 24.0,LINE,getListName(preset),12.0,MColors->colors[(preset == now) ? SMIE_THEME_ACCENT : SMIE_THEME_BRIGHT],-1);
     }
-    int count = getNumPresets();
+    int count = countList();
     if (visible < count) {
       double room = list.h - 8.0;
       fillPart(list.x + list.w - 6.0,list.y + 4.0 + room * MListFirst / count,3.0,room * visible / count,MColors->line,1.5);
@@ -926,8 +959,12 @@ protected: // drawing. in units
   // where the knob itself is, below the title and above the value
 
   static bool hasValue(const SMIE_FrontItem& AItem) {
-    return (AItem.h >= 70.0) && (AItem.face != "switch") && (AItem.face != "button") && (AItem.face != "number");
+    return (AItem.h >= 70.0) && (AItem.face != "switch") && (AItem.face != "button") && !isText(AItem);
   }
+
+  // the value is what there is to see
+
+  static bool isText(const SMIE_FrontItem& AItem) { return (AItem.face == "number") || (AItem.face == "list"); }
 
   static double getTitleHeight(const SMIE_FrontItem& AItem) { return (AItem.h >= 34.0) ? 16.0 : 0.0; }
 
@@ -986,11 +1023,11 @@ protected: // drawing. in units
   void drawKnob(const SMIE_FrontItem& AItem) {
     if (AItem.bare && drawKnobPicture(AItem,getKnob(AItem.knob),AItem.x,AItem.y,AItem.w,AItem.h)) {
       drawSign(AItem,0.0);
-      if ((AItem.face == "number") || (MTurning == AItem.knob)) {
+      if (isText(AItem) || (MTurning == AItem.knob)) {
         double height = fmin(AItem.h,16.0);
-        double y = (AItem.face == "number") ? AItem.y + (AItem.h - height) * 0.5 : AItem.y + AItem.h - height;
-        if (AItem.face != "number") fillPart(AItem.x,y,AItem.w,height,MColors->colors[SMIE_THEME_BACK],3.0);
-        drawLabel(AItem.x + 2.0,y,AItem.w - 4.0,height,getKnobText(AItem.knob,getKnob(AItem.knob)),(AItem.face == "number") ? 12.0 : 10.0,MColors->colors[SMIE_THEME_BRIGHT],0);
+        double y = isText(AItem) ? AItem.y + (AItem.h - height) * 0.5 : AItem.y + AItem.h - height;
+        if (!isText(AItem)) fillPart(AItem.x,y,AItem.w,height,MColors->colors[SMIE_THEME_BACK],3.0);
+        drawLabel(AItem.x + 2.0,y,AItem.w - 4.0,height,getKnobText(AItem.knob,getKnob(AItem.knob)),isText(AItem) ? 12.0 : 10.0,MColors->colors[SMIE_THEME_BRIGHT],0);
       }
       return;
     }
@@ -1000,7 +1037,8 @@ protected: // drawing. in units
     SAT_Color dark = MColors->colors[SMIE_THEME_BACK];
     SAT_Color text = MColors->colors[SMIE_THEME_BRIGHT];
     std::string number = getKnobText(AItem.knob,value);
-    bool is_number = (AItem.face == "number");
+    bool is_number = isText(AItem);
+    bool is_list = hasList(AItem);
     bool is_wide = (AItem.face == "slider") && (AItem.w >= AItem.h);
     bool has_value = hasValue(AItem);
     bool in_title = !has_value && bright && ((AItem.face == "slider") || (AItem.face == "knob"));     // no room below: it is where the title was
@@ -1021,7 +1059,9 @@ protected: // drawing. in units
     if (is_number) {
       double height = fmin(h,20.0);
       if (!has_picture) fillPart(x,cy - height * 0.5,w,height,dark,3.0);
-      drawLabel(x + 2.0,cy - height * 0.5,w - 4.0,height,number,12.0,bright ? color : text,0);
+      double arrow = is_list ? 14.0 : 0.0;
+      drawLabel(x + (is_list ? 6.0 : 2.0),cy - height * 0.5,w - (is_list ? 8.0 : 4.0) - arrow,height,number,12.0,bright ? color : text,is_list ? -1 : 0);
+      if (is_list) drawArrowDown(x + w - 10.0,cy,3.5,color);
     }
     else if (has_picture) return;
     else if (AItem.face == "slider") {
@@ -1067,8 +1107,18 @@ protected: // drawing. in units
     if (!MSigns) return;
     SMIE_KnobSign sign = MSigns->get(AItem.knob);
     if (sign.isEmpty()) return;
-    bool is_dial = (AItem.face != "slider") && (AItem.face != "number") && (AItem.face != "switch") && (AItem.face != "button");
+    bool is_dial = (AItem.face != "slider") && !isText(AItem) && (AItem.face != "switch") && (AItem.face != "button");
     SMIE_SignDrawing::draw(MFrontPainter,getFrontRect(AItem.x + 1.0,AItem.y + (is_dial ? ATitle + 1.0 : 1.0),AItem.w - 2.0,AItem.h),MZoom,sign);
+  }
+
+  //----------
+
+  void drawArrowDown(double AX, double AY, double ASize, SAT_Color AColor) {
+    MFrontPainter->setDrawColor(AColor);
+    MFrontPainter->setLineWidth(1.5 * MZoom);
+    for (double side : { -ASize, ASize }) {
+      MFrontPainter->drawLine(MLeft + (AX + side) * MZoom,MTop + (AY - ASize * 0.5) * MZoom,MLeft + AX * MZoom,MTop + (AY + ASize * 0.5) * MZoom);
+    }
   }
 
   //----------

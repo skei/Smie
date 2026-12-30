@@ -5,6 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 
+[ -n "$SA_TOOLKIT" ] || [ -d ../SA_Toolkit2 ] || SA_TOOLKIT="$PWD/../SA_Toolkit2-main"      # as in the zip from github
 TOOLKIT="${SA_TOOLKIT:-$PWD/../SA_Toolkit2}"
 [ -f "$TOOLKIT/src/sat.h" ] || { echo "can't find SA_Toolkit2 in $TOOLKIT, set SA_TOOLKIT to where it is"; exit 1; }
 TOOLKIT="$(cd "$TOOLKIT" && pwd -P)"
@@ -26,6 +27,10 @@ cp -r src/api src/core src/front src/vst3 "$OUT/src/"
 mkdir -p "$OUT/src/app"
 cp src/app/smie_keyboard.h "$OUT/src/app/"
 cp -r docs/*.md docs/pictures "$OUT/docs/"               # not docs/internal
+if [ -f docs/smie-manual.pdf ]; then cp docs/smie-manual.pdf "$OUT/docs/"; fi
+for part in setups recipes; do                             # what the manual says that you can open
+  if [ -d "docs/manual/$part" ]; then mkdir -p "$OUT/docs/manual"; cp -r "docs/manual/$part" "$OUT/docs/manual/"; fi
+done
 rm -f "$OUT"/configs/skei.cfg
 
 # only the files in the toolkit that exported plugins use. two graphs, because notes and effects aren't the same

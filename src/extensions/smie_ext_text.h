@@ -43,6 +43,18 @@ private:
   std::string                         MFind       = "";
   uint32_t                            MNumChecks  = 0;
 
+  struct FileTab {
+    SAT_Rect  rect;
+    SAT_Rect  close;                  // the x, if it is shown
+    File*     file;
+  };
+
+  std::vector<FileTab>                MFileTabs   = {};         // where they were drawn last time
+  File*                               MDragFile   = nullptr;    // its tab is held with the mouse
+  double                              MDragFrom   = 0.0;        // where the mouse was then
+  double                              MDragGrab   = 0.0;        // from the left side of the tab
+  bool                                MDragMoved  = false;
+
 public:
 
   SMIE_EditorPanel(SMIE_App* AApp)
@@ -191,21 +203,37 @@ public: // files
   //----------
 
   void close() {
-    if (!MFile) return;
+    if (MFile) closeFile(MFile);
+  }
+
+  // the one that was shown is still shown, if it was another one
+
+  void closeFile(File* AFile) {
+    File* shown = MFile;
+    if (AFile != MFile) show(AFile);
+    if (closeShown() && (shown != AFile)) show(shown);
+  }
+
+  // false: it isn't saved, and has said so
+
+  bool closeShown() {
     if (MFile->buffer.isModified() && (MFile->want_close != MFile->buffer.getVersion())) {
       MFile->want_close = MFile->buffer.getVersion();
       MDocument->fail(MFile->title + " is not saved. close it again to lose the changes");
-      return;
+      return false;
     }
     MDocument->say("closed " + MFile->title);
     removeBackup(MFile);
     size_t index = 0;
     while (MFiles[index].get() != MFile) index++;
+    MFileTabs.clear();
+    MDragFile = nullptr;
     MFile = nullptr;                              // show() must not remember anything about this one
     MBuffer = nullptr;
     MFiles.erase(MFiles.begin() + index);
     if (index >= MFiles.size()) index = MFiles.size() - 1;
     if (!MFiles.empty()) show(MFiles[index].get());
+    return true;
   }
 
   //----------
@@ -248,6 +276,7 @@ public: // panel
     if (MNumChecks != MDocument->num_checks) updateMarks();
     SAT_Rect rect = getRect();
     fill(rect,SMIE_ColorPanel);
+    MFileTabs.clear();
     if (MFiles.size() > 1) drawFiles(takeTop(&rect,24));
     if ((MBar != NOTHING) && !isTypingHere()) MBar = NOTHING;     // escape
     if (MBar != NOTHING) {
@@ -278,10 +307,19 @@ public: // panel
   }
 
   void mouseClick(uint32_t AButton, uint32_t AState) override {
-    if (AButton == SAT_BUTTON_MIDDLE) {             // on the name of a file
-      for (const auto& tab : MFileTabs) if (isHover(tab.first)) { show(tab.second); close(); return; }
-    }
+    for (const FileTab& tab : MFileTabs) if (isHover(tab.rect)) { clickTab(tab,AButton); return; }
     SMIE_TextPanel::mouseClick(AButton,AState);
+  }
+
+  void mouseMove(double ADeltaX, double ADeltaY, uint32_t AState) override {
+    if (MDragFile && (fabs(MMouse.x - MDragFrom) > S(4))) MDragMoved = true;        // drawFiles does the rest
+    if (!MDragFile) SMIE_TextPanel::mouseMove(ADeltaX,ADeltaY,AState);
+  }
+
+  void mouseRelease(uint32_t AButton) override {
+    MDragFile = nullptr;
+    MDragMoved = false;
+    SMIE_TextPanel::mouseRelease(AButton);
   }
 
   //----------
@@ -313,8 +351,6 @@ public: // panel
 private: // files
 //------------------------------
 
-  std::vector<std::pair<SAT_Rect,File*>> MFileTabs = {};
-
   SAT_Rect takeTop(SAT_Rect* ARect, double AHeight) {
     SAT_Rect result = SAT_Rect(ARect->x,ARect->y,ARect->w,S(AHeight));
     ARect->y += result.h;
@@ -322,19 +358,73 @@ private: // files
     return result;
   }
 
+  // the tab that is dragged follows the mouse, and the others make room for it
+
   void drawFiles(SAT_Rect ARect) {
-    MFileTabs.clear();
-    double x = ARect.x + S(6);
+    double left = ARect.x + S(6);
     double most = (ARect.w - S(12)) / MFiles.size();
+    auto getName = [](const File* AFile) { return AFile->title + (AFile->buffer.isModified() ? " *" : ""); };
+    auto getWidth = [&](const File* AFile) { return fmin(textWidth(getName(AFile),S(12)) + S(34),most); };
+    double drag_x = MMouse.x - MDragGrab;
+    if (MDragMoved) moveFile(MDragFile,drag_x - left,getWidth);
+    double x = left;
+    SAT_Rect held = {};
     for (const std::shared_ptr<File>& shared : MFiles) {
       File* file = shared.get();
-      std::string title = file->title + (file->buffer.isModified() ? " *" : "");
-      double width = fmin(textWidth(title,S(12)) + S(20),most);
+      double width = getWidth(file);
       SAT_Rect rect = SAT_Rect(x,ARect.y + S(2),width - S(3),S(20));
-      drawButton(rect,title,[this,file]() { show(file); },file == MFile);
-      MFileTabs.push_back({ rect, file });
+      if (MDragMoved && (file == MDragFile)) held = SAT_Rect(fmin(fmax(drag_x,left),ARect.x + ARect.w - rect.w),rect.y,rect.w,rect.h);
+      else drawFile(rect,file,getName(file));
       x += width;
     }
+    if (held.w > 0.0) drawFile(held,MDragFile,getName(MDragFile));
+  }
+
+  void drawFile(SAT_Rect ARect, File* AFile, const std::string& AName) {
+    bool hover = isHover(ARect) && !MDragMoved;
+    fill(ARect,hover ? SMIE_ColorHover : ((AFile == MFile) ? SMIE_ColorLine : SMIE_ColorButton),S(3));
+    SAT_Rect name = SAT_Rect(ARect.x + S(8),ARect.y,ARect.w - S(16),ARect.h);
+    SAT_Rect close = {};
+    if (hover && (ARect.w > S(40))) {
+      close = SAT_Rect(ARect.x + ARect.w - S(17),ARect.y + S(3),S(14),S(14));
+      name.w = close.x - name.x;
+      drawCross(close);
+    }
+    drawText(name,AName,SMIE_ColorText);
+    hint(ARect,AFile->path.empty() ? "not saved yet" : SMIE_Folders::shorten(AFile->path));
+    MFileTabs.push_back({ ARect, close, AFile });
+  }
+
+  //----------
+
+  // AXpos: the left side of the tab. it goes past another one when it covers half of it
+
+  void moveFile(File* AFile, double AXpos, const std::function<double(const File*)>& AWidth) {
+    size_t from = 0, to = 0;
+    double x = 0.0;
+    for (size_t i=0; i<MFiles.size(); i++) {
+      if (MFiles[i].get() == AFile) { from = i; continue; }
+      double width = AWidth(MFiles[i].get());
+      if (AXpos > x + width * 0.5) to++;
+      x += width;
+    }
+    if (from == to) return;
+    std::shared_ptr<File> file = MFiles[from];
+    MFiles.erase(MFiles.begin() + from);
+    MFiles.insert(MFiles.begin() + to,file);
+  }
+
+  //----------
+
+  void clickTab(FileTab ATab, uint32_t AButton) {
+    bool on_close = (ATab.close.w > 0.0) && isHover(ATab.close);
+    if ((AButton == SAT_BUTTON_MIDDLE) || (on_close && (AButton == SAT_BUTTON_LEFT))) { closeFile(ATab.file); return; }
+    if (AButton != SAT_BUTTON_LEFT) return;
+    show(ATab.file);
+    MDragFile = ATab.file;
+    MDragFrom = MMouse.x;
+    MDragGrab = MMouse.x - ATab.rect.x;
+    MDragMoved = false;
   }
 
   //----------

@@ -2,10 +2,13 @@
 
 This is for those who want to build Smie from the source code, or change it. To use it, see [README.md](README.md).
 
-Needs Linux, gcc 9 or newer, and SA_Toolkit2, which is a repository of its own. Put it in the folder beside this one, or let `SA_TOOLKIT` say where it is:
+Needs Linux, gcc 9 or newer, and SA_Toolkit2, which is a repository of its own. Put them beside each other:
 
-    somewhere/SA_Toolkit2
-    somewhere/Smie
+    git clone https://github.com/skei/SA_Toolkit2
+    git clone https://github.com/skei/Smie
+    cd Smie
+
+If you download them as zip files instead, the folders are called `SA_Toolkit2-main` and `Smie-main`, and that is fine too. If the toolkit is somewhere else, let `SA_TOOLKIT` say where.
 
 The toolkit needs the files for developers from X11, xcb and OpenGL.
 On Debian and Ubuntu:
@@ -36,7 +39,7 @@ And only the examples, as plugins for those who don't need Smie itself:
 
     RELEASE=1 bash build/plugins
 
-This makes `build/smie-plugins-0.1.0-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports. Its README.txt says that Smie isn't out yet: change that in `build/plugins` when it is. `RELEASE=1 ./build.sh` in the folder of an exported plugin does the same for that one.
+This makes `build/smie-plugins-0.1.0-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports. `RELEASE=1 ./build.sh` in the folder of an exported plugin does the same for that one.
 
 - `RELEASE=1` leaves out where your folders are, and takes in the libraries that many people don't have: libstdc++, and xcb-cursor, xcb-image, xcb-keysyms, xcb-render-util and xcb-util.
   The last five must be there as `.a` files made with `-fPIC`. If the linker complains about that, build them from their source code with `./configure --enable-static --with-pic`, and say where they are: `LINK=-L/path/to/them`
