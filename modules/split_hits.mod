@@ -2,7 +2,7 @@
 # they are the sound as it was. made with wavelets, and listens for what is suddenly louder than it just was, in each octave
 
 module split_hits
-group dynamics
+group effects
 uses wavelets
 latency 0.025 or 0.01 0.045 0.09
 tail latency

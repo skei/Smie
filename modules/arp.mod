@@ -4,7 +4,7 @@
 module arp
 group midi
 in signal clock
-in param order = 1 min 1 max 5 face number show up/down/up-down/played/random   # 1 is up, 2 down, 3 up and down, 4 as you hit them, 5 any of them
+in param order = 1 min 1 max 5 show up/down/up-down/played/random   # 1 is up, 2 down, 3 up and down, 4 as you hit them, 5 any of them
 in param octaves = 1 min 1 max 4 face number show whole   # then the same keys higher up
 in param hold = 0 min 0 max 1 face switch       # 1: goes on when the keys are up, until you hit new ones
 out signal freq           # in Hz

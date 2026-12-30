@@ -17,6 +17,14 @@
 //   gfx:      timeline_numbers(gfx,patterns,64 * lanes,shown,which,chain,...);
 //   mouse:    n = timeline_click(patterns,64 * lanes,mouse_keep,...);                  the number that was clicked, or 0
 //
+// random blocks: a button beside the numbers, and a small die beside the name of a lane. values chance 1 = 0.25, and seed 1 = 0 min 0 max 65535
+//   gfx:      timeline_dice(gfx,chance[0],lanes,over,...);
+//   mouse:    timeline_roll(block,mute,lanes,amounts,steps,per_beat,chance,seed,...);  after timeline_click, and before timeline_mouse
+//
+// lanes that are turned on with keys, too:
+//   block:    timeline_keys(s.hand,lanes,last_note_keys,last_note_velocities,last_note_held,first_key,amount);     amount below 0: how hard they are hit
+//   sample:   p = timeline_hands(s.play,s.place,lanes,s.hand,is_only,length);          is used instead of s.place
+//
 // a block is 0.1 to 1 in its first step, which is also how much (0 to 1), and TIMELINE_ON in the others. 0 is nothing.
 // amounts[] is how much a new block has. below 0: this lane has no amount
 
@@ -290,6 +298,14 @@ static inline int timeline_shown(int which, float pattern, float chain, float lo
 
 static inline float timeline_number_w(float w) { return fminf((w - TIMELINE_NAMES) / (float)TIMELINE_PATTERNS,34.0f); }
 
+// the button for random blocks is after the numbers
+
+static inline float timeline_dice_x(float w) { return TIMELINE_NAMES + timeline_number_w(w) * (float)TIMELINE_PATTERNS + 6.0f; }
+
+static inline int timeline_on_dice(float x, float y, float w, float h) {
+  return (y >= timeline_lanes_h(h)) && (y < h) && (x >= timeline_dice_x(w)) && (x < w) && (w - timeline_dice_x(w) > 30.0f);
+}
+
 static inline int timeline_number_at(float x, float y, float w, float h) {
   const float place = (x - TIMELINE_NAMES) / timeline_number_w(w);
   return ((y >= timeline_lanes_h(h)) && (y < h) && (place >= 0.0f) && (place < (float)TIMELINE_PATTERNS)) ? (int)place : -1;
@@ -324,7 +340,12 @@ static inline void timeline_numbers(const gfx_canvas* gfx, const float* const* p
   }
   gfx_theme(gfx_bright,0.65f);
   if ((dragged >= 0) && (at >= 0) && (at != dragged)) gfx_text(TIMELINE_NAMES + wide * 8.0f + 8.0f,y + high * 0.5f + 4.0f,11,-1,"copy it here");
-  else if ((count > 1) && (look > 0.5f)) gfx_text(TIMELINE_NAMES + wide * 8.0f + 8.0f,y + high * 0.5f + 4.0f,11,-1,"click again to follow the song");
+  else if ((count > 1) && (look > 0.5f) && (at == shown)) {
+    gfx_theme(gfx_back,0.85f);
+    gfx_rect(TIMELINE_NAMES,y - 19.0f,166,16);
+    gfx_theme(gfx_bright,1.0f);
+    gfx_text(TIMELINE_NAMES + 5.0f,y - 7.0f,11,-1,"click again to follow the song");
+  }
 }
 
 // call it before timeline_mouse, and not that one while mouse_keep[0] is 10. gives the number that was clicked (from 1), or the
@@ -337,4 +358,131 @@ static inline int timeline_click(float* const* patterns, int size, float* keep, 
   if (at == (int)keep[1]) return at + 1;
   for (int i=0; i<size; i++) patterns[at][i] = patterns[(int)keep[1]][i];
   return -1 - at;
+}
+
+//---------- random blocks
+
+// 0 to 1, the same each time for the same number
+
+static inline float timeline_chance(int number) {
+  uint32_t x = (uint32_t)number * 2654435769u;
+  x = (x ^ (x >> 16)) * 2246822519u;
+  x = (x ^ (x >> 13)) * 3266489917u;
+  return (float)((x ^ (x >> 16)) >> 8) / 16777216.0f;
+}
+
+// one lane, or all of them (below 0). a lane that is turned off is left alone, unless it is the only one. chance: how much of it is filled, about.
+// long blocks begin on the beats, and short ones anywhere
+
+static inline void timeline_random(float* block, const float* mute, int lanes, const float* amounts, int steps, float per_beat, int lane, float chance, int seed) {
+  const int beat = (per_beat >= 1.5f) ? (int)(per_beat + 0.5f) : 1;
+  int number = seed * 7919 + 1;
+  for (int i=0; i<lanes; i++) {
+    float* row = block + i * TIMELINE_STEPS;
+    if ((lane >= 0) ? (i != lane) : (mute[i] > 0.5f)) continue;
+    for (int j=0; j<TIMELINE_STEPS; j++) row[j] = 0.0f;
+    for (int j=0; j<steps; ) {
+      const float kind = timeline_chance(number++), is_there = timeline_chance(number++), much = timeline_chance(number++);
+      int size = (kind < 0.25f) ? 1 : (kind < 0.55f) ? 2 : (kind < 0.9f) ? beat : 2 * beat;
+      while ((size > 1) && (j % ((size < beat) ? size : beat))) size /= 2;
+      if (size < 1) size = 1;
+      if (j + size > steps) size = steps - j;
+      if (is_there < chance) timeline_put(row,j,j + size,timeline_value((amounts[i] < 0.0f) ? 1.0f : 0.25f + 0.75f * much));
+      j += size;
+    }
+  }
+}
+
+static inline int timeline_die_at(float x, float y, int lanes, float w, float h) {
+  const float lanes_h = timeline_lanes_h(h);
+  return ((x >= 0.0f) && (x < 14.0f) && (y >= 0.0f) && (y < lanes_h)) ? (int)(y / lanes_h * (float)lanes) : -1;
+}
+
+static inline void timeline_draw_die(const gfx_canvas* gfx, float x, float y) {
+  gfx_width(1);
+  gfx_frame(x - 4.5f,y - 4.5f,9,9);
+  gfx_disc(x - 2.0f,y - 2.0f,1);
+  gfx_disc(x,y,1);
+  gfx_disc(x + 2.0f,y + 2.0f,1);
+}
+
+static inline void timeline_dice(const gfx_canvas* gfx, float chance, int lanes, int over, int down, float mx, float my, const float* keep, float w, float h) {
+  const float x = timeline_dice_x(w), y = timeline_lanes_h(h) + 2.0f, high = h - y, high_lane = timeline_lanes_h(h) / (float)lanes;
+  const int is_held = down && (keep[0] == 11.0f), is_hot = is_held || (over && !down && timeline_on_dice(mx,my,w,h));
+  const int lane = (over && (!down || (keep[0] == 12.0f)) && (my < timeline_lanes_h(h)) && (mx < TIMELINE_NAMES)) ? (int)(my / high_lane) : -1;
+  if ((lane >= 0) && (lane < lanes)) {                      // only while the mouse is on the name
+    gfx_theme(gfx_back,0.85f);
+    gfx_rect(0,high_lane * (float)lane,14,high_lane);
+    gfx_theme(gfx_bright,(mx < 14.0f) ? 1.0f : 0.5f);
+    timeline_draw_die(gfx,7,high_lane * ((float)lane + 0.5f));
+  }
+  if ((h - timeline_lanes_h(h) < 1.0f) || (w - x <= 30.0f)) return;
+  if (down && (keep[0] == 10.0f)) return;                   // "copy it here"
+  gfx_theme(gfx_dim,0.2f);
+  gfx_rect(x,y,w - x - 1.0f,high);
+  gfx_theme(gfx_accent,is_hot ? 0.6f : 0.35f);
+  gfx_rect(x,y,(w - x - 1.0f) * chance,high);
+  gfx_theme(gfx_bright,is_hot ? 1.0f : 0.65f);
+  timeline_draw_die(gfx,x + 10.0f,y + high * 0.5f);
+  if (w - x < 60.0f) return;
+  if (is_hot) { gfx_number(w - 16.0f,y + high * 0.5f + 4.0f,11,1,chance * 100.0f,0); gfx_text(w - 5.0f,y + high * 0.5f + 4.0f,11,1,"%"); }
+  else gfx_text(x + 20.0f,y + high * 0.5f + 4.0f,11,-1,"Random");
+}
+
+// a click fills the lanes, and a drag to the sides says how much. nothing at all takes everything away.
+// call timeline_mouse only when keep[0] is below 10 after this
+
+static inline void timeline_roll(float* block, const float* mute, int lanes, const float* amounts, int steps, float per_beat, float* chance, float* seed,
+  float* keep, float x, float y, float start_x, int begin, int down, int end, float w, float h) {
+  int lane = -2;
+  if (begin && timeline_on_dice(x,y,w,h)) { keep[0] = 11.0f; keep[1] = *chance; keep[2] = 0.0f; }
+  if (begin && (timeline_die_at(x,y,lanes,w,h) >= 0)) { keep[0] = 12.0f; lane = timeline_die_at(x,y,lanes,w,h); }
+  if (keep[0] == 11.0f) {
+    if (fabsf(x - start_x) > 3.0f) keep[2] = 1.0f;
+    if (down && (keep[2] > 0.5f)) *chance = fminf(fmaxf(keep[1] + (x - start_x) / (w - timeline_dice_x(w)),0.0f),1.0f);
+    if (end && (keep[2] < 0.5f)) lane = -1;
+  }
+  if (lane < -1) return;
+  *seed = (float)(((int)*seed + 1 + (int)fabsf(x)) & 65535);
+  timeline_random(block,mute,lanes,amounts,steps,per_beat,lane,*chance,(int)*seed);
+}
+
+//---------- keys
+
+// hand[] is how much each lane has from its key, or below 0 when the key is up
+
+static inline void timeline_keys(float* hand, int lanes, const int* keys, const float* velocities, int held, int first, float amount) {
+  for (int i=0; i<lanes; i++) hand[i] = -1.0f;
+  for (int i=0; i<held; i++) {
+    const int lane = keys[i] - first;
+    if ((lane >= 0) && (lane < lanes)) hand[lane] = (amount < 0.0f) ? velocities[i] : amount;
+  }
+}
+
+static inline const timeline_place* timeline_hands(timeline_place* play, const timeline_place* places, int lanes, const float* hand, int is_only, double length) {
+  for (int i=0; i<lanes; i++) {
+    timeline_place* p = &play[i];
+    if (hand[i] < 0.0f) {
+      if (!is_only) *p = places[i];
+      else { p->on = 0; p->begin = -1; }
+      continue;
+    }
+    p->count = (p->begin == -2) ? p->count + 1.0 : 0.0;
+    p->begin = -2;                                          // it is the key
+    p->on = 1;
+    p->amount = hand[i];
+    p->length = length;
+  }
+  return play;
+}
+
+// in the picture: which keys are down
+
+static inline void timeline_draw_hands(const gfx_canvas* gfx, const float* hand, int lanes, float w, float h) {
+  const float high = timeline_lanes_h(h) / (float)lanes;
+  for (int i=0; i<lanes; i++) {
+    if (hand[i] < 0.0f) continue;
+    gfx_theme(gfx_second,0.25f + 0.5f * hand[i]);
+    gfx_rect(TIMELINE_NAMES - 3.0f,high * (float)i + 1.0f,w,high - 2.0f);
+  }
 }
