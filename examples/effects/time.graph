@@ -1,0 +1,41 @@
+smie-graph 17
+
+# draw where in the last beats the sound is played from: slow, fast, backwards, again, or a tape that stops. eight patterns, to play with
+# automation. the idea is from Gross Beat
+
+plugin name        "Smie Time"
+plugin id          "audio.skei.smie.time"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node time time_curve 0 60
+show time picture
+values time point_x 0 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0.5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0.625 0.625 0.75 0.75 0.875 0.875 1 0 0 0 0 0 0 0 0 0 0.25 0.5 0.5 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0.5625 0.625 0.6875 0.75 0.8125 0.875 1 0 0 0 0 0 0 0 0 0.25 0.25 0.5 0.5 0.75 0.75 1 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+values time point_y 1 1 0.875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.75 1 0.75 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.875 0.875 0.75 0.75 0.625 0.625 1 1 1 1 1 1 1 1 1 1 0.5 1 1 0.5 1 1 1 1 1 1 1 1 1 1 1 0.625 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.875 1 0.875 1 0.8125 1 1 1 1 1 1 1 1 1 1 1 0.75 0.75 1 1 0.5 0.5 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+values time bend 0 0.3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+values time points 3 4 8 6 3 9 8 2
+set time.pattern 2
+node out audio_out 0 340
+
+wire in.left time.left
+wire in.right time.right
+wire time.left_out out.left
+wire time.right_out out.right
+
+knob time.pattern "Pattern"
+knob time.beats "Beats"
+knob time.mix "Mix"
+knob time.free "Always"
+
+front size 760 520
+front text "Smie Time" 20 8 240 34 24
+front text "the top is now, and down is longer ago. drag the points and the lines, and double-click to take a point away" 21 43 700 18 12
+front view time 20 70 720 340
+front knob time.pattern 200 425 80 80
+front knob time.beats 300 425 80 80
+front knob time.mix 400 425 80 80
+front knob time.free 500 425 80 80 switch

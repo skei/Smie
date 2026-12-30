@@ -1,0 +1,66 @@
+smie-graph 17
+
+# three parts of the sound, each with an effect of its own: the low part gets dirty and stays in the middle, the middle part gets wide, and the high
+# part gets echoes. drag the lines between them, and turn each up and down in the picture
+
+plugin name        "Smie Layers"
+plugin id          "audio.skei.smie.layers"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split band_split 0 90
+show split picture
+node center width 0 400
+set center.width 0
+node dirt drive 0 500
+node wide chorus 200 400
+node far echoes 400 400
+set far.loud 0.35
+set far.again 0.4
+node left_a add 0 620
+node left_b add 100 620
+node right_a add 220 620
+node right_b add 320 620
+node out audio_out 100 720
+
+wire in.left split.left
+wire in.right split.right
+wire split.left_1 center.left
+wire split.right_1 center.right
+wire center.left_out dirt.in
+wire split.left_2 wide.left
+wire split.right_2 wide.right
+wire split.left_3 far.left
+wire split.right_3 far.right
+wire dirt.out left_a.a
+wire wide.left_out left_a.b
+wire left_a.out left_b.a
+wire far.left_out left_b.b
+wire dirt.out right_a.a
+wire wide.right_out right_a.b
+wire right_a.out right_b.a
+wire far.right_out right_b.b
+wire left_b.out out.left
+wire right_b.out out.right
+
+knob dirt.drive "Low: dirt" range 1 15
+knob wide.mix "Middle: wide"
+knob wide.rate "Speed"
+knob far.beats "High: beats"
+knob far.loud "Echo"
+knob far.again "Again"
+
+front size 660 400
+front text "Smie Layers" 20 8 240 34 24
+front text "drag the lines and the levels between them. M is mute, and S is solo" 21 43 620 18 12
+front view split 20 70 620 220
+front knob dirt.drive 20 300 90 90
+front knob wide.mix 140 300 90 90
+front knob wide.rate 235 300 80 90
+front knob far.beats 345 300 90 90
+front knob far.loud 445 300 80 90
+front knob far.again 535 300 80 90

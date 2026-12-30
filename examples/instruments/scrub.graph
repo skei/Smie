@@ -1,0 +1,152 @@
+smie-graph 17
+
+# a sound file under your finger: the pad moves the place in it that is heard, while the keys choose the pitch. it stands still, goes backwards, or walks
+# along the path, and the pitch stays the same. choose a file of your own in the inspector, or with the right button on its picture
+
+plugin name        "Smie Scrub"
+plugin id          "audio.skei.smie.scrub"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node pad xy_pad 420 180
+show pad picture
+set pad.play 1
+set pad.clock 1
+set pad.seconds 12
+set pad.glide 40
+node bright range 420 460
+set bright.from 0.4
+set bright.to 0.95
+node part range 160 60
+set part.kind 0
+set part.lowest 0
+set part.highest 1
+set part.from 0.02
+set part.to 0.45
+node file scrub -180 180
+show file picture
+file file sound "bell.wav"
+set file.place 0
+set file.spray 0.015
+set file.size 120
+node one ladder -180 420
+node two ladder 0 420
+set one.resonance 0.2
+set two.resonance 0.2
+node shape envelope 160 560
+set shape.attack 0.15
+set shape.sustain 1
+set shape.release 0.9
+node one_level multiply -180 680
+node two_level multiply 0 680
+node all voices 0 820
+node room reverb 0 920
+set room.mix 0.3
+set room.time 3.5
+node volume volume 0 1100
+set volume.level 6
+node out audio_out 0 1200
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out file.freq
+wire pad.x_out part.in
+wire part.out file.move
+wire pad.y_out bright.in
+wire bright.out one.cutoff
+wire bright.out two.cutoff
+wire file.left one.in
+wire file.right two.in
+wire one.out one_level.a
+wire two.out two_level.a
+wire keys.gate shape.gate
+wire shape.out one_level.b
+wire shape.out two_level.b
+wire one_level.out expression.left
+wire two_level.out expression.right
+wire expression.left_out all.left
+wire expression.right_out all.right
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob pad.x "X"
+knob pad.y "Y"
+knob pad.play "Path"
+knob pad.seconds "Seconds"
+knob file.size "Size"
+knob file.spray "Spray"
+knob file.kind "Tape"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+knob part.from "Part from"
+knob part.to "Part to"
+knob bright.from "Dark"
+knob bright.to "Bright"
+knob file.place "Place"
+
+front size 760 450
+front text "Smie Scrub" 20 8 240 34 24
+front text "the pad moves the place in the sound, and the keys choose the pitch" 21 43 500 18 12
+front view pad 20 70 340 270
+front view file 380 70 360 134
+front view part 376 208 368 44
+front view bright 376 256 368 44
+front text "to the right is later in the sound, and up is brighter" 380 300 360 18 12
+front knob pad.play 540 318 90 36 switch
+front knob file.kind 640 318 90 36 switch
+front knob pad.seconds 20 355 90 88
+front knob file.size 124 355 90 88
+front knob file.spray 228 355 90 88
+front knob shape.attack 332 355 90 88
+front knob shape.release 436 355 90 88
+front knob room.mix 540 355 90 88
+front knob volume.level 644 355 90 88

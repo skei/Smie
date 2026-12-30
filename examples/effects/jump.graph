@@ -1,0 +1,73 @@
+smie-graph 17
+
+# remembers the last four beats, and jumps around in them. hold a slice in the picture to repeat it, or drag over some of them. Chance does it by itself.
+# try it on drums, or on a whole song
+
+plugin name        "Smie Jump"
+plugin id          "audio.skei.smie.jump"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node memory buffer 0 60
+show memory picture
+set memory.chance 0.25
+node tone filter 0 320
+node tone_right filter 170 320
+set tone.cutoff 18000
+set tone_right.cutoff 18000
+set tone.resonance 0.2
+set tone_right.resonance 0.2
+node cut range 330 320
+set cut.from 0.75
+set cut.to 1
+set cut.lowest 40
+set cut.highest 18000
+node turn bend 330 200
+set turn.way 1
+node out audio_out 0 520
+
+wire in.left memory.left
+wire in.right memory.right
+wire memory.active turn.in
+wire turn.out cut.in
+wire cut.out tone.cutoff
+wire cut.out tone_right.cutoff
+wire memory.left_out tone.in
+wire memory.right_out tone_right.in
+wire tone.low out.left
+wire tone_right.low out.right
+
+knob memory.from "From"
+knob memory.until "Until"
+knob memory.chance "Chance"
+knob memory.backwards "Backwards"
+knob memory.slices "Slices"
+knob memory.beats "Beats"
+knob memory.speed "Speed"
+knob memory.reverse "Reverse"
+knob memory.hold "Hold"
+knob cut.from "Darker"
+
+preset "Now and then" memory.chance 0.25 memory.backwards 0.2 memory.slices 2 memory.speed 1 cut.from 1
+preset "Never the same" memory.chance 0.8 memory.backwards 0.4 memory.slices 4 memory.speed 1 cut.from 0.9
+preset "Only with the mouse" memory.chance 0 memory.backwards 0 memory.slices 2 memory.speed 1 cut.from 1
+preset "Drunk tape" memory.chance 0.4 memory.backwards 0.3 memory.slices 1 memory.speed 0.5 cut.from 0.75
+preset "Tiny" memory.chance 0.5 memory.backwards 0.3 memory.slices 8 memory.speed 1 cut.from 0.85
+
+front size 760 420
+front text "Smie Jump" 20 8 240 34 24
+front text "hold a slice, or drag over some of them" 21 43 500 18 12
+front presets 560 18 180 26
+front view memory 20 70 720 220
+front knob memory.chance 20 310 84 90
+front knob memory.backwards 110 310 84 90
+front knob memory.slices 200 310 84 90
+front knob memory.beats 290 310 84 90
+front knob memory.speed 380 310 84 90
+front knob memory.reverse 470 310 84 90 switch
+front knob memory.hold 560 310 84 90 switch
+front knob cut.from 650 310 84 90

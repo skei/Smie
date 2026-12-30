@@ -30,16 +30,18 @@ knob mess.room "Reverb time"
 knob mess.peak "Filter peak"
 knob mess.pattern "Pattern"
 knob mess.chain "Chain"
+knob mess.keys "Keys"
 
 front size 760 480
 front text "Smie Timeline" 20 8 240 34 24
 front text "draw blocks, drag them, and double-click to take them away. a number is another pattern: drag it to another one to copy it" 21 43 700 18 12
 front view mess 20 70 720 300
-front knob mess.pattern 25 382 80 90
-front knob mess.chain 115 382 80 90
-front knob mess.steps 205 382 80 90
-front knob mess.beats 295 382 80 90
-front knob mess.echo_beats 385 382 80 90
-front knob mess.again 475 382 80 90
-front knob mess.room 565 382 80 90
-front knob mess.peak 655 382 80 90
+front knob mess.pattern 22 382 76 90
+front knob mess.chain 102 382 76 90
+front knob mess.steps 182 382 76 90
+front knob mess.beats 262 382 76 90
+front knob mess.echo_beats 342 382 76 90
+front knob mess.again 422 382 76 90
+front knob mess.room 502 382 76 90
+front knob mess.peak 582 382 76 90
+front knob mess.keys 662 382 76 90

@@ -1,0 +1,114 @@
+smie-graph 17
+
+# hold the pad and drag: to the right the filter opens, and up there are more echoes. let go, and the sound is as before, while the echoes ring out.
+# choose Path, and the dot moves by itself, in time with the song. how far the filter goes, how the echoes grow and how the sound pumps can be drawn too
+
+plugin name        "Smie Hand"
+plugin id          "audio.skei.smie.hand"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node pad xy_pad 300 0
+set pad.glide 30
+set pad.play 1
+set pad.y 0.3
+values pad path_x 0.12 0.3 0.62 0.9 0.7 0.38
+values pad path_y 0.15 0.55 0.35 0.75 0.12 0.3
+values pad points 6
+node open smooth 620 420
+set open.time 15
+node filter range 620 0
+set filter.from 0.3
+set filter.to 0.9
+node grow bend 620 200
+set grow.bend 0.35
+node send multiply 620 330
+node beat clock 0 200
+set beat.beats 1
+node pump curve_points 0 400
+set pump.low 0
+values pump point_x 0 0.1 0.45 1
+values pump point_y 1 0.35 0.95 1
+values pump bend -0.2 -0.35 0 0
+values pump points 4
+node left_pump multiply 300 420
+node right_pump multiply 300 510
+node left_tone ladder 300 620
+node right_tone ladder 460 620
+node peak knob 0 620
+set peak.value 0.55
+node one blend 300 790
+node two blend 460 790
+node echo echoes 300 900
+set echo.beats 0.75
+set echo.again 0.6
+set echo.tone 4500
+node out audio_out 300 1150
+
+wire beat.phase pump.in
+wire pad.x_out filter.in
+wire pad.y_out grow.in
+wire pad.gate open.in
+wire grow.out send.a
+wire open.out send.b
+wire in.left left_pump.a
+wire pump.out left_pump.b
+wire in.right right_pump.a
+wire pump.out right_pump.b
+wire left_pump.out left_tone.in
+wire right_pump.out right_tone.in
+wire filter.out left_tone.cutoff
+wire filter.out right_tone.cutoff
+wire peak.out left_tone.resonance
+wire peak.out right_tone.resonance
+wire in.left one.a
+wire left_tone.out one.b
+wire in.right two.a
+wire right_tone.out two.b
+wire open.out one.blend
+wire open.out two.blend
+wire one.out echo.left
+wire two.out echo.right
+wire send.out echo.loud
+wire echo.left_out out.left
+wire echo.right_out out.right
+
+knob pad.x "X"
+knob pad.y "Y"
+knob pad.play "Path"
+knob pad.beats "Beats" range 1 32
+knob filter.from "Lowest"
+knob filter.to "Highest"
+knob peak.value "Peak"
+knob grow.bend "Grow"
+knob echo.again "Echoes"
+knob pad.glide "Glide"
+
+preset "In a circle" pad.play 1 pad.beats 8 filter.from 0.3 filter.to 0.9 peak.value 0.55 grow.bend 0.35 echo.again 0.6
+preset "Hold it yourself" pad.play 0 pad.beats 8 filter.from 0.25 filter.to 0.95 peak.value 0.6 grow.bend 0.35 echo.again 0.65
+preset "Slow and deep" pad.play 1 pad.beats 32 filter.from 0.05 filter.to 0.7 peak.value 0.7 grow.bend 0.6 echo.again 0.8
+preset "Fast fingers" pad.play 1 pad.beats 2 filter.from 0.35 filter.to 1 peak.value 0.45 grow.bend 0.2 echo.again 0.4
+preset "Only the bass" pad.play 1 pad.beats 16 filter.from 0 filter.to 0.45 peak.value 0.3 grow.bend 0.8 echo.again 0.5
+
+front size 700 470
+front text "Smie Hand" 20 8 240 34 24
+front text "hold the pad, or let the dot walk" 21 43 380 18 12
+front presets 500 18 180 26
+front view pad 20 70 340 280
+front view filter 380 70 300 50
+front text "the filter goes from here to there" 380 122 300 16 11
+front view pump 380 150 195 140
+front view grow 585 150 95 140
+front text "each beat, and how fast the echoes grow" 380 292 300 16 11
+front knob pad.play 380 312 145 40 switch
+front knob pad.beats 535 312 145 40 number
+front knob peak.value 20 370 90 85
+front knob echo.again 120 370 90 85
+front knob pad.glide 220 370 90 85
+front knob filter.from 330 370 90 85
+front knob filter.to 430 370 90 85
+front knob grow.bend 530 370 90 85

@@ -1,0 +1,115 @@
+smie-graph 17
+
+# one slider that rules everything: it goes through the lanes from left to right, and each effect is on where you have drawn a block for it. so you can
+# play a whole build-up with one hand, or one knob in the DAW. a click on Random draws new blocks. the idea is from the dictator in Turnado
+
+plugin name        "Smie Dictator"
+plugin id          "audio.skei.smie.dictator"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node lanes lanes 300 0
+show lanes main
+set lanes.follow 1
+set lanes.tracks 6
+values lanes block 0 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.64 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.73 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0.02 0.02 0.02 0 0 1 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.595 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.505 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02
+values lanes block2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.82 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 0.02 0.02 0.02 0 0 0 0 0.91 0.02 0.02 0.02 0 0 0 0 0.64 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0.02 0 0 0 0 0 0 1 0.02 0 0 0 0 0 0 1 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.46 0.02 0.02 0.02 0 0 0 0 0.64 0.02 0.02 0.02 0 0 0 0 0.82 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.82 0.02 0.02 0.02 0.02 0.02
+values lanes block3 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0.02 0 0 1 0.02 0 0 1 0.02 0 0 1 0.02 0 0 1 0.02 0 0 1 0.02 0.02 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.73 0.02 0.02 0.02 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.73 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02 0.02
+node close bend 0 320
+set close.way 1
+node cutoff range 0 450
+set cutoff.from 0.35
+set cutoff.to 0.97
+node one ladder 0 580
+node two ladder 160 580
+set one.resonance 0.45
+set two.resonance 0.45
+node one_phaser phaser 0 720
+node two_phaser phaser 160 720
+set one_phaser.feedback 0.6
+set two_phaser.feedback 0.6
+node one_crush crush 0 900
+node two_crush crush 160 900
+set one_crush.bits 6
+set two_crush.bits 6
+set one_crush.rate 5000
+set two_crush.rate 5000
+node one_mix blend 0 1030
+node two_mix blend 160 1030
+node push multiply 300 1030
+set push.b 4
+node stutter stutter 0 1150
+set stutter.chance 0
+set stutter.step 0.5
+node echo echoes 0 1300
+set echo.beats 0.75
+set echo.again 0.6
+node room reverb 0 1540
+set room.size 0.8
+set room.time 4
+node out audio_out 0 1720
+
+wire lanes.ramp1 close.in
+wire close.out cutoff.in
+wire cutoff.out one.cutoff
+wire cutoff.out two.cutoff
+wire in.left one.in
+wire in.right two.in
+wire one.out one_phaser.in
+wire two.out two_phaser.in
+wire lanes.gate2 one_phaser.mix
+wire lanes.gate2 two_phaser.mix
+wire one_phaser.out one_crush.in
+wire two_phaser.out two_crush.in
+wire one_phaser.out one_mix.a
+wire two_phaser.out two_mix.a
+wire one_crush.out one_mix.b
+wire two_crush.out two_mix.b
+wire lanes.gate3 one_mix.blend
+wire lanes.gate3 two_mix.blend
+wire one_mix.out stutter.left
+wire two_mix.out stutter.right
+wire lanes.gate4 push.a
+wire push.out stutter.now
+wire stutter.left_out echo.left
+wire stutter.right_out echo.right
+wire lanes.gate5 echo.loud
+wire echo.left_out room.left
+wire echo.right_out room.right
+wire lanes.gate6 room.mix
+wire room.left_out out.left
+wire room.right_out out.right
+
+knob lanes.place "Dictator"
+knob lanes.pattern "Pattern"
+knob lanes.steps "Steps"
+knob cutoff.from "Filter to"
+knob stutter.step "Stutter"
+knob echo.beats "Echo time"
+knob echo.again "Echo again"
+knob room.time "Reverb time"
+knob lanes.keys "Keys"
+
+front size 760 500
+front text "Smie Dictator" 20 8 240 34 24
+front text "draw where each effect is on, and drag the slider through all of them" 21 43 500 18 12
+front text "Filter" 20 78 60 18 13
+front text "Phaser" 20 117 60 18 13
+front text "Crush" 20 157 60 18 13
+front text "Stutter" 20 196 60 18 13
+front text "Echo" 20 236 60 18 13
+front text "Reverb" 20 275 60 18 13
+front view lanes 80 70 660 255
+front knob lanes.place 132 332 608 50 slider
+front knob lanes.pattern 25 400 80 90
+front knob lanes.steps 115 400 80 90
+front knob cutoff.from 205 400 80 90
+front knob stutter.step 295 400 80 90
+front knob echo.beats 385 400 80 90
+front knob echo.again 475 400 80 90
+front knob room.time 565 400 80 90
+front knob lanes.keys 655 400 80 90

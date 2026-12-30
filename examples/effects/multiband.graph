@@ -1,0 +1,39 @@
+smie-graph 17
+
+# a compressor for each part of the sound. drag the lines, the thresholds between them, and double-click for more parts
+
+plugin name        "Smie Multiband"
+plugin id          "audio.skei.smie.multiband"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node press band_compressor 0 90
+show press picture
+node out audio_out 0 400
+
+wire in.left press.left
+wire in.right press.right
+wire press.left_out out.left
+wire press.right_out out.right
+
+knob press.down "Down"
+knob press.up "Up"
+knob press.time "Time"
+knob press.automatic "Automatic"
+knob press.output "Output"
+knob press.mix "Mix"
+
+front size 660 440
+front text "Smie Multiband" 20 8 240 34 24
+front text "drag the lines, and up and down between them. the wheel makes a part louder, and a double-click makes a new one" 21 43 620 18 12
+front view press 20 70 620 260
+front knob press.down 20 340 80 90
+front knob press.up 110 340 80 90
+front knob press.time 200 340 80 90
+front knob press.automatic 290 340 90 90 switch
+front knob press.output 390 340 80 90
+front knob press.mix 480 340 80 90
