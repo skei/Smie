@@ -1,0 +1,22 @@
+smie-graph 17
+
+# from the manual: subtract
+
+plugin name        "Setup subtract"
+plugin id          "audio.skei.smie.setup.subtract"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: subtract"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node filter filter 10 80
+node subtract subtract 0 180
+show subtract knobs
+node audio_out audio_out 0 280
+
+wire audio_in.left filter.in
+wire audio_in.left subtract.a
+wire filter.low subtract.b
+wire subtract.out audio_out.left
+

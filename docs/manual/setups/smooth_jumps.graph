@@ -1,0 +1,39 @@
+smie-graph 17
+
+# from the manual: smooth jumps
+
+plugin name        "Setup smooth jumps"
+plugin id          "audio.skei.smie.setup.smooth_jumps"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: smooth jumps"
+plugin type        generator
+
+node notes notes 0 0
+node first phasor 0 100
+node transpose transpose 150 100
+show transpose knobs
+set transpose.semitones 7
+node phasor phasor 80 250
+node shape_saw shape_saw 80 350
+node smooth_jumps smooth_jumps 110 450
+show smooth_jumps knobs
+node envelope envelope 360 100
+node vca multiply 230 550
+node level gain 230 650
+set level.gain 0.3
+node audio_out audio_out 230 750
+
+wire notes.freq first.freq
+wire notes.freq transpose.freq
+wire transpose.out phasor.freq
+wire first.wrap phasor.sync
+wire phasor.phase shape_saw.phase
+wire shape_saw.out smooth_jumps.in
+wire phasor.wrap smooth_jumps.wrap
+wire notes.gate envelope.gate
+wire smooth_jumps.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

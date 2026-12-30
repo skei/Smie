@@ -1,0 +1,40 @@
+smie-graph 17
+
+# from the manual: trigger
+
+plugin name        "Setup trigger"
+plugin id          "audio.skei.smie.setup.trigger"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: trigger"
+plugin type        generator
+
+node notes notes 0 0
+node trigger trigger 40 100
+show trigger knobs
+node amount amount 40 250
+show amount knobs
+set amount.amount 100
+node resonator resonator 10 400
+set resonator.ring 1.5
+node envelope envelope 210 100
+set envelope.sustain 1
+set envelope.release 2
+node vca multiply 110 500
+node gain gain 110 600
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 110 750
+
+wire notes.gate trigger.gate
+wire trigger.out amount.in
+wire amount.out resonator.in
+wire notes.freq resonator.freq
+wire notes.gate envelope.gate
+wire resonator.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+
+knob trigger.length "Length"
+knob trigger.level "Level"

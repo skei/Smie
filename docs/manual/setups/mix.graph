@@ -1,0 +1,36 @@
+smie-graph 17
+
+# from the manual: mix
+
+plugin name        "Setup mix"
+plugin id          "audio.skei.smie.setup.mix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: mix"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node transpose transpose 120 100
+show transpose knobs
+set transpose.semitones -12
+node triangle triangle 120 250
+node mix mix 60 350
+show mix knobs
+node envelope envelope 330 100
+node vca multiply 190 450
+node level gain 190 550
+set level.gain 0.3
+node audio_out audio_out 190 650
+
+wire notes.freq saw.freq
+wire notes.freq transpose.freq
+wire transpose.out triangle.freq
+wire saw.out mix.a
+wire triangle.out mix.b
+wire notes.gate envelope.gate
+wire mix.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

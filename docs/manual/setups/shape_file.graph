@@ -1,0 +1,40 @@
+smie-graph 17
+
+# from the manual: shape file
+
+plugin name        "Setup shape file"
+plugin id          "audio.skei.smie.setup.shape_file"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: shape file"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node phase_bend phase_bend 170 250
+show phase_bend
+set phase_bend.middle 0.5
+node lfo lfo 430 100
+show lfo knobs
+set lfo.rate 0.3
+set lfo.depth 0.4
+node shape_file shape_file 160 460
+show shape_file
+file shape_file waves "growl.wav"
+node envelope envelope 150 100
+node vca multiply 150 680
+node level gain 150 780
+set level.gain 0.3
+node audio_out audio_out 150 880
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_bend.phase
+wire lfo.out phase_bend.mod
+wire phase_bend.out shape_file.phase
+wire notes.gate envelope.gate
+wire shape_file.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob shape_file.position "Position"

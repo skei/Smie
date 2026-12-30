@@ -1,0 +1,25 @@
+smie-graph 17
+
+# from the manual: onoff
+
+plugin name        "Setup onoff"
+plugin id          "audio.skei.smie.setup.onoff"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: onoff"
+plugin type        effect
+
+node onoff onoff 0 0
+show onoff knobs
+set onoff.on 1
+node smooth smooth 0 150
+node audio_in audio_in 120 150
+node multiply multiply 60 250
+node audio_out audio_out 60 350
+
+wire onoff.out smooth.in
+wire audio_in.left multiply.a
+wire smooth.out multiply.b
+wire multiply.out audio_out.left
+
+knob onoff.on "On"

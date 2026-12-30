@@ -1,0 +1,32 @@
+smie-graph 17
+
+# from the manual: touch
+
+plugin name        "Setup touch"
+plugin id          "audio.skei.smie.setup.touch"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: touch"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node envelope envelope 120 100
+node vca multiply 60 210
+node touch touch 60 310
+show touch knobs
+node gain gain 80 470
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 80 620
+
+wire notes.freq saw.freq
+wire notes.gate envelope.gate
+wire saw.out vca.a
+wire envelope.out vca.b
+wire vca.out touch.left
+wire touch.left_out gain.in
+wire gain.out audio_out.left
+
+knob touch.press "Press"
+knob touch.slide "Slide"

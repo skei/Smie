@@ -1,0 +1,48 @@
+smie-graph 17
+
+# from the manual: kick
+
+plugin name        "Setup kick"
+plugin id          "audio.skei.smie.setup.kick"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: kick"
+plugin type        generator
+
+node notes notes 0 0
+node body_env envelope 40 100
+show body_env knobs
+set body_env.attack 0.001
+set body_env.decay 0.45
+set body_env.sustain 0
+set body_env.release 0.3
+node drop envelope 320 100
+show drop knobs
+set drop.attack 0.001
+set drop.decay 0.05
+set drop.sustain 0
+set drop.release 0.05
+node sweep amount 320 260
+show sweep knobs
+set sweep.amount 300
+node sine sine 290 410
+show sine knobs
+set sine.freq 48
+node drive drive 290 560
+show drive knobs
+set drive.drive 1.5
+node vca multiply 160 710
+node level gain 160 810
+set level.gain 0.6
+node audio_out audio_out 160 910
+
+wire notes.gate body_env.gate
+wire notes.gate drop.gate
+wire drop.out sweep.in
+wire sweep.out sine.fm
+wire sine.out drive.in
+wire drive.out vca.a
+wire body_env.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

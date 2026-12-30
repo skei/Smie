@@ -1,0 +1,34 @@
+smie-graph 17
+
+# from the manual: compare
+
+plugin name        "Setup compare"
+plugin id          "audio.skei.smie.setup.compare"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: compare"
+plugin type        generator
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 2
+node compare compare 10 150
+show compare knobs
+node envelope envelope 10 250
+show envelope knobs
+set envelope.decay 0.1
+set envelope.sustain 0
+node noise noise 290 250
+node vca multiply 150 410
+node gain gain 150 510
+show gain knobs
+set gain.gain 0.2
+node audio_out audio_out 150 660
+
+wire lfo.out compare.a
+wire compare.out envelope.gate
+wire noise.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+

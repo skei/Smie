@@ -1,0 +1,42 @@
+smie-graph 17
+
+# from the manual: phase bend
+
+plugin name        "Setup phase bend"
+plugin id          "audio.skei.smie.setup.phase_bend"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phase bend"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node phase_bend phase_bend 30 410
+show phase_bend
+set phase_bend.middle 0.5
+node env2 envelope 150 100
+show env2 knobs
+set env2.decay 0.6
+node amount amount 150 260
+show amount knobs
+set amount.amount -0.45
+node shape_sine shape_sine 20 620
+node envelope envelope 430 100
+node vca multiply 220 720
+node level gain 220 820
+set level.gain 0.3
+node audio_out audio_out 220 920
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_bend.phase
+wire notes.gate env2.gate
+wire env2.out amount.in
+wire amount.out phase_bend.mod
+wire phase_bend.out shape_sine.phase
+wire notes.gate envelope.gate
+wire shape_sine.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phase_bend.middle "Middle"

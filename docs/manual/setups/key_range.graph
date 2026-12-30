@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: key range
+
+plugin name        "Setup key range"
+plugin id          "audio.skei.smie.setup.key_range"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: key range"
+plugin type        generator
+
+node notes notes 0 0
+node kick key_range 40 100
+show kick knobs
+set kick.low 36
+set kick.high 36
+node envelope envelope 40 250
+show envelope knobs
+set envelope.decay 0.2
+set envelope.sustain 0
+node sine sine 320 250
+show sine knobs
+set sine.freq 55
+node vca multiply 180 410
+node gain gain 180 510
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 180 660
+
+wire notes.gate kick.gate
+wire kick.out envelope.gate
+wire sine.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+
+knob kick.low "Low"
+knob kick.high "High"

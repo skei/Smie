@@ -1,0 +1,32 @@
+smie-graph 17
+
+# from the manual: chance filter
+
+plugin name        "Setup chance filter"
+plugin id          "audio.skei.smie.setup.chance_filter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: chance filter"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node chance_filter chance_filter 0 80
+show chance_filter
+set chance_filter.chance 0.8
+node audio_out audio_out 30 330
+
+wire audio_in.left chance_filter.left
+wire audio_in.right chance_filter.right
+wire chance_filter.left_out audio_out.left
+wire chance_filter.right_out audio_out.right
+
+knob chance_filter.chance "Chance"
+knob chance_filter.step "Step"
+knob chance_filter.cutoff "Cutoff"
+knob chance_filter.move "Move"
+knob chance_filter.resonance "Resonance"
+knob chance_filter.low "Low"
+knob chance_filter.high "High"
+knob chance_filter.band "Band"
+knob chance_filter.fold "Fold"
+knob chance_filter.pattern "Pattern"

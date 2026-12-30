@@ -1,0 +1,36 @@
+smie-graph 17
+
+# from the manual: skin
+
+plugin name        "Setup skin"
+plugin id          "audio.skei.smie.setup.skin"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: skin"
+plugin type        generator
+
+node notes notes 0 0
+node skin skin -90 100
+show skin
+node envelope envelope 470 100
+show envelope knobs
+set envelope.sustain 1
+set envelope.release 1.5
+node vca multiply 190 410
+node audio_out audio_out 190 510
+
+wire notes.freq skin.freq
+wire notes.gate skin.gate
+wire notes.velocity skin.hit
+wire notes.gate envelope.gate
+wire skin.out vca.a
+wire envelope.out vca.b
+wire vca.out audio_out.left
+
+knob skin.x "X"
+knob skin.y "Y"
+knob skin.shape "Shape"
+knob skin.ring "Ring"
+knob skin.bright "Bright"
+knob skin.hard "Hard"
+knob skin.bend "Bend"

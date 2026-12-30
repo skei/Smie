@@ -1,0 +1,34 @@
+smie-graph 17
+
+# from the manual: harmony
+
+plugin name        "Setup harmony"
+plugin id          "audio.skei.smie.setup.harmony"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: harmony"
+plugin type        effect
+
+node notes notes 0 0
+node low note_out -60 100
+node third note_out 90 200
+show third knobs
+set third.transpose 4
+node soft multiply 540 100
+show soft knobs
+set soft.b 0.7
+node fifth note_out 690 200
+show fifth knobs
+set fifth.transpose 7
+
+wire notes.freq low.freq
+wire notes.gate low.gate
+wire notes.velocity low.velocity
+wire notes.freq third.freq
+wire notes.gate third.gate
+wire notes.velocity soft.a
+wire soft.out third.velocity
+wire notes.freq fifth.freq
+wire notes.gate fifth.gate
+wire soft.out fifth.velocity
+

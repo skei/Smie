@@ -1,0 +1,48 @@
+smie-graph 17
+
+# from the manual: subtractive
+
+plugin name        "Setup subtractive"
+plugin id          "audio.skei.smie.setup.subtractive"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: subtractive"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node envelope envelope 120 100
+show envelope knobs
+set envelope.attack 0.003
+set envelope.decay 0.5
+set envelope.sustain 0.7
+set envelope.release 0.3
+node envelope2 envelope 400 100
+show envelope2 knobs
+set envelope2.attack 0.003
+set envelope2.decay 0.4
+set envelope2.sustain 0.1
+set envelope2.release 0.3
+node ladder ladder 110 410
+show ladder knobs
+set ladder.cutoff 300
+set ladder.resonance 0.5
+node sweep amount 400 260
+show sweep knobs
+set sweep.amount 3000
+node vca multiply 110 560
+node level gain 110 660
+set level.gain 0.3
+node audio_out audio_out 110 760
+
+wire notes.freq saw.freq
+wire notes.gate envelope.gate
+wire notes.gate envelope2.gate
+wire saw.out ladder.in
+wire envelope2.out sweep.in
+wire sweep.out ladder.mod
+wire ladder.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

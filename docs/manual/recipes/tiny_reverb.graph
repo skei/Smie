@@ -1,0 +1,54 @@
+smie-graph 17
+
+# from the manual: tiny reverb
+
+plugin name        "Setup tiny reverb"
+plugin id          "audio.skei.smie.setup.tiny_reverb"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: tiny reverb"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node in_mix mix 20 150
+node quiet gain 20 300
+show quiet knobs
+set quiet.gain 0.3
+node one_mix add 110 1000
+node one delay 120 0
+show one knobs
+set one.time 0.0371
+node one_soft one_pole 140 150
+show one_soft knobs
+set one_soft.cutoff 5000
+node one_gain gain 140 300
+show one_gain knobs
+set one_gain.gain 0.8
+node two_mix add 80 450
+node two delay 80 550
+show two knobs
+set two.time 0.0533
+node two_soft one_pole 200 700
+show two_soft knobs
+set two_soft.cutoff 4000
+node two_gain gain 200 850
+show two_gain knobs
+set two_gain.gain 0.8
+node audio_out audio_out 80 700
+
+wire audio_in.left in_mix.a
+wire audio_in.right in_mix.b
+wire in_mix.out quiet.in
+wire quiet.out one_mix.a
+wire one.out one_soft.in
+wire one_soft.low one_gain.in
+wire one_gain.out two_mix.a
+wire quiet.out two_mix.b
+wire two_mix.out two.in
+wire two.out two_soft.in
+wire two_soft.low two_gain.in
+wire two_gain.out one_mix.b
+wire one_mix.out one.in
+wire one.out audio_out.left
+wire two.out audio_out.right
+

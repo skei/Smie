@@ -1,0 +1,55 @@
+smie-graph 17
+
+# from the manual: self playing
+
+plugin name        "Setup self playing"
+plugin id          "audio.skei.smie.setup.self_playing"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: self playing"
+plugin type        generator
+
+node clock clock 0 0
+show clock knobs
+set clock.beats 0.5
+set clock.swing 0.2
+node string string 0 700
+show string knobs
+set string.ring 5
+set string.bright 0.5
+node pick hold 130 150
+node dice random 210 0
+show dice knobs
+set dice.rate 20
+node notes_up scale 130 250
+show notes_up knobs
+set notes_up.from_low -1
+set notes_up.to_low 0
+set notes_up.to_high 5
+node whole round 130 400
+show whole knobs
+set whole.step 1
+node transpose transpose 70 550
+show transpose knobs
+set transpose.freq 220
+node soft gain 0 850
+show soft knobs
+set soft.gain 0.5
+node reverb reverb 0 1000
+show reverb knobs
+set reverb.time 6
+set reverb.mix 0.4
+node audio_out audio_out 30 1150
+
+wire clock.gate string.gate
+wire clock.start pick.clock
+wire dice.out pick.in
+wire pick.out notes_up.in
+wire notes_up.out whole.in
+wire whole.out transpose.semitones
+wire transpose.out string.freq
+wire string.out soft.in
+wire soft.out reverb.left
+wire reverb.left_out audio_out.left
+wire reverb.right_out audio_out.right
+

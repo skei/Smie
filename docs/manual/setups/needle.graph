@@ -1,0 +1,20 @@
+smie-graph 17
+
+# from the manual: needle
+
+plugin name        "Setup needle"
+plugin id          "audio.skei.smie.setup.needle"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: needle"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node needle needle 10 80
+show needle
+node audio_out audio_out 10 350
+
+wire audio_in.left needle.in
+wire needle.out audio_out.left
+
+knob needle.zero "Zero"

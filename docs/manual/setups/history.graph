@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: history
+
+plugin name        "Setup history"
+plugin id          "audio.skei.smie.setup.history"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: history"
+plugin type        generator
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.7
+set lfo.shape 0.5
+node history history 0 150
+show history
+set history.low -1
+node scale scale 290 150
+show scale knobs
+set scale.from_low -1
+set scale.to_low 200
+set scale.to_high 400
+node sine sine 290 390
+node gain gain 290 490
+show gain knobs
+set gain.gain 0.1
+node audio_out audio_out 290 640
+
+wire lfo.out history.in
+wire lfo.out scale.in
+wire scale.out sine.freq
+wire sine.out gain.in
+wire gain.out audio_out.left
+
+knob history.low "Low"
+knob history.high "High"
+knob history.time "Time"

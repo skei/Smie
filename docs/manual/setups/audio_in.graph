@@ -1,0 +1,21 @@
+smie-graph 17
+
+# from the manual: audio in
+
+plugin name        "Setup audio in"
+plugin id          "audio.skei.smie.setup.audio_in"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: audio in"
+plugin type        effect
+
+node audio_in audio_in 0 0
+show audio_in knobs
+node spectrum spectrum 120 80
+show spectrum picture
+node audio_out audio_out 0 80
+
+wire audio_in.left spectrum.in
+wire audio_in.left audio_out.left
+wire audio_in.right audio_out.right
+

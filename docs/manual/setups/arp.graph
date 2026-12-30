@@ -1,0 +1,26 @@
+smie-graph 17
+
+# from the manual: arp
+
+plugin name        "Setup arp"
+plugin id          "audio.skei.smie.setup.arp"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: arp"
+plugin type        effect
+
+node clock clock 0 0
+show clock knobs
+set clock.beats 0.25
+node arp arp 0 150
+show arp knobs
+node note_out note_out -60 300
+
+wire clock.gate arp.clock
+wire arp.freq note_out.freq
+wire arp.gate note_out.gate
+wire arp.velocity note_out.velocity
+
+knob arp.order "Order"
+knob arp.octaves "Octaves"
+knob arp.hold "Hold"

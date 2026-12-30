@@ -1,0 +1,34 @@
+smie-graph 17
+
+# from the manual: vocoder
+
+plugin name        "Setup vocoder"
+plugin id          "audio.skei.smie.setup.vocoder"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: vocoder"
+plugin type        generator
+
+node notes notes 0 0
+node saws saws 0 100
+node envelope envelope 190 100
+show envelope knobs
+set envelope.sustain 1
+node vca multiply 90 260
+node voices voices 90 360
+node vocoder vocoder 160 460
+show vocoder knobs
+node side_in side_in 260 360
+node audio_out audio_out 160 610
+
+wire notes.freq saws.freq
+wire notes.gate envelope.gate
+wire saws.left vca.a
+wire envelope.out vca.b
+wire vca.out voices.left
+wire voices.left_out vocoder.tone
+wire side_in.left vocoder.speech
+wire vocoder.out audio_out.left
+
+knob vocoder.detail "Detail"
+knob vocoder.gain "Gain"

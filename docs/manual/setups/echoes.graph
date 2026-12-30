@@ -1,0 +1,27 @@
+smie-graph 17
+
+# from the manual: echoes
+
+plugin name        "Setup echoes"
+plugin id          "audio.skei.smie.setup.echoes"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: echoes"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node echoes echoes 0 80
+show echoes
+node audio_out audio_out 30 410
+
+wire audio_in.left echoes.left
+wire audio_in.right echoes.right
+wire echoes.left_out audio_out.left
+wire echoes.right_out audio_out.right
+
+knob echoes.beats "Beats"
+knob echoes.loud "Loud"
+knob echoes.again "Again"
+knob echoes.tone "Tone"
+knob echoes.sides "Sides"
+knob echoes.dry "Dry"

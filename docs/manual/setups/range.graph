@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: range
+
+plugin name        "Setup range"
+plugin id          "audio.skei.smie.setup.range"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: range"
+plugin type        effect
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.5
+node unit scale 0 150
+show unit knobs
+set unit.from_low -1
+node range range 0 300
+show range
+set range.from 0.3
+set range.to 0.7
+node filter filter 150 500
+show filter knobs
+set filter.resonance 0.6
+node audio_in audio_in 330 300
+node audio_out audio_out 180 650
+
+wire lfo.out unit.in
+wire unit.out range.in
+wire range.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.band audio_out.left
+
+knob range.from "From"
+knob range.to "To"
+knob range.lowest "Lowest"
+knob range.highest "Highest"
+knob range.kind "Kind"

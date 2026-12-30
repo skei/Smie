@@ -1,0 +1,46 @@
+smie-graph 17
+
+# from the manual: xy pad
+
+plugin name        "Setup xy pad"
+plugin id          "audio.skei.smie.setup.xy_pad"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: xy pad"
+plugin type        effect
+
+node xy_pad xy_pad 0 0
+show xy_pad
+set xy_pad.x 0.6
+set xy_pad.y 0.3
+node across scale 10 380
+show across knobs
+set across.to_low 200
+set across.to_high 9000
+node filter filter 150 530
+node drive drive 90 630
+node audio_in audio_in 310 380
+node gain gain 90 730
+set gain.gain 0.5
+node audio_out audio_out 90 830
+
+wire xy_pad.x_out across.in
+wire across.out filter.cutoff
+wire xy_pad.y_out drive.drive
+wire audio_in.left filter.in
+wire filter.low drive.in
+wire drive.out gain.in
+wire gain.out audio_out.left
+
+knob xy_pad.x "X"
+knob xy_pad.y "Y"
+knob xy_pad.play "Play"
+knob xy_pad.let_go "Let go"
+knob xy_pad.clock "Clock"
+knob xy_pad.beats "Beats"
+knob xy_pad.seconds "Seconds"
+knob xy_pad.way "Way"
+knob xy_pad.pace "Pace"
+knob xy_pad.round "Round"
+knob xy_pad.glide "Glide"
+knob xy_pad.free "Free"

@@ -1,0 +1,29 @@
+smie-graph 17
+
+# from the manual: shaper
+
+plugin name        "Setup shaper"
+plugin id          "audio.skei.smie.setup.shaper"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: shaper"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node shaper shaper 0 80
+show shaper
+set shaper.drive 16
+set shaper.top 0.7
+set shaper.bottom 0.5
+node audio_out audio_out 30 410
+
+wire audio_in.left shaper.left
+wire audio_in.right shaper.right
+wire shaper.left_out audio_out.left
+wire shaper.right_out audio_out.right
+
+knob shaper.drive "Drive"
+knob shaper.hard "Hard"
+knob shaper.top "Top"
+knob shaper.bottom "Bottom"
+knob shaper.mix "Mix"

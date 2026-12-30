@@ -1,0 +1,33 @@
+smie-graph 17
+
+# from the manual: blend
+
+plugin name        "Setup blend"
+plugin id          "audio.skei.smie.setup.blend"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: blend"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node pulse pulse 120 100
+node blend blend 60 210
+show blend knobs
+node envelope envelope 290 100
+node vca multiply 170 360
+node level gain 170 460
+set level.gain 0.3
+node audio_out audio_out 170 560
+
+wire notes.freq saw.freq
+wire notes.freq pulse.freq
+wire saw.out blend.a
+wire pulse.out blend.b
+wire notes.gate envelope.gate
+wire blend.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob blend.blend "Blend"

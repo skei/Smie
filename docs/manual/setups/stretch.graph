@@ -1,0 +1,28 @@
+smie-graph 17
+
+# from the manual: stretch
+
+plugin name        "Setup stretch"
+plugin id          "audio.skei.smie.setup.stretch"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: stretch"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node stretch stretch 0 80
+show stretch knobs
+set stretch.stretch 10
+node audio_out audio_out 30 230
+
+wire audio_in.left stretch.left
+wire audio_in.right stretch.right
+wire stretch.left_out audio_out.left
+wire stretch.right_out audio_out.right
+
+knob stretch.stretch "Stretch"
+knob stretch.window "Window"
+knob stretch.memory "Memory"
+knob stretch.hold "Hold"
+knob stretch.wide "Wide"
+knob stretch.mix "Mix"

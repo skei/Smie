@@ -1,0 +1,46 @@
+smie-graph 17
+
+# from the manual: shape pulse
+
+plugin name        "Setup shape pulse"
+plugin id          "audio.skei.smie.setup.shape_pulse"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: shape pulse"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node shape_pulse shape_pulse 0 210
+show shape_pulse knobs
+node up polyblep -20 360
+show up knobs
+set up.jump 2
+node down polyblep 30 510
+show down knobs
+set down.jump -2
+node phase_shift phase_shift 150 210
+show phase_shift knobs
+set phase_shift.shift 0.5
+node envelope envelope 150 100
+node vca multiply 90 660
+node level gain 90 760
+set level.gain 0.3
+node audio_out audio_out 90 860
+
+wire notes.freq phasor.freq
+wire phasor.phase shape_pulse.phase
+wire shape_pulse.out up.in
+wire phasor.phase up.phase
+wire phasor.step up.step
+wire up.out down.in
+wire phasor.phase phase_shift.phase
+wire phase_shift.out down.phase
+wire phasor.step down.step
+wire notes.gate envelope.gate
+wire down.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob shape_pulse.width "Width"

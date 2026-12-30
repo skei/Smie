@@ -1,0 +1,56 @@
+smie-graph 17
+
+# from the manual: wind
+
+plugin name        "Setup wind"
+plugin id          "audio.skei.smie.setup.wind"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wind"
+plugin type        generator
+
+node pink_noise pink_noise 600 150
+node filter filter 280 300
+show filter knobs
+set filter.resonance 0.85
+node slow random 0 0
+show slow knobs
+set slow.rate 0.4
+set slow.smooth 1
+node sweep scale 0 150
+show sweep knobs
+set sweep.from_low -1
+set sweep.to_low 250
+set sweep.to_high 1400
+node quick random 210 0
+show quick knobs
+set quick.rate 0.9
+set quick.smooth 1
+node gust scale 300 150
+show gust knobs
+set gust.from_low -1
+set gust.to_low 0.15
+set gust.to_high 1
+node vca multiply 300 450
+node level gain 300 550
+set level.gain 0.8
+node pan pan 330 700
+node side random 420 550
+show side knobs
+set side.rate 0.2
+set side.smooth 1
+set side.depth 0.6
+node audio_out audio_out 330 800
+
+wire pink_noise.out filter.in
+wire slow.out sweep.in
+wire sweep.out filter.cutoff
+wire quick.out gust.in
+wire filter.band vca.a
+wire gust.out vca.b
+wire vca.out level.in
+wire level.out pan.in
+wire side.out pan.mod
+wire pan.left audio_out.left
+wire pan.right audio_out.right
+

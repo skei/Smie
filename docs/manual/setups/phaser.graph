@@ -1,0 +1,25 @@
+smie-graph 17
+
+# from the manual: phaser
+
+plugin name        "Setup phaser"
+plugin id          "audio.skei.smie.setup.phaser"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phaser"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node phaser phaser 10 80
+show phaser knobs
+set phaser.feedback 0.7
+node audio_out audio_out 10 230
+
+wire audio_in.left phaser.in
+wire phaser.out audio_out.left
+
+knob phaser.rate "Rate"
+knob phaser.low "Low"
+knob phaser.high "High"
+knob phaser.feedback "Feedback"
+knob phaser.mix "Mix"

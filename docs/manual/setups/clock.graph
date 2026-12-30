@@ -1,0 +1,37 @@
+smie-graph 17
+
+# from the manual: clock
+
+plugin name        "Setup clock"
+plugin id          "audio.skei.smie.setup.clock"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: clock"
+plugin type        generator
+
+node clock clock 0 0
+show clock knobs
+set clock.beats 0.25
+set clock.swing 0.2
+node envelope envelope 0 150
+show envelope knobs
+set envelope.attack 0.001
+set envelope.decay 0.04
+set envelope.sustain 0
+set envelope.release 0.04
+node noise noise 280 150
+node vca multiply 140 310
+node gain gain 140 410
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 140 560
+
+wire clock.gate envelope.gate
+wire noise.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+
+knob clock.beats "Beats"
+knob clock.length "Length"
+knob clock.swing "Swing"

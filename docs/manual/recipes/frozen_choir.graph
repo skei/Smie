@@ -1,0 +1,41 @@
+smie-graph 17
+
+# from the manual: frozen choir
+
+plugin name        "Setup frozen choir"
+plugin id          "audio.skei.smie.setup.frozen_choir"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: frozen choir"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_smear spectrum_smear 10 180
+show spectrum_smear knobs
+set spectrum_smear.time 8
+set spectrum_smear.mix 1
+node from_spectrum from_spectrum 10 330
+node pitch_shift pitch_shift 10 430
+show pitch_shift knobs
+set pitch_shift.shift 12
+node wet gain 10 580
+show wet knobs
+set wet.gain 0.5
+node mix mix 10 730
+node chorus chorus 10 830
+show chorus knobs
+set chorus.depth 0.6
+node audio_out audio_out 40 980
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_smear.in
+wire spectrum_smear.out from_spectrum.in
+wire from_spectrum.out pitch_shift.in
+wire pitch_shift.out wet.in
+wire wet.out mix.a
+wire from_spectrum.out mix.b
+wire mix.out chorus.left
+wire chorus.left_out audio_out.left
+wire chorus.right_out audio_out.right
+

@@ -1,0 +1,39 @@
+smie-graph 17
+
+# from the manual: wheel morph
+
+plugin name        "Setup wheel morph"
+plugin id          "audio.skei.smie.setup.wheel_morph"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wheel morph"
+plugin type        generator
+
+node notes notes 0 0
+node soft sine 0 160
+node hard saw 120 160
+node blend blend 200 310
+node control control 280 0
+show control knobs
+set control.number 1
+node smooth smooth 520 160
+show smooth knobs
+set smooth.time 60
+node vca multiply 220 410
+node envelope envelope 240 160
+node level gain 220 510
+set level.gain 0.3
+node audio_out audio_out 220 610
+
+wire notes.freq soft.freq
+wire notes.freq hard.freq
+wire soft.out blend.a
+wire hard.out blend.b
+wire control.out smooth.in
+wire smooth.out blend.blend
+wire blend.out vca.a
+wire notes.gate envelope.gate
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

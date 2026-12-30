@@ -1,0 +1,26 @@
+smie-graph 17
+
+# from the manual: gate
+
+plugin name        "Setup gate"
+plugin id          "audio.skei.smie.setup.gate"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: gate"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node gate gate 0 80
+show gate
+node audio_out audio_out 30 420
+
+wire audio_in.left gate.left
+wire audio_in.right gate.right
+wire gate.left_out audio_out.left
+wire gate.right_out audio_out.right
+
+knob gate.threshold "Threshold"
+knob gate.attack "Attack"
+knob gate.hold "Hold"
+knob gate.release "Release"
+knob gate.closed "Closed"

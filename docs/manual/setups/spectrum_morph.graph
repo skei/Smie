@@ -1,0 +1,28 @@
+smie-graph 17
+
+# from the manual: spectrum morph
+
+plugin name        "Setup spectrum morph"
+plugin id          "audio.skei.smie.setup.spectrum_morph"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum morph"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node side_in side_in 120 0
+node two to_spectrum 130 80
+node spectrum_morph spectrum_morph 70 180
+show spectrum_morph knobs
+node from_spectrum from_spectrum 70 330
+node audio_out audio_out 70 430
+
+wire audio_in.left one.in
+wire side_in.left two.in
+wire one.out spectrum_morph.a
+wire two.out spectrum_morph.b
+wire spectrum_morph.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_morph.morph "Morph"

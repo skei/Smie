@@ -1,0 +1,23 @@
+smie-graph 17
+
+# from the manual: to spectrum
+
+plugin name        "Setup to spectrum"
+plugin id          "audio.skei.smie.setup.to_spectrum"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: to spectrum"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+show to_spectrum knobs
+node spectrum_smear spectrum_smear 10 180
+node from_spectrum from_spectrum 10 280
+node audio_out audio_out 10 380
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_smear.in
+wire spectrum_smear.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+

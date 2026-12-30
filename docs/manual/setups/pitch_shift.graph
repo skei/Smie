@@ -1,0 +1,25 @@
+smie-graph 17
+
+# from the manual: pitch shift
+
+plugin name        "Setup pitch shift"
+plugin id          "audio.skei.smie.setup.pitch_shift"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: pitch shift"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node pitch_shift pitch_shift 10 80
+show pitch_shift knobs
+set pitch_shift.shift 7
+node mix mix 0 230
+node audio_out audio_out 0 330
+
+wire audio_in.left pitch_shift.in
+wire audio_in.left mix.a
+wire pitch_shift.out mix.b
+wire mix.out audio_out.left
+
+knob pitch_shift.shift "Shift"
+knob pitch_shift.fine "Fine"

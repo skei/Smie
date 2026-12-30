@@ -1,0 +1,29 @@
+smie-graph 17
+
+# from the manual: notes
+
+plugin name        "Setup notes"
+plugin id          "audio.skei.smie.setup.notes"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: notes"
+plugin type        generator
+
+node notes notes 0 0
+show notes knobs
+node saw saw 0 150
+node envelope envelope 120 150
+show envelope knobs
+node vca multiply 60 310
+node level gain 60 410
+set level.gain 0.3
+node audio_out audio_out 60 510
+
+wire notes.freq saw.freq
+wire notes.gate envelope.gate
+wire saw.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob notes.glide "Glide"

@@ -1,0 +1,30 @@
+smie-graph 17
+
+# from the manual: bottle
+
+plugin name        "Setup bottle"
+plugin id          "audio.skei.smie.setup.bottle"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bottle"
+plugin type        generator
+
+node notes notes 0 0
+node bottle bottle -20 260
+show bottle knobs
+node envelope envelope 40 100
+show envelope knobs
+set envelope.attack 0.1
+set envelope.sustain 0.8
+set envelope.release 0.2
+node gain gain -20 410
+node audio_out audio_out -20 510
+
+wire notes.freq bottle.freq
+wire notes.gate envelope.gate
+wire envelope.out bottle.breath
+wire bottle.out gain.in
+wire gain.out audio_out.left
+
+knob bottle.noise "Noise"
+knob bottle.glass "Glass"

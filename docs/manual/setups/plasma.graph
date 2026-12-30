@@ -1,0 +1,22 @@
+smie-graph 17
+
+# from the manual: plasma
+
+plugin name        "Setup plasma"
+plugin id          "audio.skei.smie.setup.plasma"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: plasma"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node plasma plasma 10 80
+show plasma
+node audio_out audio_out 10 360
+
+wire audio_in.left plasma.in
+wire plasma.out audio_out.left
+
+knob plasma.size "Size"
+knob plasma.speed "Speed"
+knob plasma.color "Color"

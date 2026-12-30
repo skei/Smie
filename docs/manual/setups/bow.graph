@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: bow
+
+plugin name        "Setup bow"
+plugin id          "audio.skei.smie.setup.bow"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bow"
+plugin type        generator
+
+node notes notes 0 0
+node pipe pipe -20 100
+show pipe knobs
+set pipe.bounce 0.98
+set pipe.bright 5000
+node envelope envelope 250 100
+show envelope knobs
+set envelope.attack 0.2
+set envelope.sustain 0.7
+set envelope.release 0.2
+node bow bow 100 260
+show bow knobs
+node gain gain -20 260
+show gain knobs
+set gain.gain 1
+node audio_out audio_out -20 410
+
+wire notes.freq pipe.freq
+wire notes.gate envelope.gate
+wire envelope.out bow.speed
+wire pipe.out bow.string
+wire bow.out pipe.in
+wire pipe.out gain.in
+wire gain.out audio_out.left
+
+knob bow.pressure "Pressure"
+knob bow.rough "Rough"

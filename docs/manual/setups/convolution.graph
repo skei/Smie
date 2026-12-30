@@ -1,0 +1,24 @@
+smie-graph 17
+
+# from the manual: convolution
+
+plugin name        "Setup convolution"
+plugin id          "audio.skei.smie.setup.convolution"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: convolution"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node convolution convolution 0 80
+show convolution
+file convolution room "hall.wav"
+set convolution.mix 0.4
+node audio_out audio_out 30 300
+
+wire audio_in.left convolution.left
+wire audio_in.right convolution.right
+wire convolution.left_out audio_out.left
+wire convolution.right_out audio_out.right
+
+knob convolution.mix "Mix"

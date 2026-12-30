@@ -1,0 +1,49 @@
+smie-graph 17
+
+# from the manual: polyblamp
+
+plugin name        "Setup polyblamp"
+plugin id          "audio.skei.smie.setup.polyblamp"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: polyblamp"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node shape_triangle shape_triangle 0 210
+node top phase_shift 160 210
+show top knobs
+set top.shift 0.75
+node bottom phase_shift 310 210
+show bottom knobs
+set bottom.shift 0.25
+node corner1 polyblamp 40 360
+show corner1 knobs
+set corner1.bend -8
+node corner2 polyblamp 100 510
+show corner2 knobs
+set corner2.bend 8
+node envelope envelope 150 100
+node vca multiply 120 660
+node level gain 120 760
+set level.gain 0.3
+node audio_out audio_out 120 860
+
+wire notes.freq phasor.freq
+wire phasor.phase shape_triangle.phase
+wire phasor.phase top.phase
+wire phasor.phase bottom.phase
+wire shape_triangle.out corner1.in
+wire top.out corner1.phase
+wire phasor.step corner1.step
+wire corner1.out corner2.in
+wire bottom.out corner2.phase
+wire phasor.step corner2.step
+wire notes.gate envelope.gate
+wire corner2.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob corner1.bend "Bend"

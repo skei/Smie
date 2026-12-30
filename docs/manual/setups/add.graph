@@ -1,0 +1,32 @@
+smie-graph 17
+
+# from the manual: add
+
+plugin name        "Setup add"
+plugin id          "audio.skei.smie.setup.add"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: add"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node sine sine 120 100
+node add add 60 210
+show add knobs
+node envelope envelope 240 100
+node vca multiply 150 310
+node level gain 150 410
+set level.gain 0.3
+node audio_out audio_out 150 510
+
+wire notes.freq saw.freq
+wire notes.freq sine.freq
+wire saw.out add.a
+wire sine.out add.b
+wire notes.gate envelope.gate
+wire add.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

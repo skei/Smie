@@ -1,0 +1,64 @@
+smie-graph 17
+
+# from the manual: electric piano
+
+plugin name        "Setup electric piano"
+plugin id          "audio.skei.smie.setup.electric_piano"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: electric piano"
+plugin type        generator
+
+node notes notes 0 0
+node fm fm 120 260
+show fm knobs
+set fm.ratio 1
+set fm.amount 1.2
+node strike envelope 210 100
+show strike knobs
+set strike.attack 0.001
+set strike.decay 0.8
+set strike.sustain 0.2
+set strike.release 0.3
+node tine_freq transpose 0 100
+show tine_freq knobs
+set tine_freq.semitones 43
+node tine sine 0 260
+node tine_env envelope 490 100
+show tine_env knobs
+set tine_env.attack 0.001
+set tine_env.decay 0.09
+set tine_env.sustain 0
+node tine_vca multiply 240 410
+node tine_level gain 240 510
+show tine_level knobs
+set tine_level.gain 0.12
+node add add 180 660
+node vca multiply 470 760
+node envelope envelope 770 100
+show envelope knobs
+set envelope.attack 0.002
+set envelope.decay 2.5
+set envelope.sustain 0
+set envelope.release 0.25
+node level gain 470 860
+set level.gain 0.35
+node audio_out audio_out 470 960
+
+wire notes.freq fm.freq
+wire notes.gate strike.gate
+wire strike.out fm.mod
+wire notes.freq tine_freq.freq
+wire tine_freq.out tine.freq
+wire notes.gate tine_env.gate
+wire tine.out tine_vca.a
+wire tine_env.out tine_vca.b
+wire tine_vca.out tine_level.in
+wire fm.out add.a
+wire tine_level.out add.b
+wire add.out vca.a
+wire notes.gate envelope.gate
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

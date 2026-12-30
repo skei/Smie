@@ -1,0 +1,39 @@
+smie-graph 17
+
+# from the manual: phase times
+
+plugin name        "Setup phase times"
+plugin id          "audio.skei.smie.setup.phase_times"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phase times"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node phase_times phase_times 0 210
+show phase_times knobs
+set phase_times.times 3
+node shape_sine shape_sine -10 360
+node base shape_sine 160 210
+node mix mix 70 460
+node envelope envelope 150 100
+node vca multiply 110 560
+node level gain 110 660
+set level.gain 0.3
+node audio_out audio_out 110 760
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_times.phase
+wire phasor.step phase_times.step
+wire phase_times.out shape_sine.phase
+wire phasor.phase base.phase
+wire base.out mix.a
+wire shape_sine.out mix.b
+wire notes.gate envelope.gate
+wire mix.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phase_times.times "Times"

@@ -1,0 +1,37 @@
+smie-graph 17
+
+# from the manual: beat
+
+plugin name        "Setup beat"
+plugin id          "audio.skei.smie.setup.beat"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: beat"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node beat beat 10 80
+show beat knobs
+node envelope envelope 10 230
+show envelope knobs
+set envelope.attack 0.001
+set envelope.decay 0.03
+set envelope.sustain 0
+set envelope.release 0.03
+node noise noise 290 230
+node vca multiply 150 390
+node gain gain 150 490
+show gain knobs
+set gain.gain 0.2
+node audio_out audio_out 150 640
+
+wire audio_in.left beat.in
+wire beat.gate envelope.gate
+wire noise.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+
+knob beat.slowest "Slowest"
+knob beat.split "Split"
+knob beat.move "Move"

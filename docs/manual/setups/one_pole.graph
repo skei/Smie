@@ -1,0 +1,21 @@
+smie-graph 17
+
+# from the manual: one pole
+
+plugin name        "Setup one pole"
+plugin id          "audio.skei.smie.setup.one_pole"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: one pole"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one_pole one_pole 10 80
+show one_pole knobs
+set one_pole.cutoff 2000
+node audio_out audio_out 10 230
+
+wire audio_in.left one_pole.in
+wire one_pole.low audio_out.left
+
+knob one_pole.cutoff "Cutoff"

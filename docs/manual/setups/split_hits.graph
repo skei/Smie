@@ -1,0 +1,37 @@
+smie-graph 17
+
+# from the manual: split hits
+
+plugin name        "Setup split hits"
+plugin id          "audio.skei.smie.setup.split_hits"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: split hits"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node split_hits split_hits 0 80
+show split_hits knobs
+node hits mix 90 380
+node quiet gain 170 230
+show quiet knobs
+set quiet.gain 0.3
+node audio_out audio_out 130 480
+node hits2 mix 210 380
+node quiet2 gain 290 230
+show quiet2 knobs
+set quiet2.gain 0.3
+
+wire audio_in.left split_hits.left
+wire audio_in.right split_hits.right
+wire split_hits.left_hits hits.a
+wire split_hits.left_rest quiet.in
+wire quiet.out hits.b
+wire hits.out audio_out.left
+wire split_hits.right_hits hits2.a
+wire split_hits.right_rest quiet2.in
+wire quiet2.out hits2.b
+wire hits2.out audio_out.right
+
+knob split_hits.sense "Sense"
+knob split_hits.length "Length"

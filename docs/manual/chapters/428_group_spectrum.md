@@ -1,0 +1,5 @@
+# Spectrum
+
+{^Spectrum}
+
+!modules spectrum

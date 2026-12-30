@@ -1,0 +1,27 @@
+smie-graph 17
+
+# from the manual: triangle
+
+plugin name        "Setup triangle"
+plugin id          "audio.skei.smie.setup.triangle"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: triangle"
+plugin type        generator
+
+node notes notes 0 0
+node triangle triangle 0 100
+show triangle knobs
+node envelope envelope 120 100
+node vca multiply 60 250
+node level gain 60 350
+set level.gain 0.3
+node audio_out audio_out 60 450
+
+wire notes.freq triangle.freq
+wire notes.gate envelope.gate
+wire triangle.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

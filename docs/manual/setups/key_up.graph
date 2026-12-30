@@ -1,0 +1,35 @@
+smie-graph 17
+
+# from the manual: key up
+
+plugin name        "Setup key up"
+plugin id          "audio.skei.smie.setup.key_up"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: key up"
+plugin type        generator
+
+node notes notes 0 0
+node key_up key_up 260 100
+show key_up knobs
+node noise_level multiply 320 250
+node noise noise 380 100
+node soft gain 320 400
+show soft knobs
+set soft.gain 0.1
+node audio_out audio_out 130 550
+node string string -10 100
+node audio gain -10 250
+show audio knobs
+set audio.gain 0.3
+
+wire notes.gate key_up.gate
+wire key_up.speed noise_level.a
+wire noise.out noise_level.b
+wire noise_level.out soft.in
+wire soft.out audio_out.left
+wire notes.freq string.freq
+wire notes.gate string.gate
+wire string.out audio.in
+wire audio.out audio_out.right
+

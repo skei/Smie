@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: comb
+
+plugin name        "Setup comb"
+plugin id          "audio.skei.smie.setup.comb"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: comb"
+plugin type        generator
+
+node noise noise 320 100
+node gain gain 170 260
+node notes notes 0 0
+node comb comb 70 360
+show comb knobs
+set comb.feedback 0.97
+set comb.damping 0.3
+node envelope envelope 40 100
+show envelope knobs
+set envelope.decay 0.05
+set envelope.sustain 0
+set envelope.release 2
+node quiet gain 70 510
+show quiet knobs
+set quiet.gain 0.4
+node audio_out audio_out 70 660
+
+wire noise.out gain.in
+wire notes.freq comb.freq
+wire notes.gate envelope.gate
+wire envelope.out gain.gain
+wire gain.out comb.in
+wire comb.out quiet.in
+wire quiet.out audio_out.left
+
+knob comb.feedback "Feedback"
+knob comb.damping "Damping"

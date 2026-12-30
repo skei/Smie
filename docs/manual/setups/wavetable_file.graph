@@ -1,0 +1,35 @@
+smie-graph 17
+
+# from the manual: wavetable file
+
+plugin name        "Setup wavetable file"
+plugin id          "audio.skei.smie.setup.wavetable_file"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavetable file"
+plugin type        generator
+
+node notes notes 0 0
+node wavetable_file wavetable_file 320 150
+show wavetable_file
+file wavetable_file waves "growl.wav"
+set wavetable_file.position 0.5
+node lfo lfo 280 0
+show lfo knobs
+set lfo.rate 0.3
+set lfo.depth 0.4
+node envelope envelope 40 150
+node vca multiply 180 370
+node level gain 180 470
+set level.gain 0.3
+node audio_out audio_out 180 570
+
+wire notes.freq wavetable_file.freq
+wire lfo.out wavetable_file.move
+wire notes.gate envelope.gate
+wire wavetable_file.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob wavetable_file.position "Position"

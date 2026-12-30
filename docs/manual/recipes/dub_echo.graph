@@ -1,0 +1,38 @@
+smie-graph 17
+
+# from the manual: dub echo
+
+plugin name        "Setup dub echo"
+plugin id          "audio.skei.smie.setup.dub_echo"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: dub echo"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node mix mix 10 80
+node beat_time beat_time 130 80
+show beat_time knobs
+set beat_time.beats 0.75
+node delay delay 130 230
+node filter filter 130 330
+show filter knobs
+set filter.cutoff 900
+set filter.resonance 0.2
+node drive drive 170 480
+show drive knobs
+set drive.drive 1.3
+node again gain 170 630
+show again knobs
+set again.gain 0.65
+node audio_out audio_out 10 230
+
+wire audio_in.left mix.a
+wire beat_time.time delay.time
+wire mix.out delay.in
+wire delay.out filter.in
+wire filter.band drive.in
+wire drive.out again.in
+wire again.out mix.b
+wire mix.out audio_out.left
+

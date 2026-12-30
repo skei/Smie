@@ -1,0 +1,26 @@
+smie-graph 17
+
+# from the manual: pan
+
+plugin name        "Setup pan"
+plugin id          "audio.skei.smie.setup.pan"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: pan"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node pan pan 30 150
+show pan knobs
+node lfo lfo 120 0
+show lfo knobs
+set lfo.rate 0.5
+set lfo.depth 0.8
+node audio_out audio_out 30 300
+
+wire audio_in.left pan.in
+wire lfo.out pan.mod
+wire pan.left audio_out.left
+wire pan.right audio_out.right
+
+knob pan.place "Place"

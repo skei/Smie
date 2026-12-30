@@ -1,0 +1,26 @@
+smie-graph 17
+
+# from the manual: integrate
+
+plugin name        "Setup integrate"
+plugin id          "audio.skei.smie.setup.integrate"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: integrate"
+plugin type        generator
+
+node square pulse 0 0
+show square knobs
+set square.freq 110
+node gain gain 0 150
+show gain knobs
+set gain.gain 0.003
+node integrate integrate 0 300
+show integrate knobs
+node audio_out audio_out 0 450
+
+wire square.out gain.in
+wire gain.out integrate.in
+wire integrate.out audio_out.left
+
+knob integrate.keep "Keep"

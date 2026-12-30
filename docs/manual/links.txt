@@ -1,0 +1,134 @@
+# where to read more. key | title | address. used by "@more key" in modules/*.md, and all of them are listed in the chapter with references
+
+adsr | Envelope (music), ADSR | https://en.wikipedia.org/wiki/Envelope_(music)
+aliasing | Aliasing | https://en.wikipedia.org/wiki/Aliasing
+allpassfilter | All-pass filter | https://en.wikipedia.org/wiki/All-pass_filter
+arpeggiator | Arpeggio | https://en.wikipedia.org/wiki/Arpeggio
+beating | Beat (acoustics): two tones that are nearly the same | https://en.wikipedia.org/wiki/Beat_(acoustics)
+beattracking | Beat detection | https://en.wikipedia.org/wiki/Beat_detection
+bells | Strike tone: why a bell has a note at all | https://en.wikipedia.org/wiki/Strike_tone
+bitcrusher | Bitcrusher | https://en.wikipedia.org/wiki/Bitcrusher
+bowedstring | Digital waveguide models, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Digital_Waveguide_Models.html
+brassphysics | Virtual musical instruments, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Virtual_Musical_Instruments.html
+cent | Cent (music) | https://en.wikipedia.org/wiki/Cent_(music)
+choruslink | Chorus | https://en.wikipedia.org/wiki/Chorus_(audio_effect)
+chowning | John Chowning, who found it | https://en.wikipedia.org/wiki/John_Chowning
+clarinetphysics | Virtual musical instruments, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Virtual_Musical_Instruments.html
+combfilter | Comb filter | https://en.wikipedia.org/wiki/Comb_filter
+compressordesign | Digital dynamic range compressor design, a tutorial and analysis (Giannoulis, Massberg, Reiss) | https://www.aes.org/e-lib/browse.cfm?elib=16354
+compressorlink | Dynamic range compression | https://en.wikipedia.org/wiki/Dynamic_range_compression
+convolutionlink | Convolution | https://en.wikipedia.org/wiki/Convolution
+convolutionreverb | Convolution reverb | https://en.wikipedia.org/wiki/Convolution_reverb
+cymbal | Cymbal | https://en.wikipedia.org/wiki/Cymbal
+dcoffset | DC bias | https://en.wikipedia.org/wiki/DC_bias
+decibel | Decibel | https://en.wikipedia.org/wiki/Decibel
+delaylink | Delay (audio effect) | https://en.wikipedia.org/wiki/Delay_(audio_effect)
+digitalfilter | Introduction to digital filters, by Julius O. Smith | https://ccrma.stanford.edu/~jos/filters/
+doppler | Doppler effect | https://en.wikipedia.org/wiki/Doppler_effect
+drawbar | Additive synthesis | https://en.wikipedia.org/wiki/Additive_synthesis
+drummachine | Drum machine | https://en.wikipedia.org/wiki/Drum_machine
+dsf | The theory and technique of electronic music, by Miller Puckette: a whole book, free to read | https://msp.ucsd.edu/techniques.htm
+envelopefollower | Envelope detector | https://en.wikipedia.org/wiki/Envelope_detector
+eqcookbook | Audio EQ cookbook, by Robert Bristow-Johnson | https://www.w3.org/TR/audio-eq-cookbook
+fdn | Artificial reverberation, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Artificial_Reverberation.html
+fftlink | Fast Fourier transform | https://en.wikipedia.org/wiki/Fast_Fourier_transform
+flutephysics | Virtual musical instruments, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Virtual_Musical_Instruments.html
+fmsynthesis | Frequency modulation synthesis | https://en.wikipedia.org/wiki/Frequency_modulation_synthesis
+formant | Formant | https://en.wikipedia.org/wiki/Formant
+fourier | Fourier series | https://en.wikipedia.org/wiki/Fourier_series
+frequencyshift | Frequency shifting, in Audio time stretching and pitch scaling | https://en.wikipedia.org/wiki/Audio_time_stretching_and_pitch_scaling
+gatedreverb | Gated reverb | https://en.wikipedia.org/wiki/Gated_reverb
+glassharmonica | Glass harmonica | https://en.wikipedia.org/wiki/Glass_harmonica
+glitch | Glitch (music) | https://en.wikipedia.org/wiki/Glitch_(music)
+granular | Granular synthesis | https://en.wikipedia.org/wiki/Granular_synthesis
+hardsync | Oscillator sync | https://en.wikipedia.org/wiki/Oscillator_sync
+helmholtz | Helmholtz resonance | https://en.wikipedia.org/wiki/Helmholtz_resonance
+imagesource | Artificial reverberation, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Artificial_Reverberation.html
+jack | JACK | https://en.wikipedia.org/wiki/JACK_Audio_Connection_Kit
+karplus | Karplus-Strong string synthesis | https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis
+ladder | The art of VA filter design, by Vadim Zavalishin (the ladder has a chapter of its own) | https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf
+lfmodel | Source-filter model of speech | https://en.wikipedia.org/wiki/Source%E2%80%93filter_model
+lfolink | Low-frequency oscillation | https://en.wikipedia.org/wiki/Low-frequency_oscillation
+limiterlink | Limiter | https://en.wikipedia.org/wiki/Limiter
+linkwitz | Linkwitz-Riley filter | https://en.wikipedia.org/wiki/Linkwitz%E2%80%93Riley_filter
+lpclink | Linear predictive coding | https://en.wikipedia.org/wiki/Linear_predictive_coding
+membrane | Vibrations of a circular membrane | https://en.wikipedia.org/wiki/Vibration_of_a_circular_membrane
+mesh | Finite-difference schemes and meshes, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Finite_Difference_Schemes.html
+midi | MIDI | https://en.wikipedia.org/wiki/MIDI
+midicc | MIDI controllers, in the article about MIDI | https://en.wikipedia.org/wiki/MIDI
+midside | Joint encoding, with middle and side | https://en.wikipedia.org/wiki/Joint_encoding
+modalsynthesis | Physical modelling synthesis | https://en.wikipedia.org/wiki/Physical_modelling_synthesis
+morphing | Spectral audio signal processing, by Julius O. Smith | https://ccrma.stanford.edu/~jos/sasp/
+mpe | MIDI Polyphonic Expression, MPE | https://en.wikipedia.org/wiki/MIDI_Polyphonic_Expression
+noisegate | Noise gate | https://en.wikipedia.org/wiki/Noise_gate
+notchfilter | Band-stop filter | https://en.wikipedia.org/wiki/Band-stop_filter
+onepole | Introduction to digital filters, by Julius O. Smith | https://ccrma.stanford.edu/~jos/filters/
+onset | Spectral flux, which is what it listens for | https://en.wikipedia.org/wiki/Spectral_flux
+openair | OpenAIR, impulse responses from real places | https://www.openair.hosted.york.ac.uk/
+oscilloscope | Oscilloscope | https://en.wikipedia.org/wiki/Oscilloscope
+oversampling | Oversampling | https://en.wikipedia.org/wiki/Oversampling
+padsynth | The PADsynth algorithm, by Paul Nasca | https://zynaddsubfx.sourceforge.io/doc/PADsynth/PADsynth.htm
+pasp | Physical audio signal processing, by Julius O. Smith: a whole book | https://ccrma.stanford.edu/~jos/pasp/
+paulstretch | Paul's Extreme Sound Stretch | https://github.com/paulnasca/paulstretch_cpp
+phaseaccumulator | Numerically controlled oscillator: the same idea in hardware | https://en.wikipedia.org/wiki/Numerically_controlled_oscillator
+phasedistortion | Phase distortion synthesis | https://en.wikipedia.org/wiki/Phase_distortion_synthesis
+phasemodulation | Phase modulation | https://en.wikipedia.org/wiki/Phase_modulation
+phaserlink | Phaser (effect) | https://en.wikipedia.org/wiki/Phaser_(effect)
+phasevocoder | Phase vocoder | https://en.wikipedia.org/wiki/Phase_vocoder
+phisem | The Synthesis ToolKit, where PhISEM is explained | https://ccrma.stanford.edu/software/stk/
+pinknoise | Pink noise | https://en.wikipedia.org/wiki/Pink_noise
+pinktrombone | Pink Trombone, by Neil Thapen. Try it! | https://dood.al/pinktrombone/
+pipewire | PipeWire | https://en.wikipedia.org/wiki/PipeWire
+plasmaeffect | Plasma effect | https://en.wikipedia.org/wiki/Plasma_effect
+poly | Polyphony and monophony in instruments | https://en.wikipedia.org/wiki/Polyphony_and_monophony_in_instruments
+polyblamp | Rounding corners with BLAMP (Esqueda, Valimaki, Bilbao) | https://dafx.de/paper-archive/details/xRM0GiuF-JmeN0_aaP9VNg
+polyblep | PolyBLEP oscillator, explained step by step by Martin Finke | https://www.martin-finke.de/articles/audio-plugins-018-polyblep-oscillator
+pwm | Pulse-width modulation | https://en.wikipedia.org/wiki/Pulse-width_modulation
+randomlink | Pseudorandom number generator | https://en.wikipedia.org/wiki/Pseudorandom_number_generator
+rectifier | Octave effect | https://en.wikipedia.org/wiki/Octave_effect
+resonance | Resonance | https://en.wikipedia.org/wiki/Resonance
+reverblink | Reverb effect | https://en.wikipedia.org/wiki/Reverb_effect
+ringmod | Ring modulation | https://en.wikipedia.org/wiki/Ring_modulation
+rmslink | Root mean square | https://en.wikipedia.org/wiki/Root_mean_square
+samplehold | Sample and hold | https://en.wikipedia.org/wiki/Sample_and_hold
+sampling | Sample-based synthesis | https://en.wikipedia.org/wiki/Sample-based_synthesis
+sawtooth | Sawtooth wave | https://en.wikipedia.org/wiki/Sawtooth_wave
+saxophonephysics | Virtual musical instruments, by Julius O. Smith | https://ccrma.stanford.edu/~jos/pasp/Virtual_Musical_Instruments.html
+sidechain | Ducking | https://en.wikipedia.org/wiki/Ducking
+sinewave | Sine wave | https://en.wikipedia.org/wiki/Sine_wave
+singingbowl | Standing bell | https://en.wikipedia.org/wiki/Standing_bell
+sitar | Sitar | https://en.wikipedia.org/wiki/Sitar
+spectralgating | Noise reduction | https://en.wikipedia.org/wiki/Noise_reduction
+spectrogram | Spectrogram | https://en.wikipedia.org/wiki/Spectrogram
+spectrumanalyzer | Spectrum analyzer | https://en.wikipedia.org/wiki/Spectrum_analyzer
+square | Square wave | https://en.wikipedia.org/wiki/Square_wave_(waveform)
+stepsequencer | Music sequencer | https://en.wikipedia.org/wiki/Music_sequencer
+stft | Short-time Fourier transform | https://en.wikipedia.org/wiki/Short-time_Fourier_transform
+stickslip | Stick-slip phenomenon | https://en.wikipedia.org/wiki/Stick%E2%80%93slip_phenomenon
+stk | The Synthesis ToolKit, by Perry Cook and Gary Scavone | https://ccrma.stanford.edu/software/stk/
+subtractive | Subtractive synthesis | https://en.wikipedia.org/wiki/Subtractive_synthesis
+supersaw | The history of the super saw | https://www.perfectcircuit.com/signal/super-saw-history
+svf | State variable filter | https://en.wikipedia.org/wiki/State_variable_filter
+tapesaturation | Distortion (music) | https://en.wikipedia.org/wiki/Distortion_(music)
+terrainplugin | Terrain, by Aaron Anderson | https://www.kvraudio.com/product/terrain-by-aaron-anderson
+transient | Transient (acoustics) | https://en.wikipedia.org/wiki/Transient_(acoustics)
+trianglewave | Triangle wave | https://en.wikipedia.org/wiki/Triangle_wave
+vafilter | The art of VA filter design, by Vadim Zavalishin | https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf
+vibrato | Vibrato | https://en.wikipedia.org/wiki/Vibrato
+vital | Vital, a free wavetable synth | https://vital.audio/
+vocalfold | Vocal cords | https://en.wikipedia.org/wiki/Vocal_cords
+vocaltract | Vocal tract | https://en.wikipedia.org/wiki/Vocal_tract
+vocoderlink | Vocoder | https://en.wikipedia.org/wiki/Vocoder
+vowels | Vowel | https://en.wikipedia.org/wiki/Vowel
+vumeter | VU meter | https://en.wikipedia.org/wiki/VU_meter
+wavefolding | Waveshaper | https://en.wikipedia.org/wiki/Waveshaper
+waveguide | Digital waveguide synthesis | https://en.wikipedia.org/wiki/Digital_waveguide_synthesis
+wavelets | Discrete wavelet transform | https://en.wikipedia.org/wiki/Discrete_wavelet_transform
+waveshaper | Waveshaper | https://en.wikipedia.org/wiki/Waveshaper
+wavetablesynth | Wavetable synthesis | https://en.wikipedia.org/wiki/Wavetable_synthesis
+waveterrain | Wave terrain synthesis, and a plugin that does it | https://bedroomproducersblog.com/2024/10/18/wave-terrain-synth/
+whitenoise | White noise | https://en.wikipedia.org/wiki/White_noise
+window | Window function | https://en.wikipedia.org/wiki/Window_function
+wowflutter | Wow and flutter measurement | https://en.wikipedia.org/wiki/Wow_and_flutter_measurement
+yin | YIN, a fundamental frequency estimator for speech and music (de Cheveigne, Kawahara) | https://cagnazzo.wp.imt.fr/files/2013/05/2002_JASA_YIN.pdf
+kaosspad | Kaoss Pad: a pad to drag in, for effects | https://en.wikipedia.org/wiki/Kaoss_Pad

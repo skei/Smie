@@ -1,0 +1,35 @@
+smie-graph 17
+
+# from the manual: sine
+
+plugin name        "Setup sine"
+plugin id          "audio.skei.smie.setup.sine"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: sine"
+plugin type        generator
+
+node notes notes 0 0
+node sine sine -20 400
+show sine knobs
+node mod sine 0 100
+show mod knobs
+node amount amount 0 250
+show amount knobs
+set amount.amount 300
+node envelope envelope 120 100
+node vca multiply 50 550
+node level gain 50 650
+set level.gain 0.3
+node audio_out audio_out 50 750
+
+wire notes.freq sine.freq
+wire mod.out amount.in
+wire amount.out sine.fm
+wire notes.freq mod.freq
+wire notes.gate envelope.gate
+wire sine.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

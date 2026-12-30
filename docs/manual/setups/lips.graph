@@ -1,0 +1,35 @@
+smie-graph 17
+
+# from the manual: lips
+
+plugin name        "Setup lips"
+plugin id          "audio.skei.smie.setup.lips"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: lips"
+plugin type        generator
+
+node notes notes 0 0
+node lips lips 100 260
+show lips knobs
+node pipe pipe -20 100
+show pipe knobs
+set pipe.bounce 0.85
+node envelope envelope 250 100
+show envelope knobs
+set envelope.attack 0.05
+set envelope.sustain 0.8
+set envelope.release 0.1
+node gain gain -20 260
+node audio_out audio_out -20 410
+
+wire notes.freq lips.freq
+wire notes.freq pipe.freq
+wire notes.gate envelope.gate
+wire envelope.out lips.breath
+wire pipe.out lips.back
+wire lips.out pipe.in
+wire pipe.out gain.in
+wire gain.out audio_out.left
+
+knob lips.loose "Loose"

@@ -1,0 +1,51 @@
+smie-graph 17
+
+# from the manual: steps
+
+plugin name        "Setup steps"
+plugin id          "audio.skei.smie.setup.steps"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: steps"
+plugin type        generator
+
+node clock clock 0 0
+node steps steps 0 100
+show steps knobs
+set steps.step1 0
+set steps.step2 0.25
+set steps.step3 0.58
+set steps.step4 1
+set steps.step5 0.83
+set steps.step6 0.58
+set steps.step7 0.25
+set steps.step8 0.42
+node scale scale 40 250
+show scale knobs
+set scale.to_high 12
+node transpose transpose -20 400
+show transpose knobs
+set transpose.freq 110
+node saw saw -20 550
+node gain gain -20 650
+show gain knobs
+set gain.gain 0.2
+node audio_out audio_out -20 800
+
+wire clock.gate steps.clock
+wire steps.exact scale.in
+wire scale.out transpose.semitones
+wire transpose.out saw.freq
+wire saw.out gain.in
+wire gain.out audio_out.left
+
+knob steps.length "Length"
+knob steps.step1 "Step1"
+knob steps.step2 "Step2"
+knob steps.step3 "Step3"
+knob steps.step4 "Step4"
+knob steps.step5 "Step5"
+knob steps.step6 "Step6"
+knob steps.step7 "Step7"
+knob steps.step8 "Step8"
+knob steps.depth "Depth"

@@ -1,0 +1,35 @@
+smie-graph 17
+
+# from the manual: hihat
+
+plugin name        "Setup hihat"
+plugin id          "audio.skei.smie.setup.hihat"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: hihat"
+plugin type        generator
+
+node notes notes 0 0
+node envelope envelope 40 100
+show envelope knobs
+set envelope.attack 0.001
+set envelope.decay 0.06
+set envelope.sustain 0
+set envelope.release 0.05
+node noise noise 280 0
+node filter filter 320 100
+show filter knobs
+set filter.cutoff 8000
+set filter.resonance 0.4
+node vca multiply 210 260
+node level gain 210 360
+set level.gain 0.6
+node audio_out audio_out 210 460
+
+wire notes.gate envelope.gate
+wire noise.out filter.in
+wire filter.high vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

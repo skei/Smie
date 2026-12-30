@@ -1,0 +1,58 @@
+smie-graph 17
+
+# from the manual: bass
+
+plugin name        "Setup bass"
+plugin id          "audio.skei.smie.setup.bass"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bass"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node sub_freq transpose 120 100
+show sub_freq knobs
+set sub_freq.semitones -12
+node sub sine 120 260
+node ladder ladder 70 410
+show ladder knobs
+set ladder.cutoff 120
+set ladder.resonance 0.3
+node drive drive 70 560
+show drive knobs
+set drive.drive 4
+node mix mix 190 710
+node sub_level gain 320 410
+show sub_level knobs
+set sub_level.gain 0.8
+node envelope envelope 330 100
+show envelope knobs
+set envelope.attack 0.002
+set envelope.decay 0.25
+set envelope.sustain 0.6
+set envelope.release 0.1
+node sweep amount 330 260
+show sweep knobs
+set sweep.amount 1500
+node vca multiply 260 810
+node level gain 260 910
+set level.gain 0.35
+node audio_out audio_out 260 1010
+
+wire notes.freq saw.freq
+wire notes.freq sub_freq.freq
+wire sub_freq.out sub.freq
+wire saw.out ladder.in
+wire ladder.out drive.in
+wire drive.out mix.a
+wire sub.out sub_level.in
+wire sub_level.out mix.b
+wire notes.gate envelope.gate
+wire envelope.out sweep.in
+wire sweep.out ladder.mod
+wire mix.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

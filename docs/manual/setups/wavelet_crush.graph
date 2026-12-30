@@ -1,0 +1,28 @@
+smie-graph 17
+
+# from the manual: wavelet crush
+
+plugin name        "Setup wavelet crush"
+plugin id          "audio.skei.smie.setup.wavelet_crush"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelet crush"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node wavelet_crush wavelet_crush 0 80
+show wavelet_crush knobs
+set wavelet_crush.crush 0.5
+node audio_out audio_out 30 230
+
+wire audio_in.left wavelet_crush.left
+wire audio_in.right wavelet_crush.right
+wire wavelet_crush.left_out audio_out.left
+wire wavelet_crush.right_out audio_out.right
+
+knob wavelet_crush.crush "Crush"
+knob wavelet_crush.lose "Lose"
+knob wavelet_crush.again "Again"
+knob wavelet_crush.piece "Piece"
+knob wavelet_crush.move "Move"
+knob wavelet_crush.mix "Mix"

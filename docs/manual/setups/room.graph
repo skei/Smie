@@ -1,0 +1,36 @@
+smie-graph 17
+
+# from the manual: room
+
+plugin name        "Setup room"
+plugin id          "audio.skei.smie.setup.room"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: room"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node room room 10 150
+show room
+set room.mix 0.7
+node audio_out audio_out 40 400
+node lfo lfo 120 0
+show lfo knobs
+set lfo.rate 0.1
+set lfo.depth 0.3
+
+wire audio_in.left room.left
+wire audio_in.right room.right
+wire room.left_out audio_out.left
+wire room.right_out audio_out.right
+wire lfo.out room.move
+
+knob room.width "Width"
+knob room.depth "Depth"
+knob room.height "Height"
+knob room.x "X"
+knob room.y "Y"
+knob room.bounce "Bounce"
+knob room.damping "Damping"
+knob room.slow "Slow"
+knob room.mix "Mix"

@@ -1,0 +1,40 @@
+smie-graph 17
+
+# from the manual: harmonics
+
+plugin name        "Setup harmonics"
+plugin id          "audio.skei.smie.setup.harmonics"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: harmonics"
+plugin type        generator
+
+node notes notes 0 0
+node harmonics harmonics -20 410
+show harmonics knobs
+set harmonics.bright 0.1
+node env2 envelope 40 100
+show env2 knobs
+set env2.decay 0.6
+set env2.sustain 0.2
+node scale scale 40 260
+show scale knobs
+set scale.to_high 0.8
+node envelope envelope 320 100
+node vca multiply 150 560
+node level gain 150 660
+set level.gain 0.3
+node audio_out audio_out 150 760
+
+wire notes.freq harmonics.freq
+wire notes.gate env2.gate
+wire env2.out scale.in
+wire scale.out harmonics.mod
+wire notes.gate envelope.gate
+wire harmonics.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob harmonics.bright "Bright"
+knob harmonics.step "Step"

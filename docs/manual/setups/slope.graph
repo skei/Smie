@@ -1,0 +1,23 @@
+smie-graph 17
+
+# from the manual: slope
+
+plugin name        "Setup slope"
+plugin id          "audio.skei.smie.setup.slope"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: slope"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node slope slope 10 80
+show slope knobs
+node gain gain 10 180
+show gain knobs
+set gain.gain 2
+node audio_out audio_out 10 330
+
+wire audio_in.left slope.in
+wire slope.out gain.in
+wire gain.out audio_out.left
+

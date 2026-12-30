@@ -1,0 +1,31 @@
+smie-graph 17
+
+# from the manual: auto wah
+
+plugin name        "Setup auto wah"
+plugin id          "audio.skei.smie.setup.auto_wah"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: auto wah"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node follower follower 10 80
+show follower knobs
+set follower.attack 8
+set follower.release 120
+set follower.amount 2500
+node filter filter -60 240
+show filter knobs
+set filter.cutoff 350
+set filter.resonance 0.75
+node level gain -20 390
+set level.gain 1.2
+node audio_out audio_out -20 490
+
+wire audio_in.left follower.in
+wire audio_in.left filter.in
+wire follower.out filter.mod
+wire filter.band level.in
+wire level.out audio_out.left
+

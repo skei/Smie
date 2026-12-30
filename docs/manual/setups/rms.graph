@@ -1,0 +1,22 @@
+smie-graph 17
+
+# from the manual: rms
+
+plugin name        "Setup rms"
+plugin id          "audio.skei.smie.setup.rms"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: rms"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node rms rms 120 80
+show rms knobs
+node meter meter 120 240
+node audio_out audio_out 0 80
+
+wire audio_in.left rms.in
+wire rms.out meter.in
+wire audio_in.left audio_out.left
+
+knob rms.time "Time"

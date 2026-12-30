@@ -1,0 +1,33 @@
+smie-graph 17
+
+# from the manual: split drive
+
+plugin name        "Setup split drive"
+plugin id          "audio.skei.smie.setup.split_drive"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: split drive"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node bands bands 10 80
+show bands knobs
+set bands.split1 180
+set bands.split2 3000
+node mix mix 40 530
+node drive drive 50 230
+show drive knobs
+set drive.drive 8
+node mid_level gain 50 380
+show mid_level knobs
+set mid_level.gain 0.35
+node audio_out audio_out 40 630
+
+wire audio_in.left bands.in
+wire bands.low mix.a
+wire bands.middle drive.in
+wire drive.out mid_level.in
+wire mid_level.out mix.b
+wire bands.high mix.c
+wire mix.out audio_out.left
+

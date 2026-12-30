@@ -1,0 +1,28 @@
+smie-graph 17
+
+# from the manual: control
+
+plugin name        "Setup control"
+plugin id          "audio.skei.smie.setup.control"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: control"
+plugin type        effect
+
+node audio_in audio_in 300 160
+node filter filter 140 310
+node control control 0 0
+show control knobs
+node scale scale 0 160
+show scale knobs
+set scale.to_low 200
+set scale.to_high 8000
+node audio_out audio_out 140 410
+
+wire audio_in.left filter.in
+wire control.out scale.in
+wire scale.out filter.cutoff
+wire filter.low audio_out.left
+
+knob control.number "Number"
+knob control.start "Start"

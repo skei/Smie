@@ -1,0 +1,31 @@
+smie-graph 17
+
+# from the manual: pitch
+
+plugin name        "Setup pitch"
+plugin id          "audio.skei.smie.setup.pitch"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: pitch"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node pitch pitch 10 80
+show pitch knobs
+node saw saw 10 240
+node follower follower 230 80
+show follower knobs
+set follower.release 60
+node multiply multiply 120 340
+node audio_out audio_out 120 440
+
+wire audio_in.left pitch.in
+wire pitch.freq saw.freq
+wire audio_in.left follower.in
+wire saw.out multiply.a
+wire follower.out multiply.b
+wire multiply.out audio_out.left
+
+knob pitch.lowest "Lowest"
+knob pitch.highest "Highest"
+knob pitch.steady "Steady"

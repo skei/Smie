@@ -1,0 +1,37 @@
+smie-graph 17
+
+# from the manual: pump
+
+plugin name        "Setup pump"
+plugin id          "audio.skei.smie.setup.pump"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: pump"
+plugin type        effect
+
+node audio_in audio_in 120 300
+node left_vca multiply 60 450
+node right_vca multiply 180 450
+node beat_lfo beat_lfo 0 0
+show beat_lfo knobs
+set beat_lfo.beats 1
+set beat_lfo.shape 2
+node scale scale 0 150
+show scale knobs
+set scale.from_low -1
+set scale.to_low 0
+set scale.to_high 1
+node curve curve 0 300
+show curve knobs
+set curve.curve 0.6
+node audio_out audio_out 100 550
+
+wire audio_in.left left_vca.a
+wire audio_in.right right_vca.a
+wire beat_lfo.out scale.in
+wire scale.out curve.in
+wire curve.out left_vca.b
+wire curve.out right_vca.b
+wire left_vca.out audio_out.left
+wire right_vca.out audio_out.right
+

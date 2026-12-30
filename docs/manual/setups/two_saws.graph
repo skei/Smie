@@ -1,0 +1,43 @@
+smie-graph 17
+
+# from the manual: two saws
+
+plugin name        "Setup two saws"
+plugin id          "audio.skei.smie.setup.two_saws"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: two saws"
+plugin type        generator
+
+node notes notes 0 0
+node two_saws container 0 100
+pin two_saws in param freq = 110 min 20 max 10000 unit Hz scale log
+pin two_saws in param detune = 8 min -100 max 100
+pin two_saws in signal fm
+pin two_saws out signal out
+show two_saws
+node two_saws_saw1 saw 0 80 two_saws
+node two_saws_tune transpose 140 0 two_saws
+node two_saws_saw2 saw 140 80 two_saws
+node two_saws_both mix 40 160 two_saws
+node envelope envelope 150 100
+node vca multiply 70 250
+node level gain 70 350
+set level.gain 0.3
+node audio_out audio_out 70 450
+
+wire two_saws.freq two_saws_saw1.freq
+wire two_saws.freq two_saws_tune.freq
+wire two_saws.detune two_saws_tune.cents
+wire two_saws_tune.out two_saws_saw2.freq
+wire two_saws.fm two_saws_saw1.fm
+wire two_saws.fm two_saws_saw2.fm
+wire two_saws_saw1.out two_saws_both.a
+wire two_saws_saw2.out two_saws_both.b
+wire two_saws_both.out two_saws.out
+wire notes.freq two_saws.freq
+wire notes.gate envelope.gate
+wire two_saws.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left

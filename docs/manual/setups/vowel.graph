@@ -1,0 +1,28 @@
+smie-graph 17
+
+# from the manual: vowel
+
+plugin name        "Setup vowel"
+plugin id          "audio.skei.smie.setup.vowel"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: vowel"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node vowel vowel 30 150
+show vowel knobs
+set vowel.vowel 2
+node lfo lfo 120 0
+show lfo knobs
+set lfo.rate 0.7
+set lfo.depth 2
+node audio_out audio_out 30 300
+
+wire audio_in.left vowel.in
+wire lfo.out vowel.mod
+wire vowel.out audio_out.left
+
+knob vowel.vowel "Vowel"
+knob vowel.size "Size"
+knob vowel.mix "Mix"

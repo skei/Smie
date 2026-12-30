@@ -1,0 +1,36 @@
+smie-graph 17
+
+# from the manual: wavetable
+
+plugin name        "Setup wavetable"
+plugin id          "audio.skei.smie.setup.wavetable"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavetable"
+plugin type        generator
+
+node notes notes 0 0
+node wavetable wavetable -60 260
+show wavetable
+node slow envelope 40 100
+show slow knobs
+set slow.attack 2
+set slow.decay 3
+set slow.sustain 0.3
+node envelope envelope 320 100
+node vca multiply 130 480
+node level gain 130 580
+set level.gain 0.3
+node audio_out audio_out 130 680
+
+wire notes.freq wavetable.freq
+wire notes.gate slow.gate
+wire slow.out wavetable.move
+wire notes.gate envelope.gate
+wire wavetable.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob wavetable.set "Set"
+knob wavetable.position "Position"
