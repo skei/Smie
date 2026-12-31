@@ -1,0 +1,56 @@
+smie-graph 17
+
+# a landscape that is never still
+
+plugin name        "Setup plasma land"
+plugin id          "audio.skei.smie.setup.plasma_land"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: plasma land"
+plugin type        generator
+
+node notes notes 0 0
+node plasma_land plasma_land -260 410
+show plasma_land
+set plasma_land.speed 0.6
+node slow envelope 40 100
+show slow knobs
+set slow.decay 1.2
+set slow.sustain 0.3
+node scale scale 40 260
+show scale knobs
+set scale.to_high 0.2
+node envelope envelope 320 100
+node vca multiply 40 740
+node vca2 multiply 160 740
+node level gain 40 840
+set level.gain 0.3
+node audio_out audio_out 80 940
+node level2 gain 160 840
+set level2.gain 0.3
+
+wire notes.freq plasma_land.freq
+wire notes.gate slow.gate
+wire slow.out scale.in
+wire scale.out plasma_land.grow
+wire notes.gate envelope.gate
+wire plasma_land.left_out vca.a
+wire envelope.out vca.b
+wire plasma_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob plasma_land.x "X"
+knob plasma_land.y "Y"
+knob plasma_land.size "Size"
+knob plasma_land.narrow "Narrow"
+knob plasma_land.turn "Turn"
+knob plasma_land.loops "Loops"
+knob plasma_land.speed "Speed"
+knob plasma_land.detail "Detail"
+knob plasma_land.bend "Bend"
+knob plasma_land.hue "Hue"
+knob plasma_land.wide "Wide"

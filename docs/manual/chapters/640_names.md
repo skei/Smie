@@ -85,7 +85,7 @@ For pins, for modules and for what is in `state:`: words that belong to C, every
 | `module` | the name. The same as the file |
 | `version` | a number, for you |
 | `group` {^group!of a module} | where it is in the list. A new name makes a new group |
-| `in`, `out` | pins: `signal`, `param` or `spectrum`, and after that `=`, `or`, `min`, `max`, `unit`, `scale log`, `face`, `show`, `smooth` |
+| `in`, `out` | pins: `signal`, `param`, `spectrum`, `picture` or `values`, and after that `=`, `or`, `min`, `max`, `unit`, `scale log`, `face`, `show`, `smooth`, `like` |
 | `voices` {^voices!in a module} | `start`, `mix` or `last` |
 | `tail` {^tail!in a module} | for how many seconds it can be heard after the sound has stopped |
 | `latency` {^latency!in a module} | how late it is, in seconds. With `or`, the user can choose |
@@ -97,6 +97,7 @@ For pins, for modules and for what is in `state:`: words that belong to C, every
 | `size` {^size!in a module} | how large the picture is |
 | `meter` {^meter!in a module} | shows a variable from `state:` |
 | `main` {^main!in a module} | which knobs are the most important |
+| `icon` {^icon!in a module} | what the module looks like when it is small: the name of a module with the icon you want, like `icon filter`, or a drawing |
 | `takes` {^takes} | midi that shouldn't go through a note effect, because this module uses it |
 | `key_names` {^key_names} | the keys it plays, for names in the DAW |
 

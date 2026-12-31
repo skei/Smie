@@ -1,0 +1,79 @@
+smie-graph 17
+
+# your sound and a chord are cut into small square waves, and for each of them the strongest wins. then most of them are thrown away. so a drum loop
+# plays the chord, and a voice becomes an old computer. turn morph down for only your sound, and keep up for more of it
+
+plugin name        "Smie Blocks"
+plugin id          "audio.skei.smie.blocks"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node one saws 260 0
+set one.freq 110
+node two saws 420 0
+set two.freq 165
+node three saws 580 0
+set three.freq 261.63
+node chord_left mix 340 160
+node chord_right mix 500 160
+node much_left gain 340 300
+set much_left.gain 0.12
+node much_right gain 500 300
+set much_right.gain 0.12
+node how knob 160 160
+set how.value 0.5
+node some knob 0 160
+set some.value 0.12
+set some.low 0.01
+node same knob 0 260
+set same.value 0.2
+node blocks_left wavelet_morph 0 440
+node blocks_right wavelet_morph 260 440
+node volume volume 100 700
+set volume.level 0
+node out audio_out 100 820
+
+wire one.left chord_left.a
+wire two.left chord_left.b
+wire three.left chord_left.c
+wire one.right chord_right.a
+wire two.right chord_right.b
+wire three.right chord_right.c
+wire chord_left.out much_left.in
+wire chord_right.out much_right.in
+wire in.left blocks_left.a
+wire in.right blocks_right.a
+wire much_left.out blocks_left.b
+wire much_right.out blocks_right.b
+wire how.out blocks_left.morph
+wire how.out blocks_right.morph
+wire some.out blocks_left.keep
+wire some.out blocks_right.keep
+wire same.out blocks_left.square
+wire same.out blocks_right.square
+wire blocks_left.out volume.left
+wire blocks_right.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob how.value "Morph"
+knob some.value "Keep"
+knob same.value "Square"
+knob one.freq "Low tone" range 40 440
+knob two.freq "Middle tone" range 40 880
+knob three.freq "High tone" range 80 1760
+knob volume.level "Volume"
+
+front size 700 180
+front text "Smie Blocks" 20 8 300 34 24
+front text "your sound and a chord in small square pieces. the strongest wins, and keep is how many are left" 21 43 660 18 12
+front knob how.value 27 74 80 82
+front knob some.value 121 74 80 82
+front knob same.value 216 74 80 82
+front knob one.freq 310 74 80 82
+front knob two.freq 404 74 80 82
+front knob three.freq 499 74 80 82
+front knob volume.level 593 74 80 82

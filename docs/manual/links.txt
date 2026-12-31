@@ -132,3 +132,15 @@ window | Window function | https://en.wikipedia.org/wiki/Window_function
 wowflutter | Wow and flutter measurement | https://en.wikipedia.org/wiki/Wow_and_flutter_measurement
 yin | YIN, a fundamental frequency estimator for speech and music (de Cheveigne, Kawahara) | https://cagnazzo.wp.imt.fr/files/2013/05/2002_JASA_YIN.pdf
 kaosspad | Kaoss Pad: a pad to drag in, for effects | https://en.wikipedia.org/wiki/Kaoss_Pad
+bilinear | Bilinear interpolation | https://en.wikipedia.org/wiki/Bilinear_interpolation
+vectorsynth | Vector synthesis | https://en.wikipedia.org/wiki/Vector_synthesis
+spritesheet | Texture atlas: many pictures in one | https://en.wikipedia.org/wiki/Texture_atlas
+magiceye | Magic eye tube | https://en.wikipedia.org/wiki/Magic_eye_tube
+gameoflife | Conway's Game of Life | https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life
+pentatonic | Pentatonic scale | https://en.wikipedia.org/wiki/Pentatonic_scale
+additive | Additive synthesis | https://en.wikipedia.org/wiki/Additive_synthesis
+signalchain | Effects, and their order | https://en.wikipedia.org/wiki/Effects_unit
+feedbackvideo | Video feedback | https://en.wikipedia.org/wiki/Video_feedback
+fibonacci | The Fibonacci numbers | https://en.wikipedia.org/wiki/Fibonacci_sequence
+pisano | How long it is until they repeat | https://en.wikipedia.org/wiki/Pisano_period
+speech | Speech synthesis | https://en.wikipedia.org/wiki/Speech_synthesis

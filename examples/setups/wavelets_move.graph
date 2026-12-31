@@ -1,0 +1,30 @@
+smie-graph 17
+
+# sends octaves where others should be, and plays pieces of them again or backwards, by chance
+
+plugin name        "Setup wavelets move"
+plugin id          "audio.skei.smie.setup.wavelets_move"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelets move"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_wavelets to_wavelets 10 80
+node wavelets_move wavelets_move 10 180
+show wavelets_move knobs
+set wavelets_move.again 0.4
+set wavelets_move.back 0.3
+node from_wavelets from_wavelets 10 330
+node audio_out audio_out -10 430
+
+wire audio_in.left to_wavelets.in
+wire to_wavelets.out wavelets_move.in
+wire wavelets_move.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+
+knob wavelets_move.move "Move"
+knob wavelets_move.again "Again"
+knob wavelets_move.back "Back"
+knob wavelets_move.times "Times"

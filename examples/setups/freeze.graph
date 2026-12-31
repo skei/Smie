@@ -1,0 +1,21 @@
+smie-graph 17
+
+# holds the sound it hears when freeze is turned on, for as long as you like
+
+plugin name        "Setup freeze"
+plugin id          "audio.skei.smie.setup.freeze"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: freeze"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node freeze freeze 10 80
+show freeze knobs
+node audio_out audio_out 10 230
+
+wire audio_in.left freeze.in
+wire freeze.out audio_out.left
+
+knob freeze.freeze "Freeze"
+knob freeze.drift "Drift"

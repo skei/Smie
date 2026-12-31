@@ -1,0 +1,37 @@
+smie-graph 17
+
+# a frequency, up or down
+
+plugin name        "Setup transpose"
+plugin id          "audio.skei.smie.setup.transpose"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: transpose"
+plugin type        generator
+
+node notes notes 0 0
+node one saw 0 100
+node transpose transpose 120 100
+show transpose knobs
+set transpose.cents 9
+node two saw 120 250
+node mix mix 60 350
+node envelope envelope 330 100
+node vca multiply 190 450
+node level gain 190 550
+set level.gain 0.3
+node audio_out audio_out 190 650
+
+wire notes.freq one.freq
+wire notes.freq transpose.freq
+wire transpose.out two.freq
+wire one.out mix.a
+wire two.out mix.b
+wire notes.gate envelope.gate
+wire mix.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob transpose.semitones "Semitones"
+knob transpose.cents "Cents"

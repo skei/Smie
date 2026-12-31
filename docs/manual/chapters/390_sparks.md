@@ -1,4 +1,4 @@
-# Sixty things to try
+# Seventy-five things to try
 
 {^ideas}For the evenings when the graph is empty, and so is the head. Pick one with your eyes closed. None of them is explained, on purpose. The modules are, in [[All the modules]].
 
@@ -79,3 +79,21 @@
 58. Take a paper from [[References and more to read]], and make the first formula in it.
 59. Let 200 lines of Python write a graph with 300 modules.
 60. Take a module you don't understand. Take away a line. Listen. Put it back. Now you do.
+
+**With pictures, values and partials**
+
+61. Connect `picture_plasma` to `picture_land`, and play it slowly.
+62. Put a photo of somebody you like in `picture_file`, and listen to it with `picture_tones`.
+63. Send a picture through `picture_echo`, and let the kick drum decide how much.
+64. Let `picture_follow` watch the picture, and turn the cutoff.
+65. Draw a path in `xy_pad`, and run it around in `terrain`.
+66. Take the overtones from a voice with `spectrum_values`, and play them on `overtones`.
+67. Glide between two drawings with `values_mix`, over four minutes.
+68. Turn a row of `bars` with `values_turn`, one step for each beat.
+69. Send noise through `partials_follow`, and hold a large chord.
+70. Put `partials_drops` before `partials_ring`, and play only one note.
+71. Swap `partials_wave` and `partials_blur`. Is it the same?
+72. Split a drum loop with `to_wavelets`, make only the quick pieces louder, and put it together again.
+73. Paint a door in the spectrum with `spectrum_paint`, and send a whole song through it.
+74. Write your name with `words`.
+75. Put a graph on the front that makes no sound at all, only pictures.

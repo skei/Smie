@@ -1,0 +1,38 @@
+smie-graph 17
+
+# four sounds in and four out, and squares to click
+
+plugin name        "Setup matrix"
+plugin id          "audio.skei.smie.setup.matrix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: matrix"
+plugin type        effect
+
+node lfo lfo 230 80
+show lfo knobs
+set lfo.rate 0.5
+node matrix matrix 100 240
+show matrix
+node audio_in audio_in 0 0
+node follower follower 10 80
+show follower knobs
+set follower.amount 2000
+node pan pan 10 700
+node ladder ladder -20 550
+show ladder knobs
+set ladder.cutoff 400
+node audio_out audio_out 10 800
+
+wire lfo.out matrix.in1
+wire audio_in.left follower.in
+wire follower.out matrix.in2
+wire matrix.out1 pan.mod
+wire matrix.out2 ladder.mod
+wire audio_in.left ladder.in
+wire ladder.out pan.in
+wire pan.left audio_out.left
+wire pan.right audio_out.right
+
+knob matrix.much "Much"
+knob matrix.fade "Fade"

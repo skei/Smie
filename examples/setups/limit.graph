@@ -1,0 +1,42 @@
+smie-graph 17
+
+# never less than low, never more than high
+
+plugin name        "Setup limit"
+plugin id          "audio.skei.smie.setup.limit"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: limit"
+plugin type        generator
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.depth 2
+node limit limit 0 150
+show limit knobs
+set limit.low -1
+set limit.high 1
+node chart chart 0 300
+show chart
+set chart.low -2
+set chart.high 2
+node scale scale 0 560
+show scale knobs
+set scale.from_low -1
+set scale.to_low 110
+set scale.to_high 220
+node saw saw 0 710
+node gain gain 0 810
+show gain knobs
+set gain.gain 0.15
+node audio_out audio_out 0 960
+
+wire lfo.out limit.in
+wire limit.out chart.in
+wire chart.out scale.in
+wire scale.out saw.freq
+wire saw.out gain.in
+wire gain.out audio_out.left
+
+knob limit.low "Low"
+knob limit.high "High"

@@ -1,0 +1,139 @@
+smie-graph 17
+
+# chords that talk. one voice says words all the time a key is down, and is never heard itself. each note listens to how loud the voice is at its own
+# overtones, and its own sines are as loud as that. so the words come out as a chord, and never out of tune. click on the sounds for other words
+
+plugin name        "Smie Talk"
+plugin id          "audio.skei.smie.talk"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node any last_note -520 -150
+set any.again 0
+node time clock -400 -150
+set time.beats 1
+node open multiply -400 0
+node says words -400 160
+show says picture
+set says.freq 90
+set says.melody 0
+set says.breath 0.3
+node parts to_spectrum -400 420
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node heard spectrum_values 120 180
+show heard picture
+set heard.places 1
+set heard.parts 32
+set heard.gain 6
+set heard.fall 40
+node tone overtones 120 380
+show tone picture
+node shape envelope 420 260
+set shape.attack 0.02
+set shape.decay 1
+set shape.sustain 1
+set shape.release 0.4
+node level multiply 120 600
+node all voices 240 760
+node room reverb 240 860
+set room.mix 0.2
+node volume volume 240 980
+set volume.level -9
+node limit limiter 240 1100
+node out audio_out 240 1220
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire any.gate open.a
+wire time.gate open.b
+wire open.out says.gate
+wire says.out parts.in
+wire parts.out heard.in
+wire expression.out heard.freq
+wire expression.out tone.freq
+wire heard.out tone.loud
+wire keys.gate shape.gate
+wire tone.out level.a
+wire shape.out level.b
+wire level.out expression.left
+wire expression.left_out all.left
+wire all.left_out room.left
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out limit.left
+wire volume.right_out limit.right
+wire limit.left_out out.left
+wire limit.right_out out.right
+
+knob says.word "First"
+knob says.chain "How many"
+knob says.speed "Speed"
+knob says.size "Head"
+knob time.beats "Beats" range 0.5 4
+knob heard.fall "Slow" range 0 1000
+knob tone.bright "Bright"
+knob tone.stretch "Bells"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 640 580
+front text "Smie Talk" 20 8 300 34 24
+front text "play chords. as long as a key is down, there is a new word on each beat, and the chord has the sound of it" 21 43 600 18 12
+front view says 20 70 600 240
+front view tone 20 320 600 70
+front knob says.word 35 398 70 82
+front knob says.chain 135 398 70 82
+front knob says.speed 235 398 70 82
+front knob says.size 335 398 70 82
+front knob time.beats 435 398 70 82
+front knob heard.fall 535 398 70 82
+front knob tone.bright 35 488 70 82
+front knob tone.stretch 135 488 70 82
+front knob shape.attack 235 488 70 82
+front knob shape.release 335 488 70 82
+front knob room.mix 435 488 70 82
+front knob volume.level 535 488 70 82

@@ -1,0 +1,41 @@
+smie-graph 17
+
+# an equalizer to drag in
+
+plugin name        "Setup equalizer"
+plugin id          "audio.skei.smie.setup.equalizer"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: equalizer"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node equalizer equalizer 0 80
+show equalizer
+set equalizer.low_cut 40
+set equalizer.low 3
+set equalizer.body -4
+set equalizer.bright 3
+set equalizer.high 2
+node audio_out audio_out 30 440
+
+wire audio_in.left equalizer.left
+wire audio_in.right equalizer.right
+wire equalizer.left_out audio_out.left
+wire equalizer.right_out audio_out.right
+
+knob equalizer.low_cut "Low cut"
+knob equalizer.low "Low"
+knob equalizer.low_freq "Low freq"
+knob equalizer.body "Body"
+knob equalizer.body_freq "Body freq"
+knob equalizer.body_width "Body width"
+knob equalizer.middle "Middle"
+knob equalizer.middle_freq "Middle freq"
+knob equalizer.middle_width "Middle width"
+knob equalizer.bright "Bright"
+knob equalizer.bright_freq "Bright freq"
+knob equalizer.bright_width "Bright width"
+knob equalizer.high "High"
+knob equalizer.high_freq "High freq"
+knob equalizer.high_cut "High cut"

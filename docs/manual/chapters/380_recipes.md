@@ -1,6 +1,6 @@
 # Things to build
 
-{^recipes}{^ideas}These go from a well-known synth to things that don't have a name. Build them from an empty graph, and not from the file, at least the first ones. It is slower, and that is the point. Every one of them is also in `docs/manual/recipes/`.
+{^recipes}{^ideas}These go from a well-known synth to things that don't have a name. Build them from an empty graph, and not from the file, at least the first ones. It is slower, and that is the point. Every one of them is also in `examples/recipes/`.
 
 What to look for is in the text: *why* it sounds as it does. Then change one thing at a time, and break it.
 

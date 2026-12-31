@@ -1,0 +1,23 @@
+smie-graph 17
+
+# takes away one frequency, for example hum at 50 Hz
+
+plugin name        "Setup notch"
+plugin id          "audio.skei.smie.setup.notch"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: notch"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node notch notch 10 80
+show notch knobs
+set notch.freq 50
+set notch.width 0.3
+node audio_out audio_out 10 230
+
+wire audio_in.left notch.in
+wire notch.out audio_out.left
+
+knob notch.freq "Freq"
+knob notch.width "Width"

@@ -1,0 +1,28 @@
+smie-graph 17
+
+# moves all frequencies just as many Hz
+
+plugin name        "Setup spectrum shift"
+plugin id          "audio.skei.smie.setup.spectrum_shift"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum shift"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_shift spectrum_shift 10 180
+show spectrum_shift knobs
+set spectrum_shift.shift 80
+node from_spectrum from_spectrum 10 330
+node mix mix 0 430
+node audio_out audio_out 0 530
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_shift.in
+wire spectrum_shift.out from_spectrum.in
+wire audio_in.left mix.a
+wire from_spectrum.out mix.b
+wire mix.out audio_out.left
+
+knob spectrum_shift.shift "Shift"

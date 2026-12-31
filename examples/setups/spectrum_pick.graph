@@ -1,0 +1,30 @@
+smie-graph 17
+
+# makes one spectrum of two, by choosing for each frequency
+
+plugin name        "Setup spectrum pick"
+plugin id          "audio.skei.smie.setup.spectrum_pick"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum pick"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node side_in side_in 120 0
+node two to_spectrum 130 80
+node spectrum_pick spectrum_pick 70 180
+show spectrum_pick knobs
+set spectrum_pick.kind 2
+node from_spectrum from_spectrum 70 330
+node audio_out audio_out 70 430
+
+wire audio_in.left one.in
+wire side_in.left two.in
+wire one.out spectrum_pick.a
+wire two.out spectrum_pick.b
+wire spectrum_pick.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_pick.kind "Kind"
+knob spectrum_pick.level "Level"

@@ -1,0 +1,34 @@
+smie-graph 17
+
+# watches a picture, and says how light it is, how much moves in it, and where
+
+plugin name        "Setup picture follow"
+plugin id          "audio.skei.smie.setup.picture_follow"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture follow"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node picture_draw picture_draw 0 80
+show picture_draw picture
+node picture_follow picture_follow 0 350
+show picture_follow
+node scale scale 50 680
+show scale knobs
+set scale.to_low 200
+set scale.to_high 6000
+node filter filter 10 830
+node audio_out audio_out -10 930
+
+wire audio_in.left picture_draw.left
+wire audio_in.right picture_draw.right
+wire picture_draw.out picture_follow.in
+wire picture_follow.moves scale.in
+wire scale.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.low audio_out.left
+wire filter.low audio_out.right
+
+knob picture_follow.gain "Gain"
+knob picture_follow.smooth "Smooth"

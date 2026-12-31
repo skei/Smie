@@ -1,0 +1,40 @@
+smie-graph 17
+
+# keeps the value that comes in, until the clock goes up again
+
+plugin name        "Setup hold"
+plugin id          "audio.skei.smie.setup.hold"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: hold"
+plugin type        generator
+
+node noise noise 0 0
+node hold hold 50 150
+show hold knobs
+node clock clock 120 0
+show clock knobs
+set clock.beats 0.25
+node amount amount 50 250
+show amount knobs
+set amount.amount 1500
+node filter filter 40 400
+show filter knobs
+set filter.cutoff 1800
+set filter.resonance 0.8
+node saw saw 170 250
+show saw knobs
+set saw.freq 55
+node gain gain 40 550
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 40 700
+
+wire noise.out hold.in
+wire clock.gate hold.clock
+wire hold.out amount.in
+wire amount.out filter.mod
+wire saw.out filter.in
+wire filter.low gain.in
+wire gain.out audio_out.left
+

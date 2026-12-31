@@ -1,0 +1,28 @@
+smie-graph 17
+
+# a knob that looks like you want
+
+plugin name        "Setup film knob"
+plugin id          "audio.skei.smie.setup.film_knob"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: film knob"
+plugin type        effect
+
+node film_knob film_knob 0 0
+show film_knob
+set film_knob.low 100
+set film_knob.high 6000
+set film_knob.value 0.4
+node filter filter 120 240
+node audio_in audio_in 270 0
+node audio_out audio_out 120 340
+
+wire film_knob.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.low audio_out.left
+
+knob film_knob.value "Value"
+knob film_knob.low "Low"
+knob film_knob.high "High"
+knob film_knob.count "Count"

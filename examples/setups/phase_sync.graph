@@ -1,0 +1,48 @@
+smie-graph 17
+
+# as phase_times, but any number
+
+plugin name        "Setup phase sync"
+plugin id          "audio.skei.smie.setup.phase_sync"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phase sync"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node phase_sync phase_sync 0 410
+show phase_sync
+set phase_sync.times 1
+node env2 envelope 150 100
+show env2 knobs
+set env2.decay 1
+set env2.sustain 0.1
+node scale scale 150 260
+show scale knobs
+set scale.to_high 4
+node shape_saw shape_saw -10 620
+node smooth_jumps smooth_jumps 10 720
+node envelope envelope 430 100
+node vca multiply 220 820
+node level gain 220 920
+set level.gain 0.3
+node audio_out audio_out 220 1020
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_sync.phase
+wire phasor.step phase_sync.step
+wire phasor.wrap phase_sync.wrap
+wire notes.gate env2.gate
+wire env2.out scale.in
+wire scale.out phase_sync.mod
+wire phase_sync.out shape_saw.phase
+wire shape_saw.out smooth_jumps.in
+wire phase_sync.wrap_out smooth_jumps.wrap
+wire notes.gate envelope.gate
+wire smooth_jumps.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phase_sync.times "Times"

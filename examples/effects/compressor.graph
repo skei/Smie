@@ -13,6 +13,7 @@ plugin type        effect
 node in audio_in 0 0
 node press compressor 0 140
 show press picture
+set press.gain 5
 node out audio_out 20 460
 
 wire in.left press.left

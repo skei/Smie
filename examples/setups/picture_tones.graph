@@ -1,0 +1,48 @@
+smie-graph 17
+
+# plays a picture from the left to the right, as if it was notes
+
+plugin name        "Setup picture tones"
+plugin id          "audio.skei.smie.setup.picture_tones"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture tones"
+plugin type        generator
+
+node notes notes 0 0
+node picture_tones picture_tones -220 100
+show picture_tones
+file picture_tones image "drawing.png"
+set picture_tones.octaves 4
+set picture_tones.seconds 6
+node envelope envelope 450 100
+node vca multiply 120 440
+node vca2 multiply 240 440
+node level gain 120 540
+set level.gain 0.3
+node audio_out audio_out 160 640
+node level2 gain 240 540
+set level2.gain 0.3
+
+wire notes.freq picture_tones.freq
+wire notes.gate picture_tones.start
+wire notes.gate envelope.gate
+wire picture_tones.left_out vca.a
+wire envelope.out vca.b
+wire picture_tones.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob picture_tones.octaves "Octaves"
+knob picture_tones.tune "Tune"
+knob picture_tones.seconds "Seconds"
+knob picture_tones.beats "Beats"
+knob picture_tones.clean "Clean"
+knob picture_tones.dark "Dark"
+knob picture_tones.turn "Turn"
+knob picture_tones.zoom "Zoom"
+knob picture_tones.bright "Bright"
+knob picture_tones.wide "Wide"

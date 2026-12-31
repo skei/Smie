@@ -1,0 +1,32 @@
+smie-graph 17
+
+# one filter that can be seven kinds
+
+plugin name        "Setup multi filter"
+plugin id          "audio.skei.smie.setup.multi_filter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: multi filter"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node multi_filter multi_filter -40 150
+show multi_filter knobs
+show multi_filter picture
+set multi_filter.kind 1
+set multi_filter.cutoff 900
+set multi_filter.resonance 0.5
+node audio_out audio_out -10 410
+node beat_lfo beat_lfo 120 0
+show beat_lfo knobs
+set beat_lfo.depth 1.5
+
+wire audio_in.left multi_filter.left
+wire audio_in.right multi_filter.right
+wire multi_filter.left_out audio_out.left
+wire multi_filter.right_out audio_out.right
+wire beat_lfo.out multi_filter.mod
+
+knob multi_filter.kind "Kind"
+knob multi_filter.cutoff "Cutoff"
+knob multi_filter.resonance "Resonance"

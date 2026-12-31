@@ -1,0 +1,59 @@
+smie-graph 17
+
+# you fly through a tunnel, as in the demos from the nineties
+
+plugin name        "Setup picture tunnel"
+plugin id          "audio.skei.smie.setup.picture_tunnel"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture tunnel"
+plugin type        generator
+
+node picture_tunnel picture_tunnel -200 150
+show picture_tunnel
+set picture_tunnel.speed 0.15
+node picture_land picture_land -340 480
+show picture_land picture
+node notes notes 0 0
+node x lfo 280 0
+show x knobs
+set x.rate 0.11
+set x.depth 0.2
+node y lfo 490 0
+show y knobs
+set y.rate 0.07
+set y.depth 0.2
+node envelope envelope 490 150
+node vca multiply 80 750
+node vca2 multiply 200 750
+node level gain 80 850
+set level.gain 0.3
+node audio_out audio_out 120 950
+node level2 gain 200 850
+set level2.gain 0.3
+
+wire picture_tunnel.out picture_land.look
+wire notes.freq picture_land.freq
+wire x.out picture_tunnel.move_x
+wire y.out picture_tunnel.move_y
+wire notes.gate envelope.gate
+wire picture_land.left_out vca.a
+wire envelope.out vca.b
+wire picture_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob picture_tunnel.speed "Speed"
+knob picture_tunnel.spin "Spin"
+knob picture_tunnel.twist "Twist"
+knob picture_tunnel.square "Square"
+knob picture_tunnel.around "Around"
+knob picture_tunnel.length "Length"
+knob picture_tunnel.dark "Dark"
+knob picture_tunnel.hue "Hue"
+knob picture_tunnel.color "Color"
+knob picture_tunnel.x "X"
+knob picture_tunnel.y "Y"

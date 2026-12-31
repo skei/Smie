@@ -1,0 +1,54 @@
+smie-graph 17
+
+# a filter for partials
+
+plugin name        "Setup partials filter"
+plugin id          "audio.skei.smie.setup.partials_filter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials filter"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.count 200
+node partials_filter partials_filter 200 510
+show partials_filter
+set partials_filter.freq 300
+set partials_filter.slope 48
+set partials_filter.peak 12
+node envelope envelope 500 100
+node amount amount 500 360
+show amount knobs
+set amount.amount 4
+node partials_sound partials_sound 200 760
+node vca multiply 350 860
+node vca2 multiply 470 860
+node level gain 350 960
+set level.gain 0.3
+node audio_out audio_out 390 1060
+node level2 gain 470 960
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_filter.in
+wire envelope.out amount.in
+wire amount.out partials_filter.move
+wire partials_filter.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_filter.type "Type"
+knob partials_filter.freq "Freq"
+knob partials_filter.slope "Slope"
+knob partials_filter.width "Width"
+knob partials_filter.peak "Peak"
+knob partials_filter.follow "Follow"

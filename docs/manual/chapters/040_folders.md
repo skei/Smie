@@ -7,7 +7,8 @@
 | folder | what is in it |
 |---|---|
 | `build/` | the programs: `smie`, `smie-cli`, `smie.clap` and `smie.vst3`. In the source code, also the scripts that build them |
-| `modules/` | the modules (`.mod`), and the units they share (`.h`). The ones you make are saved here too, unless you say something else |
+| `modules/` | the modules (`.mod`). The ones you make are saved here too, unless you say something else |
+| `units/` | C functions that several modules share (`.h`), see [[Units]] |
 | `containers/` | containers that can be used in all graphs. They are graphs with one container in them |
 | `graphs/` | your own graphs. Empty to begin with |
 | `examples/` | graphs to play and to learn from: `instruments/`, `effects/` and `other/`, which has note effects and things that play by themselves |
@@ -58,6 +59,7 @@ When you save a module or a graph, it goes into the Smie folder. That is the sim
 
     [folders]
     modules    = ~/smie/modules
+    units      = ~/smie/units          # beside your modules, if this isn't here
     containers = ~/smie/containers
     sounds     = ~/smie/sounds
     pictures   = ~/smie/pictures
@@ -68,12 +70,24 @@ The modules that come with Smie are still there. If you change one of them, your
 
 This is a good thing to do on the first day. Then a new version of Smie is only a new folder, and `~/smie` is something you can take a backup of, or have in git.
 
+### Folders for modules and graphs
+
+{^folders!in modules/}{^modules!in folders}With many modules, you can make folders in `modules/`, and folders in those. A module can be moved while Smie runs, and the graphs that use it still work, because a graph only knows its name.
+
+- Each folder is a group of its own in the list of modules, after the others, and a folder in a folder is a group in that group. If the folder has the name of a group that is there already, like `effects`, the modules are in that one.
+- **Move to**, in the menu of the right button on a module of yours, moves it, also to a new folder. Write `old/drums` to get a folder in a folder.
+- `graphs/` works the same way, and is a tree in the panel *Files*.
+- To turn a folder off, put a dot in front of its name: `.old`.
+- A folder can be a link to one somewhere else.
+- If two modules have the same name, Smie says so. The one that isn't in a folder is used, or else the first.
+- `modules/own/` and `units/own/` in the Smie folder are left out of git, and of the zip.
+
 ## The kinds of files
 
 | ends with | what it is | explained in |
 |---|---|---|
 | `.mod` | a module | [[Writing modules]] |
-| `.h` in `modules/` | a unit: C functions for several modules | [[Units]] |
+| `.h` in `units/`, or beside a module | a unit: C functions for several modules | [[Units]] |
 | `.graph` | a graph, a container, or a template | [[The graph file]] |
 | `.cfg` in `configs/` | a config, or settings | [[Configs]], [[Settings]] |
 | `.cfg` in `themes/` | colors | [[Themes]] |

@@ -55,7 +55,7 @@ set far.blend 0.6
 node all voices 200 1100
 node room reverb 200 1200
 node volume volume 200 1320
-set volume.level -1
+set volume.level 1
 node out audio_out 200 1440
 
 wire keys.gate strings.gate

@@ -1,0 +1,60 @@
+smie-graph 17
+
+# it says a word each time you hit a key, and the key is how high the voice is (an octave below what you play, because low voices are easier to understand). write your own words by clicking on the sounds in the picture. there
+# are eight words, and first and how many choose which of them are used. turn hold on, and it stays on the last vowel, so you can sing slowly
+
+plugin name        "Smie Hello"
+plugin id          "audio.skei.smie.hello"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node keys last_note 0 0
+node deeper transpose -160 80
+set deeper.semitones -12
+node says words 0 160
+show says picture
+node room reverb 0 460
+set room.mix 0.15
+set room.size 0.4
+set room.time 1.2
+node volume volume 0 600
+set volume.level 3
+node out audio_out 0 720
+
+wire keys.freq deeper.freq
+wire deeper.out says.freq
+wire keys.gate says.gate
+wire says.out room.left
+wire says.out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob says.word "First"
+knob says.chain "How many"
+knob says.speed "Speed"
+knob says.size "Head"
+knob says.melody "Melody"
+knob says.breath "Breath"
+knob says.hold "Hold"
+knob deeper.semitones "Pitch" range -24 12
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 640 560
+front text "Smie Hello" 20 8 300 34 24
+front text "play some keys, and click on the sounds to write another word. a double-click takes one away" 21 43 600 18 12
+front view says 20 70 600 290
+front knob says.word 40 370 80 82
+front knob says.chain 160 370 80 82
+front knob says.speed 280 370 80 82
+front knob says.size 400 370 80 82
+front knob says.melody 520 370 80 82
+front knob says.breath 40 462 80 82
+front knob says.hold 160 462 80 82
+front knob deeper.semitones 280 462 80 82
+front knob room.mix 400 462 80 82
+front knob volume.level 520 462 80 82

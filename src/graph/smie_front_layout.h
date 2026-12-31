@@ -102,8 +102,35 @@ public:
     }
     addTexts(&front,AGraph,false);
     if (AGraph.front_presets.used && !AGraph.presets.empty()) front.items.push_back(makeItem(SMIE_FRONT_PRESETS,AGraph.front_presets,0));
+    sortAreas(&front.items);
     addThemes(&front,AGraph);
     return front;
+  }
+
+  //----------
+
+  // the box with this number, or nullptr
+
+  static const SMIE_FrontItem* findOwner(const std::vector<SMIE_FrontItem>& AItems, int AArea) {
+    if (AArea > 0) for (const SMIE_FrontItem& item : AItems) if (item.owns == AArea) return &item;
+    return nullptr;
+  }
+
+  // is it in the box? the middle of it must be, or the middle of what it is in, on the same page.
+  // APage: if the box has pages, it gets the one it is on
+
+  static bool isInBox(const std::vector<SMIE_FrontItem>& AItems, const SMIE_FrontItem& ABox, const SMIE_FrontItem& AItem, int* APage=nullptr) {
+    const SMIE_FrontItem* item = &AItem;
+    while (item) {
+      if ((item->kind == ABox.kind) && (item->index == ABox.index)) return false;           // itself
+      if ((ABox.owns > 0) && (item->area == ABox.owns)) { if (APage) *APage = item->page; return true; }
+      if ((ABox.owns <= 0) && (item->area == ABox.area) && (item->page == ABox.page)) {
+        float x = item->x + item->w * 0.5f, y = item->y + item->h * 0.5f;
+        if ((x > ABox.x) && (y > ABox.y) && (x < ABox.x + ABox.w) && (y < ABox.y + ABox.h) && (ABox.w * ABox.h > item->w * item->h)) return true;
+      }
+      item = findOwner(AItems,item->area);
+    }
+    return false;
   }
 
   //----------
@@ -111,23 +138,26 @@ public:
   // the boxes on the front, as pages of knobs. small ones share a page, and large ones get more than one
 
   static SMIE_KnobPages getPages(const SMIE_Graph& AGraph, const SMIE_Library& ALibrary) {
-    struct Group { std::string name; float size; std::vector<SMIE_FrontItem> knobs; };
+    struct Group { std::string name; float size; std::vector<SMIE_FrontItem> knobs; int box; int page; };       // each page is one
     SMIE_Front front = get(AGraph,ALibrary);
     std::vector<Group> groups;
     std::vector<SMIE_FrontItem> boxes, knobs;
     std::vector<bool> is_used(AGraph.knobs.size(),false);
     for (const SMIE_FrontItem& item : front.items) {
-      if (item.kind == SMIE_FRONT_BOX) { groups.push_back({ item.text, item.w * item.h, {} }); boxes.push_back(item); }
+      if (item.kind == SMIE_FRONT_BOX) {
+        boxes.push_back(item);
+        if (item.tabs.empty()) groups.push_back({ item.text, item.w * item.h, {}, (int)boxes.size() - 1, 0 });
+        for (size_t i=0; i<item.tabs.size(); i++) groups.push_back({ item.tabs[i], item.w * item.h, {}, (int)boxes.size() - 1, (int)i });
+      }
       else if ((item.knob >= 0) && !is_used[item.knob]) { knobs.push_back(item); is_used[item.knob] = true; }
     }
-    Group others = { "Knobs", 0.0f, {} };
+    Group others = { "Knobs", 0.0f, {}, -1, 0 };
     for (const SMIE_FrontItem& knob : knobs) {
-      float x = knob.x + knob.w * 0.5f, y = knob.y + knob.h * 0.5f;
       Group* inside = &others;                                      // the smallest box around it
-      for (size_t i=0; i<boxes.size(); i++) {
-        const SMIE_FrontItem& box = boxes[i];
-        if ((x < box.x) || (x > box.x + box.w) || (y < box.y) || (y > box.y + box.h)) continue;
-        if ((inside == &others) || (groups[i].size < inside->size)) inside = &groups[i];
+      for (Group& group : groups) {
+        int page = 0;
+        if (!isInBox(front.items,boxes[group.box],knob,&page) || (page != group.page)) continue;
+        if ((inside == &others) || (group.size < inside->size)) inside = &group;
       }
       inside->knobs.push_back(knob);
     }
@@ -222,6 +252,7 @@ public:
     for (SMIE_Node& node : AGraph->nodes) {
       const SMIE_Module* module = SMIE_Graph::findModule(ALibrary,node);
       if (!module || !module->hasView()) continue;
+      if (module->is_new_picture && !node.picture_asked) continue;  // so the front of an older graph looks as it did
       std::string name = getGroup(*AGraph,node);
       if (name == node.name) pictures.push_back({});
       Block* block = (name == node.name) ? &pictures.back() : findBlock(&groups,name);
@@ -268,7 +299,31 @@ private:
     item.w = APlace.w;
     item.h = APlace.h;
     item.index = AIndex;
+    item.area = APlace.area;
+    item.page = APlace.page;
     return item;
+  }
+
+  // what holds something must be before what is in it. a number that doesn't exist, or goes in circles, is no box
+
+  static void sortAreas(std::vector<SMIE_FrontItem>* AItems) {
+    bool has_areas = false;
+    for (const SMIE_FrontItem& item : *AItems) if ((item.area > 0) || (item.owns > 0)) has_areas = true;
+    if (!has_areas) return;
+    std::vector<std::pair<int,size_t>> order;
+    for (SMIE_FrontItem& item : *AItems) {
+      int depth = 0;
+      const SMIE_FrontItem* now = &item;
+      while (now && (now->area > 0) && (depth <= 20)) { now = findOwner(*AItems,now->area); depth++; }
+      if (!now || (depth > 20)) { item.area = 0; item.page = 0; depth = 0; }
+      const SMIE_FrontItem* owner = findOwner(*AItems,item.area);
+      if (owner) item.page = std::max(0,std::min(item.page,(int)owner->tabs.size() - 1));
+      order.push_back({ depth, (size_t)(&item - &(*AItems)[0]) });
+    }
+    std::stable_sort(order.begin(),order.end(),[](const std::pair<int,size_t>& A, const std::pair<int,size_t>& B) { return A.first < B.first; });
+    std::vector<SMIE_FrontItem> sorted;
+    for (const auto& item : order) sorted.push_back((*AItems)[item.second]);
+    *AItems = sorted;
   }
 
   // each file only once. returns which one it is
@@ -286,6 +341,8 @@ private:
       SMIE_FrontItem item = makeItem(ABoxes ? SMIE_FRONT_BOX : SMIE_FRONT_TEXT,text.place,(int)i);
       item.text = text.text;
       item.size = text.size;
+      item.owns = ABoxes ? text.owns : 0;
+      if (ABoxes && (text.owns > 0)) item.tabs = text.tabs;
       AFront->items.push_back(item);
     }
   }
@@ -298,14 +355,12 @@ private:
     AFront->themes = AGraph.getBoxThemes();
     if (AFront->themes.empty()) return;
     for (SMIE_FrontItem& item : AFront->items) {
-      float x = item.x + item.w * 0.5f;
-      float y = item.y + item.h * 0.5f;
       float smallest = 0.0f;
       for (const SMIE_FrontItem& box : AFront->items) {
         if (box.kind != SMIE_FRONT_BOX) continue;
         const std::string& theme = AGraph.front_texts[box.index].theme;
         float size = box.w * box.h;
-        bool is_inside = (x > box.x) && (y > box.y) && (x < box.x + box.w) && (y < box.y + box.h) && (size > item.w * item.h);
+        bool is_inside = isInBox(AFront->items,box,item);
         if (theme.empty() || ((&box != &item) && !is_inside) || ((item.theme > 0) && (size >= smallest))) continue;
         item.theme = (int)(std::find(AFront->themes.begin(),AFront->themes.end(),theme) - AFront->themes.begin()) + 1;
         smallest = size;
@@ -354,11 +409,25 @@ private:
 
   //----------
 
-  // in rows inside the block. returns the height
+  static int countRows(const Block& ABlock, float AWidth, float* AUsed=nullptr) {
+    int rows = 0;
+    float width = 0.0f;
+    for (const Cell& cell : ABlock.cells) {
+      if ((rows == 0) || (width + cell.w > AWidth)) { rows++; width = 0.0f; }
+      width += cell.w;
+      if (AUsed) *AUsed = std::max(*AUsed,width);
+    }
+    return rows;
+  }
+
+  // in rows inside the block. returns the height. six knobs are three and three, and not five and a lonely one
 
   static float placeCells(Block* ABlock, float AWidth, bool ASet, float AX, float AY, float* AUsed) {
+    const float all = AWidth;
     float y = 0.0f;
     *AUsed = 0.0f;
+    const int rows = countRows(*ABlock,AWidth,AUsed);
+    while ((rows > 1) && (countRows(*ABlock,AWidth - 10.0f) == rows)) AWidth -= 10.0f;
     for (size_t i=0; i<ABlock->cells.size(); ) {
       float width = 0.0f;
       float height = 0.0f;
@@ -368,13 +437,12 @@ private:
         height = std::max(height,ABlock->cells[end].h);
         end++;
       }
-      float x = roundf((AWidth - width) * 0.5f);
+      float x = roundf((all - width) * 0.5f);
       for (; i<end; i++) {
         const Cell& cell = ABlock->cells[i];
         if (ASet) *cell.place = { true, AX + x, AY + y + roundf((height - cell.h) * 0.5f), cell.w, cell.h };
         x += cell.w;
       }
-      *AUsed = std::max(*AUsed,width);
       y += height;
     }
     return y;

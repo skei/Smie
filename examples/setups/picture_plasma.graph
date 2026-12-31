@@ -1,0 +1,40 @@
+smie-graph 17
+
+# makes a moving picture for a wire
+
+plugin name        "Setup picture plasma"
+plugin id          "audio.skei.smie.setup.picture_plasma"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture plasma"
+plugin type        generator
+
+node picture_plasma picture_plasma 0 0
+show picture_plasma
+node picture_at picture_at 250 330
+show picture_at picture
+node x sine 440 0
+show x knobs
+set x.freq 110
+node y sine 560 0
+show y knobs
+set y.freq 165
+node gain gain 260 600
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 240 750
+
+wire picture_plasma.out picture_at.in
+wire x.out picture_at.move_x
+wire y.out picture_at.move_y
+wire picture_at.light gain.in
+wire gain.out audio_out.left
+wire gain.out audio_out.right
+
+knob picture_plasma.kind "Kind"
+knob picture_plasma.speed "Speed"
+knob picture_plasma.size "Size"
+knob picture_plasma.bend "Bend"
+knob picture_plasma.hue "Hue"
+knob picture_plasma.colors "Colors"
+knob picture_plasma.sharp "Sharp"

@@ -1,0 +1,34 @@
+smie-graph 17
+
+# adds all the voices together
+
+plugin name        "Setup voices"
+plugin id          "audio.skei.smie.setup.voices"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: voices"
+plugin type        generator
+
+node notes notes 0 0
+node saws saws 0 100
+node envelope envelope 190 100
+node vca multiply 90 210
+node vca2 multiply 210 210
+node voices voices 130 310
+show voices knobs
+node reverb reverb 160 410
+node audio_out audio_out 190 510
+
+wire notes.freq saws.freq
+wire notes.gate envelope.gate
+wire saws.left vca.a
+wire saws.right vca2.a
+wire envelope.out vca.b
+wire envelope.out vca2.b
+wire vca.out voices.left
+wire vca2.out voices.right
+wire voices.left_out reverb.left
+wire voices.right_out reverb.right
+wire reverb.left_out audio_out.left
+wire reverb.right_out audio_out.right
+

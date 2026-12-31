@@ -24,6 +24,10 @@ A state variable filter, 12 dB per octave, with three outputs at the same time: 
 
 `resonance` makes it stronger right at the cutoff. Near 1 it almost whistles.
 
+Drag the dot in the picture: sideways is the cutoff, and up is the resonance. Behind the curve is the sound as it comes out, and a weaker line shows where `mod` has moved the filter to. In a graph from before there was a picture, Shift+K shows it.
+
+The strong line is `low`, and the weak ones are `band` and `high`.
+
 **Try this**
 
 - `low` and `high` added together is a notch. Take `low` from `high` with `subtract`, and it is something without a name.
@@ -40,6 +44,8 @@ The warm one, 24 dB per octave, after the filter Robert Moog patented in the six
 - `drive` is how hard it is pushed. The first step bends when it gets too much, and that is most of what people mean with *fat*.
 
 In many of these the bass disappears when the resonance goes up. Here some of it is put back, on purpose.
+
+The dot in the picture is the cutoff and the resonance.
 
 The container `stereo_ladder` is two of them with the same knobs.
 @more ladder vafilter
@@ -61,6 +67,46 @@ An equalizer to drag in. Each dot is a part of the sound: sideways is where, and
 
 See `examples/effects/equalizer`.
 @more eqcookbook
+
+## multi_filter
+@setup !fx multi_filter; beat_lfo.out > multi_filter.mod
+@set multi_filter.kind=1 multi_filter.cutoff=900 multi_filter.resonance=0.5 beat_lfo.depth=1.5
+Seven filters in one, in a list to choose from: *low*, *steep-low*, *band*, *high*, *steep-high*, *notch* and *peak*. It glides from one to another, so you can change it while it plays, and even let the DAW do it.
+
+- The steep ones take away twice as much: 24 dB for each octave, and not 12.
+- `mod` is in octaves. 1 is twice the cutoff, and -1 is half of it, so an lfo with depth 2 is a good wah.
+- The dot in the picture is the cutoff and the resonance. The weaker line is where `mod` has moved it.
+- With `resonance` high, *peak* is a small bell that you can move around, and *notch* is what a phaser is made of.
+
+See `examples/effects/sweep`.
+@more svf
+
+## band_levels
+@setup !fx band_levels
+@values band_levels bands 4
+@values band_levels edges 0.25 0.5 0.8
+@values band_levels level 2 -7 0 4
+The sound in up to eight parts, from low to high, and how loud each of them is. Behind it is the sound itself: what comes in, and what goes out.
+
+- Drag a line to the side, to move the border between two parts.
+- Drag anywhere between two lines, up or down, for the level. All the way down is silence.
+- A double-click in an empty place makes a new line there. On a line, it takes it away.
+- **M** is mute, and **S** is solo: a quick way to hear what is where in a mix.
+
+When nothing is changed, it sounds as if it wasn't there. `amount` is all the levels at once: 0 is nothing, and 2 is twice as much. The lines and the levels can't be automated by the DAW, but `amount` can.
+@more linkwitz
+
+## band_split
+@setup audio_in.left > band_split.left; audio_in.right > band_split.right; band_split.left_1 > low:add.a; band_split.left_2 > drive.in; drive.out > low.b; low.out > sum:add.a; band_split.left_3 > sum.b; sum.out > audio_out.left
+@set drive.drive=5
+The same picture as `band_levels`, with an output for each part, so you can do something different with each. Up to four of them. Added together again, they are as loud as before.
+
+**Try this**
+
+- `drive` on the middle only, as in the picture. The bass stays clean, and the top doesn't get harsh.
+- `width` 0 on the lowest part, and `chorus` on the next.
+- Echoes only on the top. All of it is in `examples/effects/layers`.
+@more linkwitz
 
 ## bands
 @setup audio_in.left > bands.in; bands.low > mix.a; bands.middle > drive.in; drive.out > mix.b; bands.high > mix.c; mix.out > audio_out.left

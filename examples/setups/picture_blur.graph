@@ -1,0 +1,44 @@
+smie-graph 17
+
+# makes a picture softer, or shows only its edges
+
+plugin name        "Setup picture blur"
+plugin id          "audio.skei.smie.setup.picture_blur"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture blur"
+plugin type        generator
+
+node picture_file picture_file 0 0
+show picture_file picture
+file picture_file image "coast.png"
+node picture_blur picture_blur 0 270
+show picture_blur
+set picture_blur.soft 6
+node picture_land picture_land 30 550
+show picture_land picture
+node notes notes 530 0
+node envelope envelope 570 270
+node vca multiply 310 820
+node vca2 multiply 430 820
+node level gain 310 920
+set level.gain 0.3
+node audio_out audio_out 350 1020
+node level2 gain 430 920
+set level2.gain 0.3
+
+wire picture_file.out picture_blur.in
+wire picture_blur.out picture_land.look
+wire notes.freq picture_land.freq
+wire notes.gate envelope.gate
+wire picture_land.left_out vca.a
+wire envelope.out vca.b
+wire picture_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob picture_blur.soft "Soft"
+knob picture_blur.edges "Edges"

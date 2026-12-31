@@ -85,9 +85,7 @@ gfx:
     const float knee_x = compressor_knee_x(threshold,knee,w,h);
     const float knee_y = dynamics_y(-60.0f + 66.0f * (knee_x - left) / size,0,h,-60,6);
     const float end_y = dynamics_y(6.0f - compressor_less(6.0f - threshold,ratio,knee),0,h,-60,6);
-    int at = 0;
-    if (mouse_down) at = (int)mouse_keep[0];
-    else if (mouse_over) at = compressor_at(mouse_x,mouse_y,w,h,threshold,ratio,knee);
+    const int at = drag_hot(gfx,compressor_at(gfx->mouse_x,gfx->mouse_y,w,h,threshold,ratio,knee));
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,w,h);
     dynamics_draw(gfx,&s.past,0,0,left,h,-60,6);
@@ -122,29 +120,10 @@ gfx:
     if (at == 3) dynamics_text(gfx,w - 4.0f,(end_y > 24.0f) ? end_y - 16.0f : end_y + 17.0f,w,ratio,1,": 1");
     if (at == 4) dynamics_text(gfx,knee_x + 40.0f,(knee_y < h - 28.0f) ? knee_y + 18.0f : knee_y - 18.0f,w,knee,1,"dB knee");
 mouse:
-    /* keep[0] is what is dragged, and keep[1] is where its value would be without any limits */
-    const float db = -mouse_move_y * 66.0f / gfx_h * (mouse_shift ? 0.2f : 1.0f);
-    if (mouse_begin) {
-      mouse_keep[0] = (float)compressor_at(mouse_x,mouse_y,gfx_w,gfx_h,threshold,ratio,knee);
-      mouse_keep[1] = (mouse_keep[0] == 1.0f) ? threshold : (mouse_keep[0] == 2.0f) ? gain : (mouse_keep[0] == 3.0f) ? 1.0f / ratio : knee;
-    }
-    if (mouse_twice) {
-      if (mouse_keep[0] == 1.0f) threshold = -20.0f;
-      if (mouse_keep[0] == 2.0f) gain = 0.0f;
-      if (mouse_keep[0] == 3.0f) ratio = 4.0f;
-      if (mouse_keep[0] == 4.0f) knee = 6.0f;
-      mouse_keep[0] = 0.0f;
-    }
-    else if (mouse_down && !mouse_begin) {
-      if (mouse_keep[0] == 1.0f) threshold = mouse_keep[1] += db;
-      if (mouse_keep[0] == 2.0f) gain = mouse_keep[1] += db;
-      if (mouse_keep[0] == 3.0f) {                            // the right end of the curve goes along
-        mouse_keep[1] += db / fmaxf(6.0f - threshold,6.0f);
-        ratio = 1.0f / fmaxf(mouse_keep[1],0.05f);
-      }
-      if (mouse_keep[0] == 4.0f) {                            // away from the corner makes it wider
-        const float size = gfx_w - compressor_split(gfx_w,gfx_h);
-        mouse_keep[1] += (mouse_move_y / gfx_h - mouse_move_x / size) * 66.0f * (mouse_shift ? 0.2f : 1.0f);
-        knee = mouse_keep[1];
-      }
-    }
+    const float db = -mouse_move_y * 66.0f / gfx_h;
+    float steep = 1.0f / ratio;                               // the right end of the curve goes along with the mouse
+    drag_begin(mouse,compressor_at(mouse_x,mouse_y,gfx_w,gfx_h,threshold,ratio,knee));
+    drag_value(mouse,1,&threshold,-20.0f,db);
+    drag_value(mouse,2,&gain,0.0f,db);
+    if (drag_value(mouse,3,&steep,0.25f,db / fmaxf(6.0f - threshold,6.0f))) ratio = 1.0f / fmaxf(steep,0.05f);
+    drag_value(mouse,4,&knee,6.0f,(mouse_move_y / gfx_h - mouse_move_x / (gfx_w - compressor_split(gfx_w,gfx_h))) * 66.0f);    // away from the corner is wider

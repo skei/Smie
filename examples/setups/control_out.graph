@@ -1,0 +1,25 @@
+smie-graph 17
+
+# moves a midi controller on something else
+
+plugin name        "Setup control out"
+plugin id          "audio.skei.smie.setup.control_out"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: control out"
+plugin type        effect
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.5
+node scale scale 0 150
+show scale knobs
+set scale.from_low -1
+node control_out control_out -10 300
+show control_out knobs
+
+wire lfo.out scale.in
+wire scale.out control_out.value
+
+knob control_out.number "Number"
+knob control_out.channel "Channel"

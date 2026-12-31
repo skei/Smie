@@ -1,0 +1,23 @@
+smie-graph 17
+
+# how loud, in dB, for both sides at once
+
+plugin name        "Setup volume"
+plugin id          "audio.skei.smie.setup.volume"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: volume"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node volume volume 0 80
+show volume knobs
+set volume.level -6
+node audio_out audio_out 30 230
+
+wire audio_in.left volume.left
+wire audio_in.right volume.right
+wire volume.left_out audio_out.left
+wire volume.right_out audio_out.right
+
+knob volume.level "Level"

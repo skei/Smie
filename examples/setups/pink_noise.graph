@@ -1,0 +1,21 @@
+smie-graph 17
+
+# softer noise, with as much in every octave
+
+plugin name        "Setup pink noise"
+plugin id          "audio.skei.smie.setup.pink_noise"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: pink noise"
+plugin type        generator
+
+node pink_noise pink_noise 0 0
+show pink_noise knobs
+node gain gain 0 80
+show gain knobs
+set gain.gain 0.2
+node audio_out audio_out 0 230
+
+wire pink_noise.out gain.in
+wire gain.out audio_out.left
+

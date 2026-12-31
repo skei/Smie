@@ -1,0 +1,33 @@
+smie-graph 17
+
+# a divided by b
+
+plugin name        "Setup divide"
+plugin id          "audio.skei.smie.setup.divide"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: divide"
+plugin type        generator
+
+node notes notes 0 0
+node divide divide 320 150
+show divide knobs
+node two number 280 0
+show two knobs
+set two.value 2
+node sine sine 320 260
+node envelope envelope 40 150
+node vca multiply 180 360
+node level gain 180 460
+set level.gain 0.3
+node audio_out audio_out 180 560
+
+wire notes.freq divide.a
+wire two.out divide.b
+wire divide.out sine.freq
+wire notes.gate envelope.gate
+wire sine.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

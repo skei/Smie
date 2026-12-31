@@ -19,7 +19,7 @@ The fonts are Inter and JetBrains Mono (`fonts-inter` and `fonts-jetbrains-mono`
 | `units/` | about each unit |
 | `recipes.md` | the chapter *Things to build* |
 | `links.txt` | the links to other places, used by `@more` in `modules/` |
-| `setups/`, `recipes/` | small graphs, made by `make_setups.py` from what is written in `modules/` and `recipes.md`. They can be opened in Smie |
+| `examples/setups/`, `examples/recipes/` | in the Smie folder, not here: small graphs, made by `make_setups.py` from what is written in `modules/` and `recipes.md`. They can be opened in Smie |
 | `pictures/` | made by the scripts in `tools/` |
 | `smie_drawings.py` | the drawings |
 | `manual.css` | how it looks |

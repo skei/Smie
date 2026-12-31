@@ -193,9 +193,11 @@ static void PATCH_send_change(PATCH* self, const int* note, int time, int what, 
 }
 
 /* for the modules. note_send: velocity 0 ends the last one. midi_send: the three bytes of a midi message, but not for notes.
-   the others change the note that note_send has started */
+   the others change the note that note_send has started. after note_send_part(0) to (15) all of them are about that note, so a module can
+   have 16 of them */
 
 #define note_send(channel,key,velocity) PATCH_send_note(self,send_note,send_time,channel,key,velocity)
+#define note_send_part(which) (send_note = send_first + ((which) & 15))
 #define note_send_bend(semitones) PATCH_send_change(self,send_note,send_time,1,semitones)
 #define note_send_pressure(value) PATCH_send_change(self,send_note,send_time,2,value)
 #define note_send_timbre(value) PATCH_send_change(self,send_note,send_time,3,value)

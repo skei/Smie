@@ -1,0 +1,34 @@
+smie-graph 17
+
+# melodies from numbers
+
+plugin name        "Setup fibonacci"
+plugin id          "audio.skei.smie.setup.fibonacci"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: fibonacci"
+plugin type        generator
+
+node clock clock 0 0
+show clock knobs
+set clock.beats 0.25
+node fibonacci fibonacci 0 150
+show fibonacci
+set fibonacci.scale 3
+set fibonacci.top 13
+node string string -10 500
+node audio_out audio_out -10 600
+
+wire clock.gate fibonacci.clock
+wire fibonacci.gate string.gate
+wire fibonacci.freq string.freq
+wire string.out audio_out.left
+
+knob fibonacci.first "First"
+knob fibonacci.second "Second"
+knob fibonacci.top "Top"
+knob fibonacci.scale "Scale"
+knob fibonacci.down "Down"
+knob fibonacci.restart "Restart"
+knob fibonacci.send "Send"
+knob fibonacci.channel "Channel"

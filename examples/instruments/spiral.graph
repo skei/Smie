@@ -1,0 +1,90 @@
+smie-graph 17
+
+# hold a key, and a melody comes out of it, that is made of numbers: each one is the two before it, added together. the lines in the ring are the
+# way it goes. change one of the numbers it begins with, or how many there are, and it is another melody. hold more keys, and the last one leads
+
+plugin name        "Smie Spiral"
+plugin id          "audio.skei.smie.spiral"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node steps clock 0 0
+node numbers fibonacci 0 160
+show numbers picture
+set numbers.scale 3
+set numbers.top 13
+set numbers.restart 2
+node pluck string 0 480
+set pluck.ring 2.5
+set pluck.bright 0.55
+set pluck.pluck 0.7
+node deep_pitch transpose 260 380
+set deep_pitch.semitones -12
+node deep sine 260 520
+node deep_env envelope 440 380
+set deep_env.attack 0.003
+set deep_env.decay 0.35
+set deep_env.sustain 0
+set deep_env.release 0.2
+node deep_level multiply 300 640
+node deep_gain gain 300 740
+set deep_gain.gain 0.3
+node both add 60 840
+node space reverb 60 940
+set space.mix 0.25
+set space.time 3
+node volume volume 60 1080
+set volume.level -5
+node out audio_out 60 1200
+
+wire steps.gate numbers.clock
+wire numbers.gate pluck.gate
+wire numbers.freq pluck.freq
+wire numbers.freq deep_pitch.freq
+wire deep_pitch.out deep.freq
+wire numbers.gate deep_env.gate
+wire deep.out deep_level.a
+wire deep_env.out deep_level.b
+wire deep_level.out deep_gain.in
+wire pluck.out both.a
+wire deep_gain.out both.b
+wire both.out space.left
+wire both.out space.right
+wire space.left_out volume.left
+wire space.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob numbers.first "First"
+knob numbers.second "Second"
+knob numbers.top "Numbers"
+knob numbers.scale "Scale"
+knob numbers.down "Down"
+knob steps.beats "Step"
+knob steps.swing "Swing"
+knob pluck.ring "Ring"
+knob pluck.bright "Bright"
+knob pluck.pluck "Pluck"
+knob deep_gain.gain "Deep" range 0 0.6
+knob space.mix "Room"
+knob volume.level "Volume"
+
+front size 720 520
+front text "Smie Spiral" 20 8 300 34 24
+front text "hold a key. first and second are the numbers it begins with, and numbers is how many there are" 21 43 680 18 12
+front view numbers 210 68 300 260
+front knob numbers.first 29 336 80 82
+front knob numbers.second 126 336 80 82
+front knob numbers.top 223 336 80 82
+front knob numbers.scale 320 336 80 82
+front knob numbers.down 417 336 80 82
+front knob steps.beats 514 336 80 82
+front knob steps.swing 611 336 80 82
+front knob pluck.ring 77 428 80 82
+front knob pluck.bright 174 428 80 82
+front knob pluck.pluck 271 428 80 82
+front knob deep_gain.gain 369 428 80 82
+front knob space.mix 466 428 80 82
+front knob volume.level 563 428 80 82

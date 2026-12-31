@@ -68,9 +68,7 @@ sample:
 gfx:
     const float w = gfx_w, h = gfx_h;
     const float line = dynamics_y(limit,0,h,-30,12);
-    int at = 0;
-    if (mouse_down) at = (int)mouse_keep[0];
-    else if (mouse_over) at = (fabsf(mouse_y - line) < 8.0f) ? 1 : 2;
+    const int at = drag_hot(gfx,(fabsf(gfx->mouse_y - line) < 8.0f) ? 1 : 2);
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,w,h);
     dynamics_draw(gfx,&s.past,0,0,w,h,-30,12);
@@ -80,18 +78,7 @@ gfx:
     if (at == 1) dynamics_text(gfx,w - 14.0f,(line > 24.0f) ? line - 13.0f : line + 14.0f,w,limit,1,"dB limit");
     if (at == 2) dynamics_text(gfx,w - 14.0f,h - 12.0f,w,gain,1,"dB louder");
 mouse:
-    /* keep[0] is what is dragged, and keep[1] is where its value would be without any limits */
-    if (mouse_begin) {
-      mouse_keep[0] = (fabsf(mouse_y - dynamics_y(limit,0,gfx_h,-30,12)) < 8.0f) ? 1.0f : 2.0f;
-      mouse_keep[1] = (mouse_keep[0] == 1.0f) ? limit : gain;
-    }
-    if (mouse_twice) {
-      if (mouse_keep[0] == 1.0f) limit = -0.3f;
-      if (mouse_keep[0] == 2.0f) gain = 0.0f;
-      mouse_keep[0] = 0.0f;
-    }
-    else if (mouse_down && !mouse_begin) {
-      mouse_keep[1] -= mouse_move_y * 42.0f / gfx_h * (mouse_shift ? 0.2f : 1.0f);
-      if (mouse_keep[0] == 1.0f) limit = mouse_keep[1];
-      if (mouse_keep[0] == 2.0f) gain = mouse_keep[1];
-    }
+    const float db = -mouse_move_y * 42.0f / gfx_h;
+    drag_begin(mouse,(fabsf(mouse_y - dynamics_y(limit,0,gfx_h,-30,12)) < 8.0f) ? 1 : 2);
+    drag_value(mouse,1,&limit,-0.3f,db);
+    drag_value(mouse,2,&gain,0.0f,db);

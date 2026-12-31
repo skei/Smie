@@ -1,0 +1,33 @@
+smie-graph 17
+
+# a bar, a wine glass or a singing bowl, with a bow or a wet finger
+
+plugin name        "Setup bowed bar"
+plugin id          "audio.skei.smie.setup.bowed_bar"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bowed bar"
+plugin type        generator
+
+node notes notes 0 0
+node bowed_bar bowed_bar -40 260
+show bowed_bar knobs
+node envelope envelope 40 100
+show envelope knobs
+set envelope.attack 0.5
+set envelope.sustain 0.8
+set envelope.release 3
+node gain gain -40 410
+node audio_out audio_out -40 510
+
+wire notes.freq bowed_bar.freq
+wire notes.gate envelope.gate
+wire envelope.out bowed_bar.speed
+wire bowed_bar.out gain.in
+wire gain.out audio_out.left
+
+knob bowed_bar.kind "Kind"
+knob bowed_bar.pressure "Pressure"
+knob bowed_bar.ring "Ring"
+knob bowed_bar.bright "Bright"
+knob bowed_bar.hit "Hit"

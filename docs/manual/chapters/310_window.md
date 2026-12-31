@@ -10,7 +10,7 @@
 | panel | what it is for |
 |---|---|
 | **Modules**, to the left | everything you can put in the graph, in groups. Type in the field at the top to search. A click puts one in, or drag it to where you want it |
-| **Files**, a tab beside it | your own graphs, and the examples. A click opens one |
+| **Files**, a tab beside it | your own graphs, and the examples, in folders. A click on a folder opens or closes it, and a click on a graph opens that. The right button has more, like *Move to* |
 | **Graph**, in the middle | modules and wires |
 | **Editor**, a tab beside it | the C code of modules, and other texts |
 | **C code**, the next one | what the whole graph becomes. Only for looking at, and quite interesting |

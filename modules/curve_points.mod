@@ -5,6 +5,7 @@
 module curve_points
 group math
 uses gfx widgets
+picture back                                                   # your own picture behind it, if you like
 main low high line
 values point_x 16 = 0 min 0 max 1
 values point_y 16 = 0 min 0 max 1
@@ -15,21 +16,28 @@ in param low = 0 min -20000 max 20000 face number              # what the bottom
 in param high = 1 min -20000 max 20000 face number             # and the top
 in param line = 0 min 0 max 1 show bent/soft                   # lines that you can bend, or one soft curve through all of the points
 out signal out
+out values curve like bars                                     # all of the curve, 0 to 1, as 64 numbers
 size 240 160
 state:
     float last;
+    float list[64], room[2 * 64];
+    values_maker maker;
 init:
     s.last = -1.0f;
+block:
+    for (int i=0; i<64; i++) s.list[i] = widget_curve(point_x,point_y,bend,points[0],line > 0.5f,(float)i / 63.0f);
+    values_give(&s.maker,s.room,s.list,1,64);
 sample:
     s.last = widget_limit(in);
     out = low + (high - low) * widget_curve(point_x,point_y,bend,points[0],line > 0.5f,s.last);
+    curve = values_end(&s.maker,s.room,sr);
 gfx:
     const float w = gfx_w - 12.0f, h = gfx_h - 12.0f;
     const int is_soft = (line > 0.5f);
     const int hot = mouse_down ? (int)mouse_keep[0] : mouse_over ? widget_curve_at(point_x,point_y,bend,points[0],is_soft,mouse_x,mouse_y,6,6,w,h) : 0;
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,gfx_w,gfx_h);
-    widget_grid(gfx,6,6,w,h,8,4);
+    if (!widget_back(gfx,back,6,6,w,h)) widget_grid(gfx,6,6,w,h,8,4);
     widget_curve_draw(gfx,point_x,point_y,bend,points[0],is_soft,s.last,hot,6,6,w,h);
     if ((hot > 0) && (hot < 100)) {
       const widget_points p = widget_curve_get(point_x,point_y,bend,points[0]);

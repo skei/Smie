@@ -9,16 +9,20 @@ def code(text, kind="", caption=""):
     from make_manual import code_block
     return code_block(text, kind, caption)
 
-def small_picture(path, build):
-    """fewer colors, so the pdf isn't larger than it must be"""
-    from PIL import Image
+def small_picture(path, build, wide=0.0):
+    """fewer colors, and not more points than paper can show, so the pdf isn't larger than it must be. wide: how wide it is on the page, in mm"""
+    from PIL import Image, ImageChops, ImageStat
     folder = os.path.join(build, "pictures")
     os.makedirs(folder, exist_ok=True)
-    name = os.path.join(folder, "%s_%s.png" % (os.path.splitext(os.path.basename(path))[0], hashlib.md5((path + str(os.path.getmtime(path))).encode()).hexdigest()[:8]))
+    name = os.path.join(folder, "%s_%s.png" % (os.path.splitext(os.path.basename(path))[0], hashlib.md5((path + str(os.path.getmtime(path)) + str(wide)).encode()).hexdigest()[:8]))
     if not os.path.exists(name):
         im = Image.open(path).convert("RGB")
         if max(im.size) > 2300: im.thumbnail((2300, 2300), Image.LANCZOS)
-        im.quantize(255, dither=Image.Dither.NONE).save(name, optimize=True) if path.endswith(".png") else im.save(name)
+        most = int(wide / 25.4 * 240.0)                # points for each inch
+        if most and im.size[0] > most * 1.1: im = im.resize((most, int(im.size[1] * most / im.size[0])), Image.LANCZOS)
+        few = im.quantize(96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)       # small, and wires keep their colors
+        if max(ImageStat.Stat(ImageChops.difference(im, few.convert("RGB"))).mean) > 2.0: few = im.quantize(224, dither=Image.Dither.NONE)     # like a photo
+        few.save(name, optimize=True) if path.endswith(".png") else im.save(name)
     return "file://" + name
 
 def comment_top(text):
@@ -107,7 +111,7 @@ def examples():
     global _examples
     if _examples is None:
         _examples = {}
-        for path in sorted(glob.glob(os.path.join(HOME, "examples", "*", "*.graph"))):
+        for path in sorted(p for k in ("instruments", "effects", "other") for p in glob.glob(os.path.join(HOME, "examples", k, "*.graph"))):
             _examples[os.path.relpath(path, os.path.join(HOME, "examples"))[:-6]] = open(path, encoding="utf-8").read()
     return _examples
 
@@ -124,7 +128,7 @@ def picture_of(path, book, caption=""):
     size = min(78.0, w * 0.075, 118.0 * w / h)
     wide = w * 0.075 > 96
     if wide: size = min(174.0, w * 0.075, 120.0 * w / h)
-    return size, wide, '<figure class="%s" style="width:%.0fmm"><img src="%s" style="width:%.0fmm">%s</figure>' % ("setup wide" if wide else "setup side", size, small_picture(path, book_build()), size,
+    return size, wide, '<figure class="%s" style="width:%.0fmm"><img src="%s" style="width:%.0fmm">%s</figure>' % ("setup wide" if wide else "setup side", size, small_picture(path, book_build(), size), size,
         "<figcaption>%s</figcaption>" % caption if caption else "")
 
 def beside(body, picture, wide, high):
@@ -242,7 +246,7 @@ def part_examples(book, folder):
             out.append('<table class="beside"><tr>')
         else: widths = [min(174.0, w * k, high * w / h) for (w, h), k, high in zip(sizes, (0.085, 0.07), (88.0, 88.0))]
         for path, wide, caption in zip(paths, widths, titles):
-            figure = '<figure class="setup example %s"><img src="%s" style="width:%.0fmm"><figcaption>%s</figcaption></figure>' % (caption[4:], small_picture(path, book_build()), wide, caption)
+            figure = '<figure class="setup example %s"><img src="%s" style="width:%.0fmm"><figcaption>%s</figcaption></figure>' % (caption[4:], small_picture(path, book_build(), wide), wide, caption)
             out.append("<td>%s</td>" % figure if together else figure)
         if together: out.append("</tr></table>")
         out.append(knob_table(book, text))
@@ -261,7 +265,7 @@ def part_graph_picture(book, words, body=""):
     w, h = Image.open(path).size
     side = w / h < 0.85
     size = min(78.0, w * 0.075, 108.0 * w / h) if side else min(174.0, w * 0.075, 150.0 * w / h)
-    figure = '<figure class="setup %s"><img src="%s" style="width:%.0fmm"><figcaption>%s</figcaption></figure>' % ("side" if side else "wide", small_picture(path, book_build()), size, caption or name + ".graph")
+    figure = '<figure class="setup %s"><img src="%s" style="width:%.0fmm"><figcaption>%s</figcaption></figure>' % ("side" if side else "wide", small_picture(path, book_build(), size), size, caption or name + ".graph")
     return beside(body, figure, size, size * h / w + 5) if side else figure + body
 
 # ---------------------------------------------------------------- files and docs
@@ -293,7 +297,8 @@ def part_include(book, words):
             level = len(m.group(1)); continue
         if level: out.append(line)
     if not level: from_make_manual_problem("%s has no section called %s" % (name, title))
-    return book.module_links(book.markdown("\n".join(out), int(shift or 0)))
+    text = re.sub(r"(\|\n)\n(?=\|[^\n]*\n(?!\|[-:| ]+\|\n))", r"\1", "\n".join(out))      # an empty line in the middle of a table
+    return book.module_links(book.markdown(text, int(shift or 0)))
 
 # ---------------------------------------------------------------- lists
 
@@ -322,7 +327,7 @@ def part_actions(book, _):
 
 def part_units(book, _):
     out = []
-    for path in sorted(glob.glob(os.path.join(HOME, "modules", "*.h"))):
+    for path in sorted(glob.glob(os.path.join(HOME, "units", "*.h"))):
         name = os.path.basename(path)[:-2]
         text = open(path, encoding="utf-8").read()
         users = [n for n, m in book.modules.items() if name in m.words.get("uses", [])]
@@ -331,7 +336,7 @@ def part_units(book, _):
         out.append(knob_table(book, text))
         if os.path.exists(extra): out.append(book.module_links(book.markdown(open(extra, encoding="utf-8").read())))
         else: from_make_manual_problem("no text about the unit %s: write docs/manual/units/%s.md" % (name, name))
-        out.append(code(comment_top(text), "sh", "from the top of modules/%s.h" % name))
+        out.append(code(comment_top(text), "sh", "from the top of units/%s.h" % name))
         if users: out.append('<p class="also"><b>Used by:</b> %s</p>' % " ".join('<a class="mod" href="#module-%s"><code>%s</code></a>' % (u, u) for u in users))
     return "".join(out)
 
@@ -378,7 +383,7 @@ def part_folder_tree(book, _):
 
 def counts(book, text):
     """{modules} and the others, so the numbers are always right"""
-    units = glob.glob(os.path.join(HOME, "modules", "*.h"))
+    units = glob.glob(os.path.join(HOME, "units", "*.h"))
     return text.replace("{modules}", str(len(book.modules))).replace("{containers}", str(len(book.containers))).replace("{examples}", str(len(examples()))).replace("{units}", str(len(units))).replace("{version}", version())
 
 def part_keyboards(book, _):

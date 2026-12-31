@@ -1,0 +1,29 @@
+smie-graph 17
+
+# draw where in the last beats the sound is played from
+
+plugin name        "Setup time curve"
+plugin id          "audio.skei.smie.setup.time_curve"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: time curve"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node time_curve time_curve 0 80
+show time_curve
+values time_curve point_x 0 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0.5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0.625 0.625 0.75 0.75 0.875 0.875 1 0 0 0 0 0 0 0 0 0 0.25 0.5 0.5 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0.75 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0.5625 0.625 0.6875 0.75 0.8125 0.875 1 0 0 0 0 0 0 0 0 0.25 0.25 0.5 0.5 0.75 0.75 1 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+values time_curve point_y 1 1 0.875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.75 1 0.75 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.875 0.875 0.75 0.75 0.625 0.625 1 1 1 1 1 1 1 1 1 1 0.5 1 1 0.5 1 1 1 1 1 1 1 1 1 1 1 0.625 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.875 1 0.875 1 0.8125 1 1 1 1 1 1 1 1 1 1 1 0.75 0.75 1 1 0.5 0.5 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+values time_curve bend 0 0.3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+values time_curve points 3 4 8 6 3 9 8 2
+node audio_out audio_out 30 460
+
+wire audio_in.left time_curve.left
+wire audio_in.right time_curve.right
+wire time_curve.left_out audio_out.left
+wire time_curve.right_out audio_out.right
+
+knob time_curve.beats "Beats"
+knob time_curve.pattern "Pattern"
+knob time_curve.mix "Mix"
+knob time_curve.free "Free"

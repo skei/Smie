@@ -3,7 +3,7 @@
 
 module band_levels
 group filters
-uses gfx fft crossover
+uses gfx crossover
 values bands 1 = 0 min 0 max 8                       # how many there are. 0 is the three it begins with
 values edges 7 = 0 min 0 max 1                       # where the lines are. 0 is 20 Hz, and 1 is 20000 Hz
 values level 8 = 0 min -36 max 12                    # in dB. the lowest is silence

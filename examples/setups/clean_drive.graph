@@ -1,0 +1,35 @@
+smie-graph 17
+
+# drive for left and right, without the harsh tones it makes when the sound is bright
+
+plugin name        "Setup clean drive"
+plugin id          "audio.skei.smie.setup.clean_drive"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: clean drive"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node clean_drive container 0 80
+show clean_drive
+pin clean_drive in signal left
+pin clean_drive in signal right
+pin clean_drive in param drive = 2 min 1 max 50
+pin clean_drive out signal left_out
+pin clean_drive out signal right_out
+oversample clean_drive 4
+node clean_drive_drive_left drive 0 0 clean_drive
+node clean_drive_drive_right drive 220 0 clean_drive
+set clean_drive.drive 5
+node audio_out audio_out 30 230
+
+wire clean_drive.left clean_drive_drive_left.in
+wire clean_drive.right clean_drive_drive_right.in
+wire clean_drive.drive clean_drive_drive_left.drive
+wire clean_drive.drive clean_drive_drive_right.drive
+wire clean_drive_drive_left.out clean_drive.left_out
+wire clean_drive_drive_right.out clean_drive.right_out
+wire audio_in.left clean_drive.left
+wire audio_in.right clean_drive.right
+wire clean_drive.left_out audio_out.left
+wire clean_drive.right_out audio_out.right

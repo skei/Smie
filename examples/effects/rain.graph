@@ -1,0 +1,50 @@
+smie-graph 17
+
+# echoes where each frequency has its own time. a hit falls apart into drops: the high ones first, and the low ones last.
+# draw another line, and it is another weather
+
+plugin name        "Smie Rain"
+plugin id          "audio.skei.smie.rain"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_spectrum 0 90
+node split_right to_spectrum 220 90
+node drops spectrum_echo 0 210
+show drops picture
+values drops points 4
+values drops point_x 0 0.42 0.7 1 0 0 0 0 0 0 0 0 0 0 0 0
+values drops point_y 0.95 0.75 0.4 0.06 0 0 0 0 0 0 0 0 0 0 0 0
+values drops bend 0 0.2 -0.2 0 0 0 0 0 0 0 0 0 0 0 0 0
+set drops.time 0.9
+set drops.feedback 0.55
+set drops.mix 0.45
+node join_left from_spectrum 0 430
+node join_right from_spectrum 220 430
+node out audio_out 0 530
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out drops.left
+wire split_right.out drops.right
+wire drops.left_out join_left.in
+wire drops.right_out join_right.in
+wire join_left.out out.left
+wire join_right.out out.right
+
+knob drops.time "Time"
+knob drops.feedback "Feedback"
+knob drops.shift "Shift"
+knob drops.mix "Mix"
+
+front size 520 300
+front text "Smie Rain" 20 8 240 34 24
+front view drops 20 46 480 140
+front knob drops.time 60 198 70 90
+front knob drops.feedback 170 198 70 90
+front knob drops.shift 280 198 70 90
+front knob drops.mix 390 198 70 90

@@ -1,0 +1,45 @@
+smie-graph 17
+
+# how loud each partial is, wanders by itself
+
+plugin name        "Setup partials blur"
+plugin id          "audio.skei.smie.setup.partials_blur"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials blur"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials picture
+node partials_blur partials_blur 0 300
+show partials_blur
+set partials_blur.speed 80
+set partials_blur.amount 1
+node partials_sound partials_sound 0 550
+node envelope envelope 410 100
+node vca multiply 200 650
+node vca2 multiply 320 650
+node level gain 200 750
+set level.gain 0.3
+node audio_out audio_out 240 850
+node level2 gain 320 750
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_blur.in
+wire partials_blur.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_blur.amount "Amount"
+knob partials_blur.speed "Speed"
+knob partials_blur.from "From"
+knob partials_blur.until "Until"

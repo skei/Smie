@@ -1,0 +1,23 @@
+smie-graph 17
+
+# shows how loud a sound is, or any number from 0 to 1, with a film strip
+
+plugin name        "Setup film meter"
+plugin id          "audio.skei.smie.setup.film_meter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: film meter"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node film_meter film_meter 10 80
+show film_meter
+node audio_out audio_out 10 330
+
+wire audio_in.left film_meter.in
+wire film_meter.out audio_out.left
+
+knob film_meter.shows "Shows"
+knob film_meter.least "Least"
+knob film_meter.fall "Fall"
+knob film_meter.count "Count"

@@ -1,0 +1,36 @@
+smie-graph 17
+
+# how much something should change something else, like an envelope and the cutoff of a filter
+
+plugin name        "Setup amount"
+plugin id          "audio.skei.smie.setup.amount"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: amount"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node filter filter 130 250
+show filter knobs
+set filter.cutoff 200
+node amount amount 400 100
+show amount knobs
+set amount.amount 4000
+node envelope envelope 120 100
+node vca multiply 120 400
+node level gain 120 500
+set level.gain 0.3
+node audio_out audio_out 120 600
+
+wire notes.freq saw.freq
+wire saw.out filter.in
+wire notes.velocity amount.in
+wire amount.out filter.mod
+wire notes.gate envelope.gate
+wire filter.low vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob amount.amount "Amount"

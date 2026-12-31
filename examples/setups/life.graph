@@ -1,0 +1,42 @@
+smie-graph 17
+
+# squares that live their own life, as drums or notes
+
+plugin name        "Setup life"
+plugin id          "audio.skei.smie.setup.life"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: life"
+plugin type        generator
+
+node life life 0 0
+show life
+node one string 90 320
+show one knobs
+set one.freq 110
+node two string 360 320
+show two knobs
+set two.freq 164.8
+node three string 630 320
+show three knobs
+set three.freq 220
+node mix mix 350 470
+node gain gain 350 570
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 350 720
+
+wire life.gate3 one.gate
+wire life.gate5 two.gate
+wire life.gate7 three.gate
+wire one.out mix.a
+wire two.out mix.b
+wire three.out mix.c
+wire mix.out gain.in
+wire gain.out audio_out.left
+
+knob life.beats "Beats"
+knob life.every "Every"
+knob life.again "Again"
+knob life.length "Length"
+knob life.free "Free"

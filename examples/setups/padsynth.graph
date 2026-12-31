@@ -1,0 +1,45 @@
+smie-graph 17
+
+# large, soft pads
+
+plugin name        "Setup padsynth"
+plugin id          "audio.skei.smie.setup.padsynth"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: padsynth"
+plugin type        generator
+
+node notes notes 0 0
+node padsynth padsynth 0 100
+show padsynth knobs
+node envelope envelope 440 100
+show envelope knobs
+set envelope.attack 0.8
+set envelope.release 2
+set envelope.sustain 1
+node vca multiply 220 260
+node vca2 multiply 340 260
+node level gain 220 360
+set level.gain 0.3
+node audio_out audio_out 260 460
+node level2 gain 340 360
+set level2.gain 0.3
+
+wire notes.freq padsynth.freq
+wire notes.gate padsynth.gate
+wire notes.gate envelope.gate
+wire padsynth.left vca.a
+wire envelope.out vca.b
+wire padsynth.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob padsynth.width "Width"
+knob padsynth.grow "Grow"
+knob padsynth.bright "Bright"
+knob padsynth.even "Even"
+knob padsynth.bell "Bell"
+knob padsynth.wide "Wide"

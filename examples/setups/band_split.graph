@@ -1,0 +1,30 @@
+smie-graph 17
+
+# the sound in up to 4 parts, from low to high, each with an output of its own, to do something different with each
+
+plugin name        "Setup band split"
+plugin id          "audio.skei.smie.setup.band_split"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: band split"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node band_split band_split 0 80
+show band_split
+node low add 60 490
+node drive drive 120 340
+show drive knobs
+set drive.drive 5
+node sum add 140 590
+node audio_out audio_out 140 690
+
+wire audio_in.left band_split.left
+wire audio_in.right band_split.right
+wire band_split.left_1 low.a
+wire band_split.left_2 drive.in
+wire drive.out low.b
+wire low.out sum.a
+wire band_split.left_3 sum.b
+wire sum.out audio_out.left
+

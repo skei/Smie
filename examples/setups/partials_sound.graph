@@ -1,0 +1,42 @@
+smie-graph 17
+
+# plays partials
+
+plugin name        "Setup partials sound"
+plugin id          "audio.skei.smie.setup.partials_sound"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials sound"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.count 200
+node partials_sound partials_sound 0 360
+show partials_sound knobs
+set partials_sound.wide 1
+node envelope envelope 500 100
+node vca multiply 250 510
+node vca2 multiply 370 510
+node level gain 250 610
+set level.gain 0.3
+node audio_out audio_out 290 710
+node level2 gain 370 610
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_sound.wide "Wide"
+knob partials_sound.level "Level"
+knob partials_sound.start "Start"

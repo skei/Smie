@@ -13,6 +13,8 @@
   arrows, Delete        move, and take away. what is taken away is still a knob on the plugin
   double-click          write another text
   Colors                for a box, and all that is inside it
+  Tabs, Scroll          a box with pages, or with more in it than there is room for. what is dropped on it is in it, on the page that
+                        is shown. click a tab to see another page
   Picture               a file for the knobs that are selected. + Picture is for one behind everything
 
   when Edit is off, the knobs can be turned. the right button on a knob is for typing a value, and on a picture of
@@ -46,7 +48,8 @@ private:
   double            MStartY     = 0.0;
   double            MStartW     = 0.0;      // the size of the front, or of what is resized
   double            MStartH     = 0.0;
-  std::vector<std::pair<Item,SMIE_FrontPlace>> MMoving = {};      // where they were
+  struct Moving { Item item; SMIE_FrontPlace place; bool is_free; };        // where it was. is_free: not because it is in a box with pages that is moved
+  std::vector<Moving> MMoving = {};
   uint32_t          MNumViews   = 0;
   int               MTypedKnob  = -1;       // which one a value is typed for
   uint32_t          MWindow     = 0;        // see SMIE_App::window
@@ -150,6 +153,13 @@ public: // mouse
     setFrontMouse(MMouse.x,MMouse.y);
     setFrontKeys(AState & SAT_STATE_SHIFT,AState & SAT_STATE_CTRL);
     if (!MEdit) { pressFront(); return; }
+    int pages = MFrontAreas.press(MItems,getFrontX(),getFrontY());
+    if (pages >= 0) {                                           // a tab, or a scroll bar
+      Item box = { MItems[pages].kind, MItems[pages].index };
+      if (!MFrontAreas.isDragging()) MSelected = { box };
+      findSeen();
+      return;
+    }
     MStartX = getFrontX();
     MStartY = getFrontY();
     MHasMoved = false;
@@ -187,8 +197,55 @@ public: // mouse
       MSelected.push_back(item);
     }
     MAction = MOVE;
+  }
+
+  //----------
+
+  // what is moved comes out of the box with pages it is in, and is on top of everything until it is dropped
+
+  void startMoving() {
     MMoving.clear();
-    for (const SMIE_FrontItem& other : MItems) if (isMoved(other)) MMoving.push_back({ { other.kind, other.index }, { true, other.x, other.y, other.w, other.h } });
+    std::vector<Moving> moving;
+    for (const SMIE_FrontItem& item : MAllItems) {
+      const SMIE_FrontPlace* place = isMoved(item) ? findPlace({ item.kind, item.index }) : nullptr;
+      if (!place) continue;
+      bool is_free = true;
+      for (const Item& chosen : MSelected) {
+        const SMIE_FrontItem* box = find(chosen);
+        if (box && (box->owns > 0) && SMIE_FrontLayout::isInBox(MAllItems,*box,item)) is_free = false;
+      }
+      moving.push_back({ { item.kind, item.index }, *place, is_free });
+    }
+    for (Moving& one : moving) {
+      SMIE_FrontPlace* place = findPlace(one.item);
+      if (one.is_free && (place->area > 0)) {
+        place->y -= (float)MFrontAreas.getShift(place->area);
+        place->area = place->page = 0;
+        one.place = *place;
+      }
+    }
+    MMoving = moving;
+  }
+
+  // into the box with pages that is under it
+
+  void dropMoving() {
+    readItems();
+    std::vector<SMIE_FrontItem> others;
+    for (const SMIE_FrontItem& item : MItems) if (!isMoved(item)) others.push_back(item);
+    for (const Moving& one : MMoving) {
+      SMIE_FrontPlace* place = one.is_free ? findPlace(one.item) : nullptr;
+      if (!place) continue;
+      const SMIE_FrontItem* item = find(one.item);
+      if (item && isBehindAll(*item)) continue;
+      int area = MFrontAreas.findArea(others,place->x + place->w * 0.5,place->y + place->h * 0.5);
+      if (area == 0) continue;
+      place->area = area;
+      place->page = MFrontAreas.getPage(area);
+      place->y += (float)MFrontAreas.getShift(area);
+    }
+    MMoving.clear();
+    MDocument->changed("front",false);
   }
 
   //----------
@@ -196,7 +253,7 @@ public: // mouse
   void mouseMove(double ADeltaX, double ADeltaY, uint32_t AState) override {
     setFrontMouse(MMouse.x,MMouse.y);
     setFrontKeys(AState & SAT_STATE_SHIFT,AState & SAT_STATE_CTRL);
-    if (!MEdit) { moveFront(ADeltaX,ADeltaY,AState & SAT_STATE_SHIFT); return; }
+    if (!MEdit || MFrontAreas.isDragging()) { moveFront(ADeltaX,ADeltaY,AState & SAT_STATE_SHIFT); return; }
     if ((MAction == NOTHING) || (MAction == SELECT)) return;
     double dx = getFrontX() - MStartX;
     double dy = getFrontY() - MStartY;
@@ -215,16 +272,18 @@ public: // mouse
     }
     if (MAction == MOVE) {
       startFront();
+      readItems();
+      if (MMoving.empty()) startMoving();
       const SMIE_FrontPlace* first = nullptr;                   // the one the mouse holds follows the grid, and the others follow it
-      for (const auto& moving : MMoving) if (moving.first == MSelected.back()) first = &moving.second;
+      for (const Moving& moving : MMoving) if (!MSelected.empty() && (moving.item == MSelected.back())) first = &moving.place;
       if (!first) return;
       dx = toGrid(first->x + dx,grid) - first->x;
       dy = toGrid(first->y + dy,grid) - first->y;
-      for (const auto& moving : MMoving) {
-        SMIE_FrontPlace* place = findPlace(moving.first);
+      for (const Moving& moving : MMoving) {
+        SMIE_FrontPlace* place = findPlace(moving.item);
         if (!place) continue;
-        place->x = moving.second.x + (float)dx;
-        place->y = moving.second.y + (float)dy;
+        place->x = moving.place.x + (float)dx;
+        place->y = moving.place.y + (float)dy;
       }
     }
     MDocument->changed("front",false);
@@ -234,7 +293,8 @@ public: // mouse
 
   void mouseRelease(uint32_t AButton) override {
     setFrontMouse(MMouse.x,MMouse.y);
-    if (!MEdit) { releaseFront(); return; }
+    if (!MEdit || MFrontAreas.isDragging()) { releaseFront(); return; }
+    if (!MMoving.empty()) dropMoving();
     if (MAction == SELECT) {
       SAT_Rect frame = getSelectFrame();
       if ((frame.w > 3.0) || (frame.h > 3.0)) {
@@ -261,6 +321,7 @@ public: // mouse
   void mouseWheel(double ASteps) override {
     setFrontMouse(MMouse.x,MMouse.y);
     if (!MEdit) turnWheel(ASteps,false);
+    else if (MFrontAreas.turn(MItems,getFrontX(),getFrontY(),ASteps,true)) findSeen();
   }
 
   int32_t getCursorShape() override {
@@ -285,7 +346,7 @@ public: // keys
     if ((dx == 0.0f) && (dy == 0.0f)) return false;
     readItems();
     startFront();
-    for (const SMIE_FrontItem& item : MItems) {
+    for (const SMIE_FrontItem& item : MAllItems) {
       SMIE_FrontPlace* place = isMoved(item) ? findPlace({ item.kind, item.index }) : nullptr;
       if (!place) continue;
       place->x += dx;
@@ -320,7 +381,8 @@ private: // what is on it
 
   void readItems() {
     SMIE_Front front = SMIE_FrontLayout::get(MDocument->graph,MDocument->library);
-    MItems = front.items;
+    MAllItems = front.items;
+    findSeen();
     MFrontWidth = front.width;
     MFrontHeight = front.height;
     MPictures.clear();
@@ -365,13 +427,20 @@ private: // what is on it
 
   bool isMoved(const SMIE_FrontItem& AItem) const {
     if (isSelected(AItem)) return true;
-    double x = AItem.x + AItem.w * 0.5;
-    double y = AItem.y + AItem.h * 0.5;
     for (const Item& item : MSelected) {
-      const SMIE_FrontItem* box = (item.first == SMIE_FRONT_BOX) ? find(item) : nullptr;
-      if (box && (x > box->x) && (y > box->y) && (x < box->x + box->w) && (y < box->y + box->h) && (box->w * box->h > AItem.w * AItem.h)) return true;
+      if (item.first != SMIE_FRONT_BOX) continue;
+      const SMIE_FrontItem* box = findAll(item);
+      const SMIE_FrontItem* other = findAll({ AItem.kind, AItem.index });
+      if (box && other && SMIE_FrontLayout::isInBox(MAllItems,*box,*other)) return true;
     }
     return false;
+  }
+
+  // also when it is on another page. where it is saved, and not where it is scrolled to
+
+  const SMIE_FrontItem* findAll(const Item& AItem) const {
+    for (const SMIE_FrontItem& item : MAllItems) if ((item.kind == AItem.first) && (item.index == AItem.second)) return &item;
+    return nullptr;
   }
 
   //----------
@@ -389,7 +458,7 @@ private: // what is on it
     size_t index = AItem.second;
     if (AItem.first == SMIE_FRONT_KNOB) return (index < graph->knobs.size()) ? &graph->knobs[index].front : nullptr;
     if (AItem.first == SMIE_FRONT_VIEW) {
-      const SMIE_FrontItem* item = find(AItem);
+      const SMIE_FrontItem* item = findAll(AItem);
       int node = item ? graph->findNode(item->text) : -1;
       return (node >= 0) ? &graph->nodes[node].front : nullptr;
     }
@@ -407,8 +476,23 @@ private: // what is on it
   void removeSelected() {
     readItems();
     startFront();
+    std::vector<Item> all = MSelected;                          // and what is in a box with pages goes with it
+    for (const Item& chosen : MSelected) {
+      const SMIE_FrontItem* box = findAll(chosen);
+      if (!box || (box->owns <= 0)) continue;
+      for (const SMIE_FrontItem& item : MAllItems) {
+        Item one = { item.kind, item.index };
+        if (SMIE_FrontLayout::isInBox(MAllItems,*box,item) && (std::find(all.begin(),all.end(),one) == all.end())) all.push_back(one);
+      }
+    }
+    removeItems(all);
+    MSelected.clear();
+    MDocument->changed("",false);
+  }
+
+  void removeItems(const std::vector<Item>& AItems) {
     std::vector<int> texts, pictures;
-    for (const Item& item : MSelected) {
+    for (const Item& item : AItems) {
       if ((item.first == SMIE_FRONT_BOX) || (item.first == SMIE_FRONT_TEXT)) texts.push_back(item.second);
       else if (item.first == SMIE_FRONT_PICTURE) pictures.push_back(item.second);
       else if (findPlace(item)) findPlace(item)->used = false;
@@ -419,8 +503,149 @@ private: // what is on it
     std::sort(pictures.begin(),pictures.end());
     std::vector<SMIE_FrontPicture>* files = &MDocument->graph.front_pictures;
     for (size_t i=pictures.size(); i-- > 0; ) if (pictures[i] < (int)files->size()) files->erase(files->begin() + pictures[i]);
-    MSelected.clear();
+  }
+
+  //---------- boxes with pages
+
+  SMIE_FrontText* findPages(int AArea) {
+    if (AArea > 0) for (SMIE_FrontText& text : MDocument->graph.front_texts) if (text.owns == AArea) return &text;
+    return nullptr;
+  }
+
+  // the places of all that is in it
+
+  std::vector<SMIE_FrontPlace*> findInside(int AArea) {
+    std::vector<SMIE_FrontPlace*> result;
+    SMIE_Graph* graph = &MDocument->graph;
+    auto add = [&](SMIE_FrontPlace* APlace) { if (APlace->used && (APlace->area == AArea)) result.push_back(APlace); };
+    for (SMIE_Node& node : graph->nodes) add(&node.front);
+    for (SMIE_Knob& knob : graph->knobs) add(&knob.front);
+    for (SMIE_FrontText& text : graph->front_texts) add(&text.place);
+    for (SMIE_FrontPicture& picture : graph->front_pictures) add(&picture.place);
+    add(&graph->front_presets);
+    return result;
+  }
+
+  // a box begins to hold what is inside it now
+
+  void startPages(size_t AText, const SMIE_Strings& ATabs) {
+    startFront();
+    readItems();
+    SMIE_Graph* graph = &MDocument->graph;
+    if ((AText >= graph->front_texts.size()) || !graph->front_texts[AText].is_box) return;
+    SMIE_FrontText* text = &graph->front_texts[AText];
+    if (text->owns <= 0) {
+      int number = 1;
+      for (const SMIE_FrontText& other : graph->front_texts) number = std::max(number,other.owns + 1);
+      const SMIE_FrontItem* box = findAll({ SMIE_FRONT_BOX, (int)AText });
+      if (!box) return;
+      std::vector<SMIE_FrontPlace*> inside;
+      for (const SMIE_FrontItem& item : MAllItems) {
+        bool is_here = (item.area == box->area) && (item.page == box->page) && SMIE_FrontLayout::isInBox(MAllItems,*box,item);
+        SMIE_FrontPlace* place = is_here ? findPlace({ item.kind, item.index }) : nullptr;
+        if (place) inside.push_back(place);
+      }
+      for (SMIE_FrontPlace* place : inside) { place->area = number; place->page = 0; }
+      text->owns = number;
+    }
+    text->tabs = ATabs;
     MDocument->changed("",false);
+  }
+
+  // the pages come below each other, so nothing is on top of something else
+
+  void joinPages(size_t AText) {
+    SMIE_FrontText* text = &MDocument->graph.front_texts[AText];
+    float height = 0.0f;
+    std::vector<SMIE_FrontPlace*> inside = findInside(text->owns);
+    float top = text->place.y + 28.0f;
+    for (size_t page=0; page<std::max(text->tabs.size(),(size_t)1); page++) {
+      float bottom = top;
+      for (const SMIE_FrontPlace* place : inside) if (place->page == (int)page) bottom = fmaxf(bottom,place->y + place->h);
+      for (SMIE_FrontPlace* place : inside) if (place->page == (int)page) place->y += height;
+      if (bottom > top) height += bottom - top + 6.0f;
+    }
+    for (SMIE_FrontPlace* place : inside) place->page = 0;
+    text->tabs.clear();
+    if (text->text.empty()) text->text = "Box";
+    MFrontAreas.setPage(text->owns,0);
+  }
+
+  // an ordinary box again, that is big enough for all that is in it
+
+  void stopPages(size_t AText) {
+    joinPages(AText);
+    SMIE_FrontText* text = &MDocument->graph.front_texts[AText];
+    for (SMIE_FrontPlace* place : findInside(text->owns)) {
+      place->area = text->place.area;
+      place->page = text->place.page;
+      text->place.h = fmaxf(text->place.h,place->y + place->h + 6.0f - text->place.y);
+    }
+    if (text->place.area == 0) MDocument->graph.front_height = fmaxf(MDocument->graph.front_height,text->place.y + text->place.h + 10.0f);
+    text->owns = 0;
+    MDocument->changed("",false);
+  }
+
+  void addPage(size_t AText) {
+    SMIE_FrontText* text = &MDocument->graph.front_texts[AText];
+    if (text->tabs.size() >= 32) return;
+    text->tabs.push_back("Page " + std::to_string(text->tabs.size() + 1));
+    MFrontAreas.setPage(text->owns,(int)text->tabs.size() - 1);
+    MDocument->changed("",false);
+  }
+
+  // and what is on it
+
+  void removePage(size_t AText, int APage) {
+    readItems();
+    const SMIE_FrontText text = MDocument->graph.front_texts[AText];
+    const SMIE_FrontItem* box = findAll({ SMIE_FRONT_BOX, (int)AText });
+    if (!box || (text.tabs.size() < 2) || (APage < 0) || (APage >= (int)text.tabs.size())) return;
+    std::vector<Item> gone;
+    for (const SMIE_FrontItem& item : MAllItems) {
+      int page = 0;
+      if (SMIE_FrontLayout::isInBox(MAllItems,*box,item,&page) && (page == APage)) gone.push_back({ item.kind, item.index });
+    }
+    removeItems(gone);
+    SMIE_FrontText* now = findPages(text.owns);
+    now->tabs.erase(now->tabs.begin() + APage);
+    for (SMIE_FrontPlace* place : findInside(text.owns)) if (place->page > APage) place->page--;
+    MFrontAreas.setPage(text.owns,std::min(APage,(int)now->tabs.size() - 1));
+    MSelected.clear();
+    for (size_t i=0; i<MDocument->graph.front_texts.size(); i++) if (MDocument->graph.front_texts[i].owns == text.owns) MSelected = { { SMIE_FRONT_BOX, (int)i } };
+    MDocument->changed("",false);
+  }
+
+  // the page to the left or to the right changes place with this one
+
+  void movePage(size_t AText, int APage, int AStep) {
+    SMIE_FrontText* text = &MDocument->graph.front_texts[AText];
+    int to = APage + AStep;
+    if ((to < 0) || (to >= (int)text->tabs.size())) return;
+    std::swap(text->tabs[APage],text->tabs[to]);
+    for (SMIE_FrontPlace* place : findInside(text->owns)) place->page = (place->page == APage) ? to : (place->page == to) ? APage : place->page;
+    MFrontAreas.setPage(text->owns,to);
+    MDocument->changed("",false);
+  }
+
+  void addTabs() {
+    startFront();
+    SMIE_FrontText text;
+    text.is_box = true;
+    text.place = { true, 0.0f, 0.0f, 300.0f, 200.0f };
+    findRoom(&text.place);
+    MDocument->graph.front_texts.push_back(text);
+    size_t index = MDocument->graph.front_texts.size() - 1;
+    MSelected = { { SMIE_FRONT_BOX, (int)index } };
+    startPages(index,{ "Page 1", "Page 2" });
+  }
+
+  // where a new thing goes: the box with pages that is selected, or the one that something selected is in
+
+  int findChosenArea() const {
+    if (MSelected.empty()) return 0;
+    const SMIE_FrontItem* item = findAll(MSelected.back());
+    return !item ? 0 : (item->owns > 0) ? item->owns : item->area;
   }
 
   //----------
@@ -501,6 +726,27 @@ private: // what is on it
 
   void findRoom(SMIE_FrontPlace* APlace) {
     readItems();
+    const SMIE_FrontText* pages = findPages(findChosenArea());
+    if (pages && (APlace->w + 20.0f <= pages->place.w)) {                                                // it scrolls, so there is always room further down
+      int page = MFrontAreas.getPage(pages->owns);
+      const SMIE_FrontPlace& box = pages->place;
+      for (float y=box.y + 30.0f; ; y+=5.0f) {
+        for (float x=box.x + 10.0f; (x == box.x + 10.0f) || (x + APlace->w + 10.0f <= box.x + box.w); x+=5.0f) {
+          bool free = true;
+          for (const SMIE_FrontItem& item : MAllItems) {
+            if ((item.area != pages->owns) || (item.page != page) || (item.kind == SMIE_FRONT_PICTURE)) continue;
+            if ((x < item.x + item.w) && (x + APlace->w > item.x) && (y < item.y + item.h) && (y + APlace->h > item.y)) { free = false; break; }
+          }
+          if (!free) continue;
+          APlace->x = x;
+          APlace->y = y;
+          APlace->area = pages->owns;
+          APlace->page = page;
+          if (y + APlace->h > box.y + box.h) MFrontAreas.setScroll(pages->owns,y + APlace->h + 6.0f - box.y - box.h);
+          return;
+        }
+      }
+    }
     for (float y=10.0f; ; y+=5.0f) {
       for (float x=10.0f; x + APlace->w + 10.0f <= fmax(MFrontWidth,APlace->w + 20.0f); x+=5.0f) {
         bool free = true;
@@ -573,7 +819,11 @@ private: // what is on it
       return;
     }
     startFront();
-    if (index < MDocument->graph.front_texts.size()) MDocument->graph.front_texts[index].text = AText;
+    if (index < MDocument->graph.front_texts.size()) {
+      SMIE_FrontText* text = &MDocument->graph.front_texts[index];
+      if (text->tabs.empty()) text->text = AText;
+      else text->tabs[std::min((size_t)MFrontAreas.getPage(text->owns),text->tabs.size() - 1)] = AText;
+    }
     MDocument->changed("",false);
   }
 
@@ -584,7 +834,7 @@ private: // what is on it
     SMIE_MenuItems items;
     for (size_t i=MItems.size(); i-- > 0; ) {
       const SMIE_FrontItem& item = MItems[i];
-      if ((getFrontX() < item.x) || (getFrontY() < item.y) || (getFrontX() >= item.x + item.w) || (getFrontY() >= item.y + item.h)) continue;
+      if (!isOver(item)) continue;
       if (item.kind == SMIE_FRONT_VIEW) addFiles(item.text,&items);
       if ((item.knob >= 0) && MDocument->getKnobPin(item.knob)) addValues(item.knob,&items);
       if (!items.empty()) break;
@@ -598,12 +848,12 @@ private: // what is on it
     int node = MDocument->graph.findNode(ANode);
     const SMIE_Module* module = (node >= 0) ? MDocument->findModule(MDocument->graph.nodes[node]) : nullptr;
     if (!module) return;
-    if ((module->files.size() == 1) && module->pictures.empty()) { *AItems = SMIE_MakeSoundMenu(MApp,ANode,module->files[0]); return; }
+    if ((module->files.size() == 1) && module->pictures.empty()) { *AItems = SMIE_MakeFileMenu(MApp,ANode,*module,module->files[0]); return; }
     if ((module->pictures.size() == 1) && module->files.empty()) { *AItems = SMIE_MakeModulePictureMenu(MApp,ANode,module->pictures[0]); return; }
     for (const std::string& file : module->files) {
       SMIE_MenuItem item;
       item.title = file;
-      item.more = SMIE_MakeSoundMenu(MApp,ANode,file);
+      item.more = SMIE_MakeFileMenu(MApp,ANode,*module,file);
       AItems->push_back(item);
     }
     for (const SMIE_ModulePicture& picture : module->pictures) {
@@ -653,9 +903,15 @@ private: // what is on it
     }
   }
 
+  // the name of the page that is shown, if it has pages
+
+  std::string getTitle(const SMIE_FrontItem& AItem) const {
+    return AItem.tabs.empty() ? AItem.text : AItem.tabs[std::min((size_t)MFrontAreas.getPage(AItem.owns),AItem.tabs.size() - 1)];
+  }
+
   void typeTitle(const Item& AItem) {
     const SMIE_FrontItem* item = find(AItem);
-    if (item && hasTitle(item->kind)) startTyping(getTypingName("title"),item->text,[this,AItem](const std::string& AText) { setTitle(AItem,AText); });
+    if (item && hasTitle(item->kind)) startTyping(getTypingName("title"),getTitle(*item),[this,AItem](const std::string& AText) { setTitle(AItem,AText); });
   }
 
 //------------------------------
@@ -788,6 +1044,7 @@ private: // drawing
     }
     button("+ Text","a new text",[this]() { addText(false); });
     button("+ Box","a frame around some knobs",[this]() { addText(true); });
+    button("+ Tabs","a box with pages. drop knobs on it, and they are on the page that is shown",[this]() { addTabs(); });
     SMIE_App* app = MApp;
     button("+ Knob","knobs, pictures and presets that aren't on the front",[app,missing]() { app->openPopup(app->mouse_x,app->mouse_y,missing); });
     button("+ Picture","a .png or .jpg file, behind everything else. the menu has what is in pictures/",[this]() { openPictures("",false,[this](const std::string& AFile) { addPicture(AFile); }); });
@@ -834,7 +1091,7 @@ private: // drawing
     if (hasTitle(item->kind)) {
       double width = fmin(S(130),ARect.x + ARect.w - x - S(8));
       if (width < S(30)) return;
-      drawEdit(SAT_Rect(x,y,width,S(22)),"title",item->text,[this,selected](const std::string& AText) { setTitle(selected,AText); });
+      drawEdit(SAT_Rect(x,y,width,S(22)),"title",getTitle(*item),[this,selected](const std::string& AText) { setTitle(selected,AText); });
       x += width + S(5);
     }
     if (item->kind == SMIE_FRONT_KNOB) {
@@ -864,8 +1121,33 @@ private: // drawing
       button("Colors" + (theme.empty() ? "" : ": " + theme),"other colors for this box, and all that is in it",[this,index,theme]() {
         MApp->openThemes(theme,[this,index](const std::string& AName) { setBoxTheme(index,AName); },"as around it");
       },!theme.empty());
+      drawPageButtons(index,button);
     }
     button("Remove","take it away from the front. the plugin still has the knob",[this]() { removeSelected(); });
+  }
+
+  //----------
+
+  typedef std::function<void(const std::string&, const std::string&, std::function<void()>, bool, bool)> MakeButton;
+
+  void drawPageButtons(size_t AText, MakeButton AButton) {
+    if (AText >= MDocument->graph.front_texts.size()) return;
+    const SMIE_FrontText& text = MDocument->graph.front_texts[AText];
+    bool has_tabs = !text.tabs.empty(), scrolls = (text.owns > 0) && !has_tabs;
+    AButton("Tabs","pages, with a tab for each. what is in the box now is on the first one",[this,AText,has_tabs]() {
+      if (!has_tabs) startPages(AText,{ "Page 1", "Page 2" });
+      else { joinPages(AText); MDocument->changed("",false); }
+    },has_tabs,true);
+    if (!has_tabs) AButton("Scroll","it can have more in it than there is room for. drop things on it, and drag the bar at the right or use the wheel",[this,AText,scrolls]() {
+      if (scrolls) stopPages(AText);
+      else startPages(AText,{});
+    },scrolls,true);
+    if (!has_tabs) return;
+    int page = MFrontAreas.getPage(text.owns), count = text.tabs.size();
+    AButton("+ Page","one more page",[this,AText]() { addPage(AText); },false,(count < 32));
+    AButton("- Page","take away the page that is shown, and what is on it. the plugin still has the knobs",[this,AText,page]() { removePage(AText,page); },false,count > 1);
+    AButton("<","move this page to the left",[this,AText,page]() { movePage(AText,page,-1); },false,page > 0);
+    AButton(">","move this page to the right",[this,AText,page]() { movePage(AText,page,1); },false,page + 1 < count);
   }
 
   //----------

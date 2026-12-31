@@ -1,0 +1,47 @@
+smie-graph 17
+
+# how light a picture is in one place, as a number for each sample
+
+plugin name        "Setup picture at"
+plugin id          "audio.skei.smie.setup.picture_at"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture at"
+plugin type        generator
+
+node picture_plasma picture_plasma 0 0
+show picture_plasma picture
+node picture_at picture_at 260 270
+show picture_at
+node x lfo 410 0
+show x knobs
+set x.rate 0.3
+node y lfo 620 0
+show y knobs
+set y.rate 0.23
+node saw saw 570 600
+show saw knobs
+set saw.freq 110
+node filter filter 400 750
+node scale scale 270 600
+show scale knobs
+set scale.to_low 200
+set scale.to_high 4000
+node gain gain 400 850
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 380 1000
+
+wire picture_plasma.out picture_at.in
+wire x.out picture_at.move_x
+wire y.out picture_at.move_y
+wire saw.out filter.in
+wire picture_at.light scale.in
+wire scale.out filter.cutoff
+wire filter.low gain.in
+wire gain.out audio_out.left
+wire gain.out audio_out.right
+
+knob picture_at.x "X"
+knob picture_at.y "Y"
+knob picture_at.size "Size"

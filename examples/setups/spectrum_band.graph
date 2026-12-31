@@ -1,0 +1,28 @@
+smie-graph 17
+
+# only what is between low and high is left
+
+plugin name        "Setup spectrum band"
+plugin id          "audio.skei.smie.setup.spectrum_band"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum band"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_band spectrum_band 10 180
+show spectrum_band knobs
+set spectrum_band.low 400
+set spectrum_band.high 1200
+node from_spectrum from_spectrum 10 330
+node audio_out audio_out 10 430
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_band.in
+wire spectrum_band.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_band.low "Low"
+knob spectrum_band.high "High"
+knob spectrum_band.inside "Inside"

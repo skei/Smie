@@ -1,0 +1,27 @@
+smie-graph 17
+
+# each frequency dies away slowly, and by itself
+
+plugin name        "Setup spectrum smear"
+plugin id          "audio.skei.smie.setup.spectrum_smear"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum smear"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_smear spectrum_smear 10 180
+show spectrum_smear knobs
+set spectrum_smear.time 5
+set spectrum_smear.mix 0.7
+node from_spectrum from_spectrum 10 330
+node audio_out audio_out 10 430
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_smear.in
+wire spectrum_smear.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_smear.time "Time"
+knob spectrum_smear.mix "Mix"

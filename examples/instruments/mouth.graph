@@ -48,7 +48,7 @@ set mouth.height 0.6
 set mouth.lips 0.9
 node all voices 200 740
 node volume volume 200 840
-set volume.level -4
+set volume.level 2
 node out audio_out 200 960
 
 wire keys.gate breath.gate

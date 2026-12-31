@@ -1,0 +1,35 @@
+smie-graph 17
+
+# a filter that you paint
+
+plugin name        "Setup spectrum paint"
+plugin id          "audio.skei.smie.setup.spectrum_paint"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum paint"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node two to_spectrum 130 80
+node spectrum_paint spectrum_paint 90 230
+show spectrum_paint
+node beat_lfo beat_lfo 250 80
+show beat_lfo knobs
+set beat_lfo.beats 8
+node three from_spectrum 110 540
+node four from_spectrum 230 540
+node audio_out audio_out 150 640
+
+wire audio_in.left one.in
+wire audio_in.right two.in
+wire one.out spectrum_paint.left
+wire two.out spectrum_paint.right
+wire beat_lfo.out spectrum_paint.move
+wire spectrum_paint.left_out three.in
+wire spectrum_paint.right_out four.in
+wire three.out audio_out.left
+wire four.out audio_out.right
+
+knob spectrum_paint.shift "Shift"
+knob spectrum_paint.depth "Depth"

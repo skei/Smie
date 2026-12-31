@@ -1,0 +1,36 @@
+smie-graph 17
+
+# how loud each octave is, from a row of values
+
+plugin name        "Setup wavelets loud"
+plugin id          "audio.skei.smie.setup.wavelets_loud"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelets loud"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_wavelets to_wavelets 10 290
+node wavelets_loud wavelets_loud 230 500
+show wavelets_loud knobs
+node bars bars 120 0
+show bars
+set bars.steps 9
+node values_turn values_turn 470 290
+show values_turn picture
+node phasor phasor 740 0
+show phasor knobs
+set phasor.freq 1
+node from_wavelets from_wavelets 230 650
+node audio_out audio_out 210 750
+
+wire audio_in.left to_wavelets.in
+wire to_wavelets.out wavelets_loud.in
+wire bars.row values_turn.in
+wire phasor.phase values_turn.turn
+wire values_turn.out wavelets_loud.loud
+wire wavelets_loud.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+
+knob wavelets_loud.amount "Amount"

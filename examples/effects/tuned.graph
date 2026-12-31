@@ -22,7 +22,7 @@ node open scale 620 140
 set open.to_low 0.3
 set open.to_high 0
 node level gain 240 460
-set level.gain 0.6
+set level.gain 0.9
 node dry gain 0 460
 set dry.gain 0.3
 node sum mix 120 580

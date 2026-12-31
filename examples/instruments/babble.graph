@@ -1,0 +1,118 @@
+smie-graph 17
+
+# somebody who talks all the time, in no language at all. each key is a voice, and each voice chooses one sound after the other by itself. low keys are
+# sleepy old men, and high keys are small and angry. click in the picture for where in the mouth it stays, and turn Wander down to hold one sound
+
+plugin name        "Smie Babble"
+plugin id          "audio.skei.smie.babble"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node talk phonemes 120 420
+show talk picture
+set talk.phoneme 9
+set talk.speed 45
+node wander random 420 160
+set wander.rate 7
+set wander.depth 8
+set wander.smooth 0.2
+node shape envelope 860 260
+set shape.attack 0.03
+set shape.decay 0.5
+set shape.sustain 0.8
+set shape.release 0.25
+node level multiply 160 640
+node all voices 240 760
+node echo reverb 240 860
+set echo.mix 0.18
+node volume volume 240 980
+set volume.level -7
+node out audio_out 240 1100
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out talk.freq
+wire wander.out talk.pick
+wire keys.gate shape.gate
+wire talk.out level.a
+wire shape.out level.b
+wire level.out expression.left
+wire level.out expression.right
+wire expression.left_out all.left
+wire expression.right_out all.right
+wire all.left_out echo.left
+wire all.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob talk.phoneme "Sound"
+knob wander.depth "Wander" range 0 26
+knob wander.rate "How often"
+knob talk.speed "Slide"
+knob talk.size "Mouth"
+knob talk.breath "Breath"
+knob talk.sharp "Sharp"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob echo.mix "Room"
+knob volume.level "Volume"
+
+front size 640 520
+front text "Smie Babble" 20 8 240 34 24
+front text "play some keys, and click in the picture for where in the mouth it stays" 21 43 600 18 12
+front view talk 20 70 600 250
+front knob talk.phoneme 30 336 80 82
+front knob wander.depth 130 336 80 82
+front knob wander.rate 230 336 80 82
+front knob talk.speed 330 336 80 82
+front knob talk.size 430 336 80 82
+front knob talk.breath 530 336 80 82
+front knob talk.sharp 80 428 80 82
+front knob shape.attack 180 428 80 82
+front knob shape.release 280 428 80 82
+front knob echo.mix 380 428 80 82
+front knob volume.level 480 428 80 82

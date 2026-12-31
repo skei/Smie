@@ -1,0 +1,32 @@
+smie-graph 17
+
+# the octaves in the sound change places
+
+plugin name        "Setup spectrum swap"
+plugin id          "audio.skei.smie.setup.spectrum_swap"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum swap"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node two to_spectrum 130 80
+node spectrum_swap spectrum_swap 50 180
+show spectrum_swap
+node three from_spectrum 70 510
+node four from_spectrum 190 510
+node audio_out audio_out 110 610
+
+wire audio_in.left one.in
+wire audio_in.right two.in
+wire one.out spectrum_swap.left
+wire two.out spectrum_swap.right
+wire spectrum_swap.left_out three.in
+wire spectrum_swap.right_out four.in
+wire three.out audio_out.left
+wire four.out audio_out.right
+
+knob spectrum_swap.move "Move"
+knob spectrum_swap.balance "Balance"
+knob spectrum_swap.mix "Mix"

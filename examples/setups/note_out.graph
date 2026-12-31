@@ -1,0 +1,27 @@
+smie-graph 17
+
+# plays a note on something else, like another instrument in the DAW
+
+plugin name        "Setup note out"
+plugin id          "audio.skei.smie.setup.note_out"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: note out"
+plugin type        effect
+
+node notes notes 0 0
+node note_out note_out -60 100
+show note_out knobs
+set note_out.transpose 7
+
+wire notes.freq note_out.freq
+wire notes.gate note_out.gate
+wire notes.velocity note_out.velocity
+
+knob note_out.key "Key"
+knob note_out.transpose "Transpose"
+knob note_out.channel "Channel"
+knob note_out.follow "Follow"
+knob note_out.exact "Exact"
+knob note_out.pressure "Pressure"
+knob note_out.timbre "Timbre"

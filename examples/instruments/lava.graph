@@ -1,0 +1,145 @@
+smie-graph 17
+
+# a landscape that never stands still, and each note runs around in it. so the sound is never quite the same. turn Speed up, and it boils
+
+plugin name        "Smie Lava"
+plugin id          "audio.skei.smie.lava"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node slow lfo 420 0
+set slow.rate 0.13
+set slow.depth 0.05
+node slow2 lfo 560 0
+set slow2.rate 0.09
+set slow2.depth 0.05
+node bright envelope 860 0
+set bright.attack 0.02
+set bright.decay 1.5
+set bright.sustain 0.3
+set bright.release 0.8
+node more amount 860 120
+set more.amount 0.15
+node ground plasma_land 120 200
+show ground picture
+set ground.hue 0.03
+set ground.speed 0.5
+set ground.size 0.55
+node shape envelope 860 260
+set shape.attack 0.02
+set shape.decay 1
+set shape.sustain 0.7
+set shape.release 0.6
+node left_level multiply 160 640
+node right_level multiply 400 640
+node all voices 240 760
+node echo reverb 240 860
+set echo.mix 0.2
+node volume volume 240 980
+set volume.level -6
+node out audio_out 240 1100
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out ground.freq
+wire slow.out ground.move_x
+wire slow2.out ground.move_y
+wire keys.gate bright.gate
+wire bright.out more.in
+wire more.out ground.grow
+wire keys.gate shape.gate
+wire ground.left_out left_level.a
+wire shape.out left_level.b
+wire ground.right_out right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out echo.left
+wire all.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob ground.size "Size"
+knob ground.speed "Speed"
+knob ground.detail "Detail"
+knob ground.bend "Bend"
+knob ground.narrow "Narrow"
+knob ground.turn "Turn"
+knob ground.loops "Loops"
+knob ground.hue "Color"
+knob ground.wide "Wide"
+knob ground.x "Left and right"
+knob ground.y "Near and far"
+knob slow.depth "Drift sideways" range 0 0.3
+knob slow2.depth "Drift away" range 0 0.3
+knob more.amount "Envelope" range -0.5 0.5
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob echo.mix "Room"
+knob volume.level "Volume"
+
+front size 760 500
+front text "Smie Lava" 20 8 240 34 24
+front text "drag the loop to another place, and drag its edge to make it larger" 21 43 600 18 12
+front view ground 20 70 720 240
+front knob ground.size 20 322 80 82
+front knob ground.speed 112 322 80 82
+front knob ground.detail 204 322 80 82
+front knob ground.bend 296 322 80 82
+front knob ground.narrow 388 322 80 82
+front knob ground.turn 480 322 80 82
+front knob ground.loops 572 322 80 82
+front knob ground.hue 664 322 80 82
+front knob slow.depth 66 412 90 82
+front knob slow2.depth 162 412 90 82
+front knob more.amount 258 412 80 82
+front knob shape.attack 346 412 80 82
+front knob shape.release 434 412 80 82
+front knob echo.mix 522 412 80 82
+front knob volume.level 610 412 80 82

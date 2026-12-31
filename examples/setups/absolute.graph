@@ -1,0 +1,35 @@
+smie-graph 17
+
+# without the minus
+
+plugin name        "Setup absolute"
+plugin id          "audio.skei.smie.setup.absolute"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: absolute"
+plugin type        generator
+
+node notes notes 0 0
+node transpose transpose 0 100
+show transpose knobs
+set transpose.semitones -12
+node sine sine 0 250
+node absolute absolute 0 350
+show absolute knobs
+node dc_blocker dc_blocker 0 450
+node envelope envelope 210 100
+node vca multiply 100 550
+node level gain 100 650
+set level.gain 0.3
+node audio_out audio_out 100 750
+
+wire notes.freq transpose.freq
+wire transpose.out sine.freq
+wire sine.out absolute.in
+wire absolute.out dc_blocker.in
+wire notes.gate envelope.gate
+wire dc_blocker.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

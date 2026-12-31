@@ -1,0 +1,30 @@
+smie-graph 17
+
+# remembers the last beats of the sound, and plays any part of them
+
+plugin name        "Setup buffer"
+plugin id          "audio.skei.smie.setup.buffer"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: buffer"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node buffer buffer 0 80
+show buffer
+node audio_out audio_out 30 370
+
+wire audio_in.left buffer.left
+wire audio_in.right buffer.right
+wire buffer.left_out audio_out.left
+wire buffer.right_out audio_out.right
+
+knob buffer.from "From"
+knob buffer.until "Until"
+knob buffer.beats "Beats"
+knob buffer.slices "Slices"
+knob buffer.speed "Speed"
+knob buffer.reverse "Reverse"
+knob buffer.chance "Chance"
+knob buffer.backwards "Backwards"
+knob buffer.hold "Hold"

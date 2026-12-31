@@ -1,0 +1,46 @@
+smie-graph 17
+
+# a warm lowpass filter, 24 dB per octave, like in old synths
+
+plugin name        "Setup ladder"
+plugin id          "audio.skei.smie.setup.ladder"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: ladder"
+plugin type        generator
+
+node notes notes 0 0
+node saw saw 0 100
+node ladder ladder -30 410
+show ladder knobs
+show ladder picture
+set ladder.cutoff 200
+set ladder.resonance 0.7
+set ladder.drive 2
+node env2 envelope 120 100
+show env2 knobs
+set env2.decay 0.4
+set env2.sustain 0.1
+node amount amount 120 260
+show amount knobs
+set amount.amount 2500
+node envelope envelope 400 100
+node vca multiply 180 670
+node level gain 180 770
+set level.gain 0.3
+node audio_out audio_out 180 870
+
+wire notes.freq saw.freq
+wire saw.out ladder.in
+wire notes.gate env2.gate
+wire env2.out amount.in
+wire amount.out ladder.mod
+wire notes.gate envelope.gate
+wire ladder.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob ladder.cutoff "Cutoff"
+knob ladder.resonance "Resonance"
+knob ladder.drive "Drive"

@@ -1,0 +1,24 @@
+smie-graph 17
+
+# makes the sound wide and moving, as if there were several of it
+
+plugin name        "Setup chorus"
+plugin id          "audio.skei.smie.setup.chorus"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: chorus"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node chorus chorus 0 80
+show chorus knobs
+node audio_out audio_out 30 230
+
+wire audio_in.left chorus.left
+wire audio_in.right chorus.right
+wire chorus.left_out audio_out.left
+wire chorus.right_out audio_out.right
+
+knob chorus.rate "Rate"
+knob chorus.depth "Depth"
+knob chorus.mix "Mix"

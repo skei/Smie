@@ -21,7 +21,7 @@ mkdir -p "$OUT/clap" "$OUT/vst3" "$TEMP/made"
 
 # build them
 
-ls examples/*/*.graph | xargs -P "${JOBS:-$(nproc)}" -I {} bash -c '
+ls examples/{instruments,effects,other}/*.graph | xargs -P "${JOBS:-$(nproc)}" -I {} bash -c '
   build/smie-cli export "{}" --toolkit "$SA_TOOLKIT" --out "$TEMP/made/$(basename "{}" .graph)" > "$TEMP/$(basename "{}").txt" 2>&1 || { echo "{}:"; tail -20 "$TEMP/$(basename "{}").txt"; exit 1; }'
 
 for folder in "$TEMP"/made/*; do

@@ -1,0 +1,25 @@
+smie-graph 17
+
+# the sound in 1 to 8 parts, from low to high, with a volume for each
+
+plugin name        "Setup band levels"
+plugin id          "audio.skei.smie.setup.band_levels"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: band levels"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node band_levels band_levels 0 80
+show band_levels
+values band_levels bands 4
+values band_levels edges 0.25 0.5 0.8
+values band_levels level 2 -7 0 4
+node audio_out audio_out 30 440
+
+wire audio_in.left band_levels.left
+wire audio_in.right band_levels.right
+wire band_levels.left_out audio_out.left
+wire band_levels.right_out audio_out.right
+
+knob band_levels.amount "Amount"

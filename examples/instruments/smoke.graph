@@ -1,0 +1,181 @@
+smie-graph 17
+
+# a soft pad with 100 partials. half of the tone has waves that roll up through it, and the other half, an octave above, is so blurred that it is only
+# breath. the two are one list again before they are played. mod wheel for vibrato
+
+plugin name        "Smie Smoke"
+plugin id          "audio.skei.smie.smoke"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node tone partials 120 180
+show tone
+set tone.count 100
+set tone.kind 11
+set tone.tilt 6
+set tone.drift 7
+set tone.speed 0.4
+node waves2 partials_wave -120 400
+show waves2
+set waves2.depth 0.9
+set waves2.apart 1.3
+set waves2.speed 0.12
+set waves2.sharp 0.1
+node above partials_move 400 400
+show above picture
+set above.semitones 12
+node breath partials_blur 400 540
+show breath
+set breath.amount 1
+set breath.speed 90
+node both partials_add 120 760
+show both picture
+set both.level 0.35
+node open envelope 520 760
+set open.attack 1.2
+set open.decay 3
+set open.sustain 0.5
+set open.release 1.5
+node more amount 520 1000
+set more.amount 3
+node dark partials_filter 120 900
+show dark
+set dark.freq 500
+set dark.slope 18
+set dark.follow 0.5
+set dark.peak 3
+node play partials_sound 120 1110
+show play knobs
+set play.wide 0.9
+set play.level 3
+node shape envelope 520 1110
+set shape.attack 0.4
+set shape.decay 1
+set shape.sustain 1
+set shape.release 1.8
+node left_level multiply 160 1360
+node right_level multiply 400 1360
+node all voices 240 1480
+node room reverb 240 1580
+set room.mix 0.35
+set room.size 0.85
+node volume volume 240 1700
+set volume.level -12
+node limit limiter 240 1820
+node out audio_out 240 1940
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out tone.freq
+wire tone.out waves2.in
+wire tone.out above.in
+wire above.out breath.in
+wire waves2.out both.a
+wire breath.out both.b
+wire both.out dark.in
+wire keys.gate open.gate
+wire open.out more.in
+wire more.out dark.move
+wire dark.out play.in
+wire keys.gate shape.gate
+wire play.left left_level.a
+wire shape.out left_level.b
+wire play.right right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out limit.left
+wire volume.right_out limit.right
+wire limit.left_out out.left
+wire limit.right_out out.right
+
+knob dark.freq "Filter"
+knob more.amount "Opens" range 0 6
+knob dark.peak "Peak"
+knob waves2.depth "Waves"
+knob waves2.speed "Wave speed" range -2 2
+knob waves2.apart "Wave size" range 0.1 4
+knob waves2.sharp "Sharp"
+knob both.level "Breath"
+knob breath.speed "Breath speed"
+knob tone.spacing "Fold"
+knob tone.drift "Drift" range 0 50
+knob play.wide "Wide"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 760 480
+front text "Smie Smoke" 20 8 300 34 24
+front text "waves that roll through the tone, and breath an octave above" 21 43 700 18 12
+front view waves2 20 72 230 90
+front view breath 265 72 230 90
+front view dark 510 72 230 90
+front text "the waves" 20 166 200 18 11
+front text "the breath" 265 166 200 18 11
+front text "both, through the filter" 510 166 200 18 11
+front knob dark.freq 20 195 80 82
+front knob more.amount 112 195 80 82
+front knob dark.peak 204 195 80 82
+front knob waves2.depth 296 195 80 82
+front knob waves2.speed 388 195 80 82
+front knob waves2.apart 480 195 80 82
+front knob waves2.sharp 572 195 80 82
+front knob volume.level 664 195 80 82
+front knob both.level 20 290 80 82
+front knob breath.speed 112 290 80 82
+front knob tone.spacing 204 290 80 82
+front knob tone.drift 296 290 80 82
+front knob play.wide 388 290 80 82
+front knob shape.attack 480 290 80 82
+front knob shape.release 572 290 80 82
+front knob room.mix 664 290 80 82

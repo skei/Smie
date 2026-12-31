@@ -1,0 +1,58 @@
+smie-graph 17
+
+# sound through a window with colored glass. it goes from the left to the right, and what is light lets the sound through: high at the top,
+# and low at the bottom. red is left and blue is right. choose a picture of your own with the right button
+
+plugin name        "Smie Window"
+plugin id          "audio.skei.smie.window"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_spectrum 0 100
+node split_right to_spectrum 220 100
+node glass picture_filter 0 220
+show glass picture
+file glass image window.png
+set glass.seconds 6
+node join_left from_spectrum 0 520
+node join_right from_spectrum 220 520
+node volume volume 0 640
+set volume.level 4
+node out audio_out 0 760
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out glass.left
+wire split_right.out glass.right
+wire glass.left_out join_left.in
+wire glass.right_out join_right.in
+wire join_left.out volume.left
+wire join_right.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob glass.seconds "Seconds"
+knob glass.beats "Beats"
+knob glass.depth "Depth"
+knob glass.colors "Colors"
+knob glass.dark "Dark"
+knob glass.turn "Turn"
+knob glass.zoom "Zoom"
+knob volume.level "Volume"
+
+front size 700 482
+front text "Smie Window" 20 8 300 34 24
+front text "click to go there. the right button is for a picture of your own" 21 43 560 18 12
+front view glass 20 70 660 300
+front knob glass.seconds 21 382 80 82
+front knob glass.beats 103 382 80 82
+front knob glass.depth 186 382 80 82
+front knob glass.colors 268 382 80 82
+front knob glass.dark 351 382 80 82
+front knob glass.turn 433 382 80 82
+front knob glass.zoom 516 382 80 82
+front knob volume.level 598 382 80 82

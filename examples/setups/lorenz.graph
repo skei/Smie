@@ -1,0 +1,30 @@
+smie-graph 17
+
+# a wave that never repeats
+
+plugin name        "Setup lorenz"
+plugin id          "audio.skei.smie.setup.lorenz"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: lorenz"
+plugin type        generator
+
+node lorenz lorenz 0 0
+show lorenz
+node gain gain 0 290
+show gain knobs
+set gain.gain 0.4
+node audio_out audio_out 40 440
+node gain2 gain 120 290
+show gain2 knobs
+set gain2.gain 0.4
+
+wire lorenz.x gain.in
+wire gain.out audio_out.left
+wire lorenz.y gain2.in
+wire gain2.out audio_out.right
+
+knob lorenz.speed "Speed"
+knob lorenz.pull "Pull"
+knob lorenz.rise "Rise"
+knob lorenz.fall "Fall"

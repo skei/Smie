@@ -4,7 +4,7 @@
 
 module band_compressor
 group effects
-uses gfx fft crossover
+uses gfx crossover
 main down up time
 values bands 1 = 0 min 0 max 8                       # how many there are. 0 is the three it begins with
 values edges 7 = 0 min 0 max 1                       # where the lines are. 0 is 20 Hz, and 1 is 20000 Hz

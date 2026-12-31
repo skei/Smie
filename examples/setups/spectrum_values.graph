@@ -1,0 +1,42 @@
+smie-graph 17
+
+# how loud each part of a sound is, as a row of values
+
+plugin name        "Setup spectrum values"
+plugin id          "audio.skei.smie.setup.spectrum_values"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum values"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 100
+node spectrum_values spectrum_values 50 210
+show spectrum_values
+set spectrum_values.places 1
+set spectrum_values.gain 6
+node notes notes 120 0
+node overtones overtones -20 480
+show overtones picture
+node envelope envelope 160 100
+node vca multiply 70 700
+node level gain 70 800
+set level.gain 0.3
+node audio_out audio_out 70 900
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_values.in
+wire notes.freq spectrum_values.freq
+wire spectrum_values.out overtones.loud
+wire notes.freq overtones.freq
+wire notes.gate envelope.gate
+wire overtones.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob spectrum_values.places "Places"
+knob spectrum_values.parts "Parts"
+knob spectrum_values.gain "Gain"
+knob spectrum_values.tilt "Tilt"
+knob spectrum_values.fall "Fall"

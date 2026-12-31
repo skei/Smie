@@ -1,0 +1,31 @@
+smie-graph 17
+
+# like an old tape recorder
+
+plugin name        "Setup tape"
+plugin id          "audio.skei.smie.setup.tape"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: tape"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node tape tape 0 80
+show tape knobs
+set tape.wow 0.4
+set tape.flutter 0.3
+set tape.drive 2.5
+set tape.wear 0.5
+set tape.hiss 0.1
+node audio_out audio_out 30 230
+
+wire audio_in.left tape.left
+wire audio_in.right tape.right
+wire tape.left_out audio_out.left
+wire tape.right_out audio_out.right
+
+knob tape.wow "Wow"
+knob tape.flutter "Flutter"
+knob tape.drive "Drive"
+knob tape.wear "Wear"
+knob tape.hiss "Hiss"

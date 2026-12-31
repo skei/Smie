@@ -1,0 +1,38 @@
+smie-graph 17
+
+# two numbers in and one out
+
+plugin name        "Setup surface"
+plugin id          "audio.skei.smie.setup.surface"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: surface"
+plugin type        effect
+
+node xy_pad xy_pad 0 0
+show xy_pad
+set xy_pad.x 0.6
+set xy_pad.y 0.3
+node surface surface 30 380
+show surface
+set surface.low 100
+set surface.high 8000
+set surface.start 1
+node filter filter 210 710
+show filter knobs
+set filter.resonance 0.5
+node audio_in audio_in 410 380
+node audio_out audio_out 210 860
+
+wire xy_pad.x_out surface.x
+wire xy_pad.y_out surface.y
+wire surface.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.low audio_out.left
+
+knob surface.low "Low"
+knob surface.high "High"
+knob surface.points "Points"
+knob surface.start "Start"
+knob surface.soft "Soft"
+knob surface.glide "Glide"

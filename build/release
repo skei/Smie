@@ -22,21 +22,20 @@ OUT="$TEMP/$NAME"
 mkdir -p "$OUT/build" "$OUT/src" "$OUT/docs" "$OUT/toolkit"
 
 cp -r build/smie build/smie-cli build/smie.clap build/smie.vst3 "$OUT/build/"
-cp -r configs containers examples extensions modules pictures sounds templates themes README.md BUILD.md LICENSE licenses.txt install.sh info.sh "$OUT/"
+cp -r configs containers examples extensions modules pictures sounds templates themes units README.md BUILD.md CHANGES.md LICENSE licenses.txt install.sh info.sh tools "$OUT/"
+rm -rf "$OUT/tools/__pycache__"
 cp -r src/api src/core src/front src/vst3 "$OUT/src/"
 mkdir -p "$OUT/src/app"
 cp src/app/smie_keyboard.h "$OUT/src/app/"
 cp -r docs/*.md docs/pictures "$OUT/docs/"               # not docs/internal
 if [ -f docs/smie-manual.pdf ]; then cp docs/smie-manual.pdf "$OUT/docs/"; fi
-for part in setups recipes; do                             # what the manual says that you can open
-  if [ -d "docs/manual/$part" ]; then mkdir -p "$OUT/docs/manual"; cp -r "docs/manual/$part" "$OUT/docs/manual/"; fi
-done
 rm -f "$OUT"/configs/skei.cfg
+rm -rf "$OUT"/{modules,units}/own "$OUT"/{modules,units}/.[!.]*              # yours, and folders that are turned off
 
 # only the files in the toolkit that exported plugins use. two graphs, because notes and effects aren't the same
 
 for name in pad echo chords; do
-  build/smie-cli export examples/*/"$name.graph" --no-build --toolkit "$TOOLKIT" --out "$TEMP/$name" > /dev/null
+  build/smie-cli export "$(ls examples/{instruments,effects,other}/$name.graph 2>/dev/null)" --no-build --toolkit "$TOOLKIT" --out "$TEMP/$name" > /dev/null
   for gui in SAT_GUI_X11 SAT_NO_GUI; do                    # with a window, and without (GUI=0 ./build.sh)
     (cd "$TEMP/$name" && g++ -std=gnu++17 -DSAT_PLUGIN_CLAP -D$gui -DSAT_LIBRARY -DNDEBUG -I. -I"$TOOLKIT/src" -M plugin.cpp)
   done

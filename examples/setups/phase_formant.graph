@@ -1,0 +1,42 @@
+smie-graph 17
+
+# plays the wave faster, and waits for the rest of the time
+
+plugin name        "Setup phase formant"
+plugin id          "audio.skei.smie.setup.phase_formant"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phase formant"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 150
+node phase_formant phase_formant 170 300
+show phase_formant
+set phase_formant.speed 1
+node lfo lfo 280 0
+show lfo knobs
+set lfo.rate 0.4
+node scale scale 430 150
+show scale knobs
+set scale.from_low -1
+set scale.to_high 8
+node shape_sine shape_sine 160 510
+node envelope envelope 150 150
+node vca multiply 150 610
+node level gain 150 710
+set level.gain 0.3
+node audio_out audio_out 150 810
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_formant.phase
+wire lfo.out scale.in
+wire scale.out phase_formant.mod
+wire phase_formant.out shape_sine.phase
+wire notes.gate envelope.gate
+wire shape_sine.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phase_formant.speed "Speed"

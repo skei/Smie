@@ -70,6 +70,8 @@ The lines before the first section describe the module. `#` starts a comment the
 | `in signal b = a or c` | the same as `a` if that is connected, else the same as `c` |
 | `in param x = 1 min 0 max 2 unit Hz` | one value per block. Can become a knob. Without min and max it is 0 to 1. Add `scale log` for frequencies and times: the same distance on the knob is the same ratio. Then min must be above 0 |
 | `in spectrum x`, `out spectrum x` | all the frequencies in a sound, see [Wires with a spectrum](#wires-with-a-spectrum-built) |
+| `in picture x`, `out picture x` | a picture that moves, see [Wires with a picture](#wires-with-a-picture-built) |
+| `in values x like bars`, `out values x` | a table of numbers, see [Wires with values](#wires-with-values-built) |
 | `out signal x`, `out param x` | outputs. They are 0 unless the code sets them |
 
 | section | runs | can use |
@@ -117,24 +119,49 @@ Because each module can have its own file, `tables:` is there once for each modu
 The files in `sounds/`, or in your own folder with sounds, are in the menu, and the graph only remembers the name. Other files are remembered with the whole path. If a file is gone, Smie says so, and the rest still plays.
 When you export, the sounds become C code in a file beside the rest, `smie_name_sounds.h`. So the plugin is still one file, and depends on nothing. There is room for four minutes, or two in stereo, and long sounds take some time to compile.
 
-**Units.** Functions that several modules use can be in an ordinary C file beside the modules, like `modules/tools.h`. That is called a unit. Write `uses tools` before the first section to bring it in. Several names on the line are fine.
+**Pictures to make sound of.** `file image picture` before the first section is the same, for a .png or .jpg file, and `image` can be any name. Then the button in the inspector, and the right button on the front, show pictures. The easy way to
+read it is the unit `image`: with `uses image` in the first part, `float image[image_colors][image_all];` in `tables:` and `image_load(files.image,tables.image);` in `prepare:`, all sections can ask how light it is somewhere with
+`image_read(tables.image[image_red],x,y)`. x and y are from 0 to 1, with 0,0 at the upper left, and the answer is 0 to 1 too. `image_light`, `image_green` and `image_blue` are the others. When nobody has chosen a picture, there is one with soft hills.
+Large pictures are made smaller when they are read, to about 360 x 360 points, so they can be inside a plugin. Without the unit, `files.image.left` is all the light, line by line from the top, and then all the red, green and blue, and `files.image.rate` is how wide it is.
+See `picture_tones.mod`, `picture_land.mod` and `picture_filter.mod`. This is not the same as `picture face`, which is only [for looking at](#modules-that-draw-built).
+
+**Units.** Functions that several modules use can be in an ordinary C file, like `units/tools.h`. That is called a unit. Write `uses tools` before the first section to bring it in. Several names on the line are fine.
 A unit is written in the code once, before the modules, however many modules use it, and the exported code still depends on nothing. Let the functions be `static inline`, and begin their names with the name of the unit,
 so they don't get in the way of others. A unit can define types too, for `state:`. It can't use what belongs to a module, like `s`, `sr` or `song_beat`: send it as an argument. Drawing works the same way, see [Your own functions for drawing](#your-own-functions-for-drawing).
-If you have your own folder with modules, a unit there is used instead of one with the same name that comes with Smie. *Edit the units it uses*, with the right button on a module, opens the files, and when you save one, all modules that use it are tried.
+A unit can also make a new type of wires, see [Wires of your own](#wires-of-your-own-built).
+A unit that calls functions in another one says so in a comment: `// uses: fft gfx`. Then the modules only have to write the one they want.
+A unit can be in `units/`, or in a folder there, and all modules find it. It can also be beside the modules, so what belongs together can be in one folder, like `modules/own/`. If there is one with the same name in both, the one in `units/` is used, and Smie says so if they aren't the same.
+If you have your own folder with modules, or with units (`units` below `[folders]` in the settings), a unit there is used instead of one with the same name that comes with Smie. *Edit the units it uses*, with the right button on a module, opens the files, and when you save one, all modules that use it are tried.
 
 | unit | what is in it |
 |---|---|
 | `fft` | frequencies, see below |
-| `wavelets` | octaves instead of frequencies, for `octaves`, `split_hits` and `wavelet_crush`. The high ones are quick and the low ones slow, so a hit stays a hit. How to use it is at the top of `wavelets.h` |
+| `wavelets` | octaves instead of frequencies, for `octaves`, `split_hits`, `wavelet_crush` and `wavelet_morph`, and for the ones called `wavelets_`, with [wires of its own](#wires-of-your-own-built). The high ones are quick and the low ones slow, so a hit stays a hit. How to use it is at the top of `wavelets.h` |
 | `lpc` | the shape a mouth gives a sound: take it away, move it, or give it to another sound, without being late. For `voice_shape` and `voice_size`. It needs `fft` too: `uses fft lpc`. How to use it is at the top of `lpc.h` |
+| `spectral` | for modules with a spectrum in and out: finds the tones, and moves each by itself. For the ones that are called `spectrum_` and something. See [Wires with a spectrum](#wires-with-a-spectrum-built) |
+| `spectral_look` | shows a spectrum in a picture. It needs `uses gfx spectral spectral_look` |
 | `gfx` | more to draw with: shapes, waves, light, colors, knobs and meters, 3d. See [Modules that draw](#modules-that-draw-built) |
 | `listen` | finds where something begins in a sound |
 | `polyblep` | sharp edges without the false tones |
 | `wavetable` | what `wavetable` and `wavetable_file` share |
 | `dynamics` | the picture of how loud the sound was, with a line and dots to drag, for `compressor`, `gate` and `limiter`. The dots and the texts are used in `equalizer`, `echoes` and `shaper` too |
-| `timeline` | lanes with blocks that you draw, move and make longer, in time with the song, with patterns, random blocks and keys, for `timeline` and `lanes` |
-| `widgets` | things to drag, without any sound: a pad with two directions, a path through points, a curve that is drawn and bent, a bar with two ends, a row of numbers to choose from. For `xy_pad`, `range`, `bend`, `curve_points` and `time_curve`, and for your own. See [Widgets for your own modules](#widgets-for-your-own-modules) |
-| `crossover` | the sound in 1 to 8 parts, from low to high, and the picture to drag them in, for `band_levels`, `band_compressor` and `band_split`. It needs two more: `uses gfx fft crossover`. How to use it is at the top of `crossover.h` |
+| `drag` | values that are dragged in a picture, with Shift for slower, and a double-click for the usual value. See [Widgets for your own modules](#widgets-for-your-own-modules) |
+| `analyzer` | which frequencies there are, to put behind anything. For `spectrum`, `equalizer`, the filters and the `band_` modules |
+| `filter_look` | the curve of a filter, with a dot to drag for the cutoff and the resonance. For `filter`, `ladder` and `multi_filter`, and for filters of your own |
+| `timeline` | lanes with blocks that you draw, move and make longer, in time with the song, with patterns, random blocks and keys, for `timeline`, `lanes` and `pattern_arp` |
+| `widgets` | things to drag, without any sound: a pad with two directions, a path through points, a curve that is drawn and bent, a bar with two ends, a row of numbers to choose from, squares to paint, bars to draw, piano keys to click on, and an envelope with corners. Pictures and film strips too. For `xy_pad`, `bars`, `drum_grid`, `in_key`, `envelope` and many more, and for your own. See [Widgets for your own modules](#widgets-for-your-own-modules) |
+| `surface` | a sheet with points that are pulled up and down: two numbers in, and how high it is there comes out |
+| `surface_look` | the picture of it, and the mouse. It needs `uses gfx surface surface_look` |
+| `crossover` | the sound in 1 to 8 parts, from low to high, and the picture to drag them in, for `band_levels`, `band_compressor` and `band_split`. Write `uses gfx crossover`. How to use it is at the top of `crossover.h` |
+| `image` | a picture as numbers, to make sound of. See *Pictures to make sound of* above |
+| `moving` | pictures on wires. See [Wires with a picture](#wires-with-a-picture-built) |
+| `partials` | lists of sines on wires, and what plays them. See [Wires with partials](#wires-with-partials-built) |
+| `values` | tables of numbers on wires. See [Wires with values](#wires-with-values-built) |
+| `jsfx` | what modules made from scripts for Reaper need: their arithmetic, memory, notes, and a screen with points. See [jsfx.md](jsfx.md) |
+| `landscape` | a point that runs around in a landscape, once for each wave. For `picture_land` and `plasma_land`, and for a landscape of your own: a table with heights, or a function that is calculated while it plays. It can also take a path from a wire instead of the loop |
+| `landscape_look` | shows a landscape in colors, with the loop to drag. It needs `uses gfx landscape landscape_look` |
+| `speech` | a voice that says the sounds of a language, one after the other. `words` is made of it |
+| `tones` | up to 96 sines at once, that glide to a new pitch and loudness, and the scales they can be in. For `picture_tones` and `turning_dots` |
 | `clouds` | for sound that is stretched until it is a cloud |
 | `convolve` | for the sound of a room, from a recording |
 | `pipe` | parts for instruments that are blown |
@@ -266,6 +293,232 @@ sample:
 - Containers can have pins for it. If the container is off and lets the sound through, the spectrum goes through too.
 - If a part of the sound goes around, that part isn't late, and comes before the rest. Use the `mix` of `spectrum_smear`, or a `to_spectrum` and `from_spectrum` with nothing between them on that way.
 
+- `uses spectral` gives you the tones, one at a time, so each can be moved by itself. See the top of `spectral.h`, and `spectrum_tune.mod`.
+- `spectrum_paint`, `spectrum_echo`, `spectrum_tune`, `spectrum_pieces` and `spectrum_swap` have two of everything, left and right, because both should follow the same picture. Each side needs its own `to_spectrum` and `from_spectrum`.
+
+What is there to put between them:
+
+| module | what it does |
+|---|---|
+| `spectrum_band` | only what is between two frequencies |
+| `spectrum_paint` | a filter that you paint, and that can slide |
+| `picture_filter` | a picture that is a filter, and moves |
+| `spectrum_contrast` | loud becomes louder and soft softer, or the opposite, and blur |
+| `spectrum_tones` | takes tones and noise apart |
+| `spectrum_shift` | moves all of it as many Hz |
+| `spectrum_tune` | moves each tone to the closest note |
+| `spectrum_robot`, `spectrum_whisper` | one pitch, or none |
+| `spectrum_smear`, `spectrum_slow` | dies away as a cloud, or rings on as tones. The second can also come slowly |
+| `spectrum_echo` | echoes, with a time for each frequency |
+| `spectrum_pieces` | cuts each octave in pieces, in time with the song: backwards, again, or silent |
+| `spectrum_swap` | the octaves change places |
+| `spectrum_morph`, `spectrum_pick` | makes one of two |
+
+### Wires with a picture (built)
+
+A pink wire carries a picture that moves. It is a pointer in the C code, a `const moving_picture*` from the unit `moving`, so it costs nothing to connect it to many modules.
+A picture is 128 x 128 points with red, green, blue and light, each from 0 to 1. This one turns the colors around:
+
+```
+module other_colors
+in picture in
+out picture out
+state:
+    moving_maker maker;
+sample:
+    const moving_work work = moving_with(&s.maker,in,sr);
+    for (int i=work.first; i<work.last; i++) {
+      const float* point = in ? in->now[i] : 0;
+      if (point) moving_set(&s.maker,i,point[moving_blue],point[moving_red],point[moving_green]);
+      else moving_set(&s.maker,i,0,0,0);
+    }
+    out = moving_end(&s.maker);
+```
+
+- **Some points in each sample.** A new picture comes 30 times a second, and is made a little at a time, about 10 points in each sample. So nothing has to wait for it, there are no threads, and it is the same picture at the same place each time a song is played or exported, however fast that goes.
+- `moving_with` makes as many as the ones that come in. `moving_begin(&s.maker,sr,30.0f)` is for a module that begins with nothing. `work.is_new` is the first points of a new one: keep the values that must be the same in all of it there.
+- **For a sound**, read it with `moving_read(in,moving_light,x,y)`, or the softer `moving_smooth`. They glide between the points, and from the picture before to the newest one, so a picture 30 times a second can be heard without steps. x and y are 0 to 1, and it begins again outside of that.
+- A wire that isn't connected is 0. `moving_read` and the others say that it is black, but ask before you use `in->now`.
+- What comes in belongs to another module. Don't change it, make your own.
+- Each module that makes a picture is one picture later than what comes in, 1/30 second. The sound isn't late.
+- `uses moving` is added by itself. To show a picture, write `uses gfx`, and `moving_draw(gfx,&s.maker,0,0,gfx_w,gfx_h);` in `gfx:`. A module that makes none uses `moving_see` and `moving_show`.
+- A picture only goes to a picture, not to a sound. `picture_at` and `picture_follow` make signals of it. It can go to modules in voices, but each voice can't make its own, and it can't go in or out of a container that is oversampled. Smie says so.
+- Containers can have pins for it. If the container is off and lets the sound through, the picture goes through too.
+
+| module | what it does |
+|---|---|
+| `picture_plasma`, `picture_file`, `picture_draw` | make one: soft colors that flow, a file that slides and turns, and what a sound draws |
+| `picture_tunnel`, `picture_voxel` | fly through a tunnel with a picture on the walls, or over a landscape. The skyline of the landscape is a sound too |
+| `picture_metaballs` | soft balls that melt together, like a mirror if you connect a picture. How near they are, all the way around, is a sound too, and `touch` says when two of them meet |
+| `picture_echo` | comes back again and again, larger and turned, like a camera that films its own screen |
+| `picture_mix`, `picture_blur`, `picture_color` | two together, softer or only the edges, and light and colors |
+| `picture_at` | how light it is in one place, as fast as you like. With two sines it is a sound |
+| `picture_follow` | how light all of it is, how much moves, and where |
+| `picture_land`, `picture_tones`, `picture_filter` | play it: connect it to `look`, and it is used instead of the file |
+
+### Wires with values (built)
+
+A yellow wire carries a table of numbers: a row of bars, a curve, a path, or a landscape of heights. It is a pointer in the C code, a `const values_table*` from the unit `values`, so it costs nothing to connect it to many modules.
+
+| what | rows | in each row |
+|---|---|---|
+| bars, overtones, a curve, a wave | 1 | the numbers, usually 0 to 1 |
+| a path | 2 | x in the first row, y in the second |
+| a landscape | many | the heights |
+
+This one draws 16 bars that are higher and higher, and `x` says how steep they are:
+
+```
+module stairs
+in param x = 1
+out values out like bars
+state:
+    values_maker maker;
+    float room[2 * 16];
+block:
+    float list[16];
+    for (int i=0; i<16; i++) list[i] = x * (float)i / 15.0f;
+    values_give(&s.maker,s.room,list,1,16);
+sample:
+    out = values_end(&s.maker,s.room,sr);
+```
+
+And this one plays any values as a wave:
+
+```
+module value_wave
+in values in
+in signal phase
+out signal out
+sample:
+    out = 2.0f * values_wave(in,0,phase) - 1.0f;
+```
+
+- **Any size fits.** `values_read(in,0,x)`, `values_step`, `values_wave` and `values_land` take a place from 0 to 1, and don't care how many numbers there are. `values_list(in,0,list,32)` makes a row with 32 numbers of whatever comes in.
+- **Nothing clicks.** `values_give` can be called as often as you like. When something is new, the ones that read it glide there in 5 ms.
+- **Much work only when it is needed:** `if (values_is_new(in,&s.seen))` in `sample:`. A pin can't be read in `block:`, so copy it to `state:`, and do the work in `block:`.
+- A wire that isn't connected is 0. The functions can take that, but ask before you use `in->now`.
+- **`like`** is only a hint about what is in it: `like bars`, `like path` or `like land`. When a wire is dropped, Smie suggests the modules that say the same first. Anything can be connected to anything.
+- `uses values` is added by itself. To show them, write `uses gfx`, `values_see(&s.look,in);` in `sample:`, and `values_show(gfx,&s.look,0,0,gfx_w,gfx_h);` in `gfx:`.
+- Values only go to values. The rules for voices, oversampled containers and containers that are off are the same as for a picture. A container with such a pin needs smie-graph 22.
+- The lists in a module, `values bar 32 = 0`, are something else: they are saved with the graph. `bars` is an example of how such a list goes out in a wire.
+
+| module | what it does |
+|---|---|
+| `bars`, `curve_points`, `sequencer`, `xy_pad` | send what you have drawn: `row`, `curve`, `melody` and `path` |
+| `spectrum_values`, `picture_values` | make them of a sound or a picture |
+| `values_glide`, `values_turn`, `values_mix` | make them follow slowly, turn and bend them, and make one of two |
+| `values_at` | one number out of them, as fast as a sound |
+| `values_picture`, `values_show` | make a picture of them for a wire, or only show them |
+| `overtones`, `terrain` | use them: how loud each overtone is, and the way through the landscape |
+
+### Wires of your own (built)
+
+A unit can have a new type of wires, for something that none of the others fit. One line in the unit is all that is needed. This is `units/own/chords.h`:
+
+```
+// wire: chord chord_list color 80c0ff
+typedef struct { float freq[4]; int count; } chord_list;
+```
+
+*chord* is what the wire is called in modules, *chord_list* is the struct it points to, and the color can be left out. Now modules can make one, and use one:
+
+```
+module major
+in param freq = 220 min 20 max 2000 unit Hz scale log
+out chord out like major
+state:
+    chord_list list;
+sample:
+    s.list.count = 3;
+    s.list.freq[0] = freq;
+    s.list.freq[1] = freq * 1.25f;
+    s.list.freq[2] = freq * 1.5f;
+    out = &s.list;
+```
+
+```
+module chord_sines
+in chord in
+out signal out
+state:
+    float phase[4];
+sample:
+    out = 0.0f;
+    for (int i=0; in && (i<in->count); i++) {
+      s.phase[i] += in->freq[i] / sr;
+      s.phase[i] -= floorf(s.phase[i]);
+      out += 0.2f * sinf(s.phase[i] * 6.2831853f);
+    }
+```
+
+- **It is a pointer**, `const chord_list*`, to something that the module that made it has in its `state:`. Nothing is copied. The others can read it, but not change it. A module that changes it makes its own.
+- **It is 0 when nothing is connected**, so ask first. A module can also send 0 most of the time, and the pointer only in the sample where there is something new, as a `spectrum` does. That is up to you. Write it at the top of the unit.
+- Pins with the type can only be read and set in `early:` and `sample:`.
+- The unit is brought in by itself, for all modules with such a pin.
+- Everything else is as for the other types: the wires only go to pins of the same type, Smie suggests modules that have one, `like` is a hint, and exported plugins have the unit in their code.
+- The rules for voices and oversampled containers are as for a picture.
+- A theme can give it another color: `chord = ffcc00` in its `[groups]`.
+- In a container, the pin is saved in the graph, and it needs smie-graph 23, and the unit.
+- The name is for all of Smie, so choose one that nobody else has. Two units can't have wires with the same name.
+
+First see if `values` will do. Then all modules that are there already can work with it.
+
+`units/wavelets.h` is made this way. Its wire carries a sound in octaves of small waves, and is 0 except when there are new numbers:
+
+| module | what it does |
+|---|---|
+| `to_wavelets`, `from_wavelets` | the two ends. The latency is chosen in the first |
+| `wavelets_loud` | how loud each octave is, from a wire with values |
+| `wavelets_move` | sends octaves up and down, and lets each of them stutter or go backwards by itself |
+| `wavelets_mix` | two sounds become one, wave by wave |
+| `wavelets_values` | how loud each octave is, as values, to use for something else |
+
+See `examples/effects/mosaic.graph`.
+
+### Wires with partials (built)
+
+A partial is one sine in a sound. A lilac wire carries a list of them, up to 512, each with a frequency and a loudness. `partials` makes a list, `partials_sound` plays it, and between them can be as many modules as you like, in any order.
+It is not the same as a spectrum: nothing is late, there is one list for each note, and a partial can be moved anywhere and still be a clean tone. But it has to be made. It isn't taken from a sound.
+
+| module | what it does |
+|---|---|
+| `partials` | a tone and its overtones. `kind` and `spacing` put them where a bell, a drum or a bar has them, and `loud` takes bars that you draw |
+| `partials_sound` | plays them |
+| `partials_filter` | low, high, band and notch, up to 96 dB for each octave. It can follow the keys |
+| `partials_wave` | waves that roll up or down through them |
+| `partials_ring` | each rings by itself, the high ones shorter. With a gate it plucks them, and no envelope is needed |
+| `partials_steps`, `partials_drops` | lights them one at a time, in time with the song, or by chance |
+| `partials_blur` | they wander in loudness. Slow is alive, fast is breath and noise |
+| `partials_cloud` | several of each, a little out of tune |
+| `partials_move`, `partials_add` | moves them, and makes one list of two |
+| `partials_follow` | makes them as loud as another sound is there. That sound comes in a wire from `to_spectrum` |
+| `partials_loud` | how loud they are, drawn with `bars` or `curve_points` |
+
+The wire is made in the unit `partials`, as in [Wires of your own](#wires-of-your-own-built). It is 0 most of the time, and points to a list in every 64th sample at 44100 and 48000 Hz. This one turns every second partial off:
+
+```
+module partials_odd
+group partials
+in partials in
+out partials out
+state:
+    partials_own made;
+sample:
+    if (in) {
+      partials_copy(&s.made,in);
+      for (int i=1; i<in->count; i+=2) s.made.level[i] = 0.0f;
+      out = partials_send(&s.made,0);
+    }
+```
+
+- `partials_sound` glides from one list to the next, so nothing clicks, however much you change.
+- Above the highest frequency there can be they fade away, so there is never any aliasing.
+- The rest is at the top of `partials.h`, with quick versions of `log2f` and `exp2f`: with 512 partials, 750 times a second, in each of 8 notes, the ordinary ones are felt.
+- It costs about 1.2 % of one core for each note with 512 partials, and a sixth of that with 64, measured on one cloud machine. Each module between them is around a tenth to a half of a percent with 512. The work is as much in every block.
+
+See `examples/instruments/icicles.graph`, `examples/instruments/smoke.graph` and `examples/effects/choir.graph`.
+
 ### Instruments that are blown, bowed and shaken (built)
 
 The group *physical* has models of real instruments, most of them after the Synthesis ToolKit (STK) by Perry R. Cook and Gary P. Scavone. They have no gate, but a signal that says how hard you blow, or how fast the bow moves. Use an envelope, from 0 to 1.
@@ -379,7 +632,7 @@ How loud the aliasing below 8 kHz is, compared to the note, for a phasor at 3121
 
 A triangle has corners of its own too. Without sync, `polyblamp` helps with those, one for each corner: at 2637 Hz the aliasing goes from -49 to -88 dB. With sync, use oversampling.
 
-**In your own modules:** write `uses polyblep` and call `polyblep(phase,step)` or `polyblamp(phase,step)`. The comment in `modules/polyblep.h` says how.
+**In your own modules:** write `uses polyblep` and call `polyblep(phase,step)` or `polyblamp(phase,step)`. The comment in `units/polyblep.h` says how.
 
 **What it costs:** a graph becomes one C function, and a wire is only a variable in it, so there are no calls or buffers between the parts. Measured with 50 saws added together, at 48000 Hz on one cloud machine, in percent of one core for each saw:
 
@@ -409,7 +662,7 @@ In the exported C code there is one more function, `_set_song`, if a module uses
 
 ### Notes and voices (built)
 
-The comment at the top of the file is shown in the list of modules, so say what the module is for in the first words. `group effects` puts it in a group. The ones
+The comment at the top of the file is shown in the list of modules, so say what the module is for in the first words. `group effects` puts it in a group, and `group effects/old` in a group in that one. The ones
 that exist are *in and out*, *midi*, *sources*, *filters*, *effects*, *mixing*, *modulation*, *tempo*, *analysis*, *math*, *controls* and *look*, and any other name makes a new one.
 
 A line in the first part of the file says how a module has to do with notes:
@@ -438,11 +691,13 @@ All modules in a voice can use these names in their sections except `init:`. Onl
 | `note_bend` | pitch bend in semitones. With MPE it is for this finger, and what the whole keyboard does is added |
 | `note_pressure`, `note_timbre` | 0 to 1. The timbre is where the finger is, from the bottom to the top of the key, and 0 on keyboards that can't tell. See `touch.mod` |
 
+- `wired_<pin>` is 1 when something is connected to that pin, and 0 when not. `at_<pin>` is the name of what is connected, as a text, for `gfx:`. For an output it is the first one. See `effect_order.mod`.
 - `midi_controls[n]` is midi controller n, 0 to 1, and -1 until it has been moved. All modules can use it, in the voices or not. `control.mod` makes a param of it.
 - `last_note_key`, `last_note_gate`, `last_note_velocity`, `last_note_bend` (semitones) and `last_note_number` (how many there have been) are about the last key, for all modules. They don't need any voices. See `last_note.mod`.
 - `last_note_held` is how many keys are down, up to 16. `last_note_keys[i]` and `last_note_velocities[i]` are those keys, in the order they were hit. See `arp.mod`.
 - `note_send(channel,key,velocity);` in `sample:` or `block:` starts a note on something else. Channel is 0 to 15. Velocity 0 ends it, and so does the next one: a module has one note
   at a time, or one in each voice. It is also ended when the voice ends, when the container is turned off, and when everything is reset, so nothing is left hanging. See `note_out.mod`.
+- `note_send_part(which);` before `note_send` gives the module more of them: 0 to 15, each with a note of its own. Everything after it, also the bend and the others below, is about that note. See `pattern_arp.mod`.
 - `midi_send(status,data1,data2);` sends any other midi message, like 0xb0 + channel for controllers. Not notes, because nobody would remember to end them. See `control_out.mod`.
 - `note_send_bend(semitones);`, `note_send_pressure(value);` and `note_send_timbre(value);` change the note that `note_send` has started, and only that one. They go out each time, so call them when
   something is different. A new note begins with no bend.
@@ -455,7 +710,7 @@ All modules in a voice can use these names in their sections except `init:`. Onl
 - A voice that has to end while it is heard fades out in 5 ms. This happens when there are more notes than voices.
 - Everything in a voice takes memory for each voice, also when nobody plays. A `delay` is 256 kB, so it should be after the mix.
 
-On screen, inputs are on top and outputs at the bottom. Signal wires are solid, params are dashed, and a spectrum is thicker and green.
+On screen, inputs are on top and outputs at the bottom. Signal wires are solid, params are dashed, a spectrum is thicker and green, a picture is thicker and pink, and values are thicker and yellow.
 
 ### Knobs and meters on the module (built)
 
@@ -466,7 +721,7 @@ All params get a knob, and the connected ones only show the value, so most modul
 | `in param x face slider` | `knob` (if nothing is said), `slider`, `number`, `switch`, `button`, `list` or `none`. A switch and a button give min or max. A list opens when it is clicked, and shows every step, so it needs `show` |
 | `in param x min 1 max 8 show whole` | whole numbers: it snaps to them when it is turned, and has no decimals. min and max must be whole too |
 | `in param x max 8 show rounded` | only the text is a whole number. The value is still anything between them |
-| `in param x min 1 max 3 show up/down/random` | a name for each step, the lowest first. `false/true` is one too. With three names or more it is a list to choose from, if no `face` is said. A switch and a button have `off/on` if nothing is said |
+| `in param x min 1 max 3 show up/down/random` | a name for each step, the lowest first. `false/true` is one too. If no `face` is said, `off/on` and `false/true` are a switch, and other names are a list to choose from. A switch and a button have `off/on` if nothing is said |
 | `meter level` | shows the state variable `level`, from 0 to 1. It must be declared as `float level;` on its own line in `state:`. In voices, it is the largest of them |
 
 The same can be chosen for one knob on the plugin, without changing the module: right-click it in the panel *Knobs*, and *The values are*. In the graph it is
@@ -484,11 +739,25 @@ The module decides what a meter means: `meter.mod` has a peak that falls, in dB,
 The others are still in the inspector, and still have their pins. In a module without that line, K only shows and hides.
 
 `show <node>` in the graph file means that they are shown, together with what `gfx:` draws. `show <node> knobs` and `show <node> picture` show only one of them. `show <node> main` is the main knobs, and then the first line is `smie-graph 15`.
+`show <node> small` is an icon, and then the first line is `smie-graph 19`. What the other lines say comes back when it is large again.
+
+**The icon.** L in the graph makes modules as small as icons. All the modules in Smie have one. Yours gets the one of its group, or you choose with a line before the first section: `icon filter` is the same as another module has.
+Or draw one: `icon m 3 18 12 6 21 18 d 12 12 2`. It is on a square of 24 x 24, with y downwards, and each part is a letter and numbers:
+
+| part | what it is |
+|---|---|
+| `m x y x y ...` | lines from point to point |
+| `b x y x y x y x y` | a curve: where it starts, two points that pull at it, and where it ends |
+| `c x y r` | a circle |
+| `d x y r` | a dot |
+
+The color is the one of the group. All the drawings are in `src/graph/smie_icons.h`.
 
 ### Modules that draw (built)
 
 A module with a `gfx:` section has a picture, in the graph and on the front of the plugin. `size` in the first part of the file says how large it is to begin with,
 from 10 to 2000 each way. It can be made larger or smaller on the front, so use `gfx_w` and `gfx_h`, and not fixed numbers.
+If you give a picture to a module that didn't have one, write `new` after the size: `size 240 90 new`. Then graphs from before show only its knobs, so it doesn't cover what is below it. Shift+K shows the picture.
 
 ```
 module level_picture
@@ -565,7 +834,7 @@ With only `picture face`, there is none before somebody chooses one.
 In exported plugins the pictures are inside the plugin. `picture.mod` shows a picture that can be turned and played as a film, and is a good one to copy.
 
 **The unit gfx.** `uses gfx` gives more than 40 functions more: boxes with round corners, stars, arrows and cables, waves and bars from a list, glow and shadows, colors from a number, knobs, sliders, meters, lamps and a keyboard, lines in 3d, and
-some math (`gfx_mix`, `gfx_limit`, `gfx_noise`). All of them are in the comment at the top of `modules/gfx.h`, and the module `gallery` shows them: click in it for the next page. `needle`, `plasma` and `waterfall` use them for something,
+some math (`gfx_mix`, `gfx_limit`, `gfx_noise`). All of them are in the comment at the top of `units/gfx.h`, and the module `gallery` shows them: click in it for the next page. `needle`, `plasma` and `waterfall` use them for something,
 and `examples/other/show.graph` has all three.
 
 ```
@@ -680,8 +949,69 @@ mouse:
     if (widget_curve_mouse(shape_x,shape_y,bend,&count,0,mouse_keep,mouse_x,mouse_y,mouse_move_y,mouse_begin,mouse_down,mouse_twice,mouse_shift,0,0,gfx_w,gfx_h)) points[0] = count;
 ```
 
-The others work in the same way: one function draws, one says what the mouse is over, and one is for the mouse. All of them are at the top of `modules/widgets.h`, and `xy_pad.mod`, `range.mod`, `bend.mod` and `curve_points.mod` are
+Newer ones are shorter. In `mouse:` there is also `mouse` itself, with all of the above in it (`mouse->x`, `mouse->keep`), and a function can get it as a `gfx_mouse*`. The ones that draw find the mouse in `gfx`. So this is all of the picture in a module with sixteen steps:
+
+```
+uses gfx widgets
+values on 16 = 0 min 0 max 1
+...
+gfx:
+    widget_cells_draw(gfx,on,16,1,16,16,s.step,0,0,gfx_w,gfx_h);
+mouse:
+    widget_cells_mouse(on,16,1,16,2,mouse,0,0,gfx_w,gfx_h);
+```
+
+| widget | functions | modules to look in |
+|---|---|---|
+| squares to paint, off and on or more kinds | `widget_cells_draw`, `widget_cells_mouse` | `drum_grid`, `life`, `matrix` |
+| bars to draw across | `widget_bars_draw`, `widget_bars_mouse` | `bars`, `overtones`, `spectrum_paint` |
+| piano keys to click on | `widget_keys_draw`, `widget_keys_mouse` | `in_key`, `spectrum_tune` |
+| an envelope with corners, and lines that bend | `widget_envelope_draw`, `widget_envelope_mouse` | `envelope`, `bent_envelope` |
+| a level, with a threshold line on it | `dynamics_level`, `dynamics_level_mouse`, in the unit `dynamics` | `level_gate` |
+| the curve of a filter, with a dot | `filter_look_main`, `filter_look_dot`, `filter_look_mouse`, in the unit `filter_look` | `ladder` |
+| the frequencies in a sound, to put behind something | `analyzer_lines`, `analyzer_shape`, in the unit `analyzer` | `spectrum`, `equalizer` |
+
+**A picture of your own, with something to drag in it.** The unit `drag` has the part that is always the same: Shift goes slower, a double-click gives the usual value back, and a value that is dragged too far waits there for the mouse to come back. Give what can be dragged a number, from 1 and up, and say how much the value changes when the mouse moves:
+
+```
+module soft_line
+group effects
+uses drag
+in signal in
+in param most = 0.5 min 0.05 max 1
+out signal out
+size 160 100
+sample:
+    out = tanhf(in / most) * most;
+gfx:
+    const int hot = drag_hot(gfx,1);
+    gfx_theme(gfx_back,1.0f);
+    gfx_rect(0,0,gfx_w,gfx_h);
+    gfx_theme(gfx_accent,hot ? 1.0f : 0.6f);
+    gfx_rect(0,gfx_h * (1.0f - most),gfx_w,2);
+mouse:
+    drag_begin(mouse,1);
+    drag_value(mouse,1,&most,0.5f,-mouse_move_y / gfx_h);
+```
+
+With more than one thing to drag, a small function finds the one that is nearest, and both `drag_begin` and `drag_hot` get that number. `compressor.mod` and `gate.mod` do it that way.
+
+The others work in the same way: one function draws, one says what the mouse is over, and one is for the mouse. All of them are at the top of `units/widgets.h`, and `xy_pad.mod`, `range.mod`, `bend.mod` and `curve_points.mod` are
 short examples to copy. Bands to drag, like in a multiband compressor, are in a unit of their own, `crossover`, because the sound is in it too: `band_levels.mod` is the shortest one that uses it. The colors are from the theme, so a widget on the front looks like the box it is in.
+
+### Your own pictures in a widget
+
+Write `picture back` and `picture dot` in the header, without a file. Then the one who uses the module can choose one, in the inspector or with the right button, and when nobody has, it is drawn as before:
+
+```
+    if (!widget_back(gfx,back,0,0,gfx_w,gfx_h)) widget_grid(gfx,0,0,gfx_w,gfx_h,8,8);
+    if (!widget_dot(gfx,dot,x,y,30,is_hot)) widget_handle(gfx,x,y,is_hot);
+```
+
+`widget_dot` puts the picture in the middle of `x`,`y`, 30 high, and a little larger when it is hot. A .png can be transparent, so it doesn't have to be round. `xy_pad` and `range` have both, and `curve_points` has `back`.
+
+`widget_film(gfx,film,frames,value,x,y,w,h)` shows one frame from a film strip, for a value from 0 to 1. The frames are below each other or beside each other, and `frames` = 0 finds out how many there are, if they are square. There are many films for knobs to find, made
+for other plugins, and `film_knob` and `film_meter` use them without any code. `pictures/make_pictures.py` shows how to make your own. `examples/effects/radio.graph` has all of this.
 
 ## Containers (built)
 
@@ -714,7 +1044,7 @@ knob tone.freq "Pitch"
 
 ## Graph file (built)
 
-`file bell sound "bell.wav"` is the sound file of a module: the node, the name in the module, and where it is.
+`file bell sound "bell.wav"` is the sound file of a module: the node, the name in the module, and where it is. A picture that sound is made of is written the same way.
 
 ```
 smie-graph 1
@@ -740,6 +1070,7 @@ knob lp.cutoff "Cutoff"            # a parameter in the finished plugin
 - Never change `plugin id` after you have used the plugin in a song.
 - `preset "Low" lp.cutoff 200` is the knobs under a name, one line for each preset, after the `knob` lines. A knob that isn't in the line stays as it is when the preset is chosen.
   The DAW finds a preset by its name, and shows them in this order. `smie-graph 12` means that there are presets.
+- `smie-graph 19` means that a module is shown small.
 - `smie-graph 18` means that a knob is a list on the front.
 - `smie-graph 17` means that a knob has its own range.
 - `smie-graph 15` means that a module only shows its main knobs.
@@ -765,6 +1096,20 @@ front knob room.mix 420 386 170 34 slider             # knob if nothing is said,
 
 What is inside a box has the colors of the box: the smallest one around the middle of it that has any. A box without a name of a theme is as what is
 around it. In the panel Front, turn on *Edit*, choose a box, and click *Colors*. An exported plugin has the colors in it, and doesn't need the files.
+
+A box can have pages with tabs, and more in it than there is room for (needs smie-graph 21):
+
+```
+front box "Pages" 10 44 300 196
+front pages 1 "Waves" "Delays"                        # the box above has the number 1, and two pages
+front box "Levels" 320 44 90 196
+front pages 2                                         # no names: no tabs, it only scrolls
+front knob wave1.shape 15 74 70 78 in 1 2             # in box 1, on page 2
+front knob level4.gain 328 316 70 78 in 2 1           # further down than the box, so it scrolls
+```
+
+The places are as if nothing was scrolled, and all pages were open. All `front` lines except size and knob_picture can end with `in`, so such a box can be in another
+one. Which page is open isn't saved. The code for it is in `src/front/smie_front_areas.h`, and is the same in Smie and in exported plugins.
 
 Without any `front` lines, the front is made from the knobs each time (`src/graph/smie_front_layout.h`). In Smie, the places are kept in the knobs and
 the nodes, so they follow when something gets a new name, is put in a container, or is removed.

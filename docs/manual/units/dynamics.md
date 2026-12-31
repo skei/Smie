@@ -1,6 +1,6 @@
 The picture that `compressor`, `gate` and `limiter` have in common: the sound scrolls by, and there are lines and dots to drag. The look of them is here, and the sound is in the modules. The dots and the small texts are used in several other modules too.
 
-For things to drag that are easier to use, look at [the unit widgets](#unit-widgets).
+`dynamics_level` and `dynamics_level_mouse` are all of it in one: the sound, with a threshold on it that can be dragged. `level_gate` is the shortest module with them. For the dragging itself there is [the unit drag](#unit-drag), and for other things to drag [the unit widgets](#unit-widgets).
 
 A picture of the last seconds, for any sound:
 

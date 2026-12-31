@@ -1,0 +1,159 @@
+smie-graph 17
+
+# one tone, where the partials are lit one at a time, in time with the song, and ring on by themselves. hold a chord. turn spacing, and the tone becomes
+# a bell, a drum or a bar of metal. each step goes through the four modules in the middle, and they can be in any order you like
+
+plugin name        "Smie Icicles"
+plugin id          "audio.skei.smie.icicles"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node tone partials 120 180
+show tone
+set tone.count 48
+set tone.kind 5
+set tone.spacing 0.35
+set tone.tilt 3
+node lights partials_steps 120 380
+show lights
+set lights.order 3
+set lights.beats 0.25
+set lights.many 14
+set lights.length 0.3
+set lights.soft 2
+node ring partials_ring 120 580
+show ring
+set ring.ring 2.5
+set ring.high 0.4
+node many partials_cloud 120 780
+show many
+set many.voices 3
+set many.apart 5
+node play partials_sound 120 980
+show play knobs
+set play.wide 0.8
+set play.level 6
+node shape envelope 520 780
+set shape.attack 0.003
+set shape.decay 1
+set shape.sustain 1
+set shape.release 1.5
+node left_level multiply 160 1120
+node right_level multiply 400 1120
+node all voices 240 1240
+node echo echoes 240 1340
+node room reverb 240 1440
+set room.mix 0.25
+set room.size 0.8
+node volume volume 240 1560
+set volume.level -9
+node limit limiter 240 1680
+node out audio_out 240 1800
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out tone.freq
+wire tone.out lights.in
+wire lights.out ring.in
+wire ring.out many.in
+wire many.out play.in
+wire keys.gate shape.gate
+wire play.left left_level.a
+wire shape.out left_level.b
+wire play.right right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out echo.left
+wire all.right_out echo.right
+wire echo.left_out room.left
+wire echo.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out limit.left
+wire volume.right_out limit.right
+wire limit.left_out out.left
+wire limit.right_out out.right
+
+knob tone.kind "Kind"
+knob tone.spacing "Spacing"
+knob tone.tilt "Dark"
+knob tone.count "Partials" range 4 128
+knob lights.order "Order"
+knob lights.beats "Beats" range 0.0625 1
+knob lights.many "Many"
+knob lights.depth "Depth"
+knob ring.ring "Ring"
+knob ring.high "Shorter high"
+knob many.apart "Apart" range 0 50
+knob play.wide "Wide"
+knob shape.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 760 480
+front text "Smie Icicles" 20 8 300 34 24
+front text "hold a chord. the partials of each tone light up one by one, and ring" 21 43 700 18 12
+front view tone 20 72 350 90
+front view many 390 72 350 90
+front text "the tone" 20 166 200 18 11
+front text "what you hear" 390 166 200 18 11
+front knob tone.kind 20 195 80 82
+front knob tone.spacing 112 195 80 82
+front knob tone.tilt 204 195 80 82
+front knob tone.count 296 195 80 82
+front knob ring.ring 388 195 80 82
+front knob ring.high 480 195 80 82
+front knob many.apart 572 195 80 82
+front knob volume.level 664 195 80 82
+front knob lights.order 20 290 80 82
+front knob lights.beats 112 290 80 82
+front knob lights.many 204 290 80 82
+front knob lights.depth 296 290 80 82
+front knob play.wide 388 290 80 82
+front knob shape.release 480 290 80 82
+front knob room.mix 572 290 80 82

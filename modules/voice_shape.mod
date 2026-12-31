@@ -39,7 +39,10 @@ sample:
     s.random = s.random * 1664525u + 1013904223u;
     const float x = lpc_take(&s.take,&s.flat,tone) / (s.flat.loud + 0.0003f);                // as loud as 1, all of it. but silence stays silence
     const float hiss_now = ((float)(s.random >> 8) / 8388608.0f - 1.0f) * 1.7f * fminf(s.flat.level * 100.0f,1.0f);
-    out = lpc_give(&s.give,&s.shape,(x + (hiss_now - x) * s.noise) * s.shape.loud) * powf(10.0f,gain / 20.0f);
+    float y = lpc_give(&s.give,&s.shape,(x + (hiss_now - x) * s.noise) * s.shape.loud);
+    const float most = 4.0f * s.shape.level + 1e-6f, over = fabsf(y) / most - 1.0f;           // a drum changes too fast for this, and then it could bang
+    if (over > 0.0f) y = copysignf(most * (1.0f + 0.25f * tanhf(4.0f * over)),y);
+    out = y * powf(10.0f,gain / 20.0f);
 gfx:
     float a[lpc_most + 1];
     float list[121];

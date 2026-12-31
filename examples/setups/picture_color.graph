@@ -1,0 +1,33 @@
+smie-graph 17
+
+# the light and the colors of a picture
+
+plugin name        "Setup picture color"
+plugin id          "audio.skei.smie.setup.picture_color"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture color"
+plugin type        generator
+
+node picture_plasma picture_plasma 0 0
+show picture_plasma picture
+node picture_color picture_color 0 270
+show picture_color
+set picture_color.contrast 2.5
+set picture_color.steps 4
+set picture_color.light 0.6
+node picture_tones picture_tones -480 550
+show picture_tones picture
+node audio_out audio_out -450 830
+
+wire picture_plasma.out picture_color.in
+wire picture_color.out picture_tones.look
+wire picture_tones.left_out audio_out.left
+wire picture_tones.right_out audio_out.right
+
+knob picture_color.light "Light"
+knob picture_color.contrast "Contrast"
+knob picture_color.hue "Hue"
+knob picture_color.strong "Strong"
+knob picture_color.negative "Negative"
+knob picture_color.steps "Steps"

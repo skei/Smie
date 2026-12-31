@@ -1,0 +1,36 @@
+smie-graph 17
+
+# a row of bars that you draw, and the sound goes through them in time with the song
+
+plugin name        "Setup bars"
+plugin id          "audio.skei.smie.setup.bars"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bars"
+plugin type        effect
+
+node bars bars 0 0
+show bars
+set bars.high 4000
+set bars.glide 20
+node ladder ladder 220 290
+show ladder knobs
+set ladder.cutoff 300
+set ladder.resonance 0.5
+node audio_in audio_in 620 0
+node audio_out audio_out 220 440
+
+wire bars.out ladder.mod
+wire audio_in.left ladder.in
+wire ladder.out audio_out.left
+
+knob bars.steps "Steps"
+knob bars.beats "Beats"
+knob bars.low "Low"
+knob bars.high "High"
+knob bars.whole "Whole"
+knob bars.glide "Glide"
+knob bars.soft "Soft"
+knob bars.follow "Follow"
+knob bars.place "Place"
+knob bars.free "Free"

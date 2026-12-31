@@ -1,0 +1,48 @@
+smie-graph 17
+
+# two pictures become one
+
+plugin name        "Setup picture mix"
+plugin id          "audio.skei.smie.setup.picture_mix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture mix"
+plugin type        generator
+
+node picture_plasma picture_plasma 0 0
+show picture_plasma picture
+node picture_mix picture_mix 200 270
+show picture_mix
+set picture_mix.kind 2
+set picture_mix.mix 1
+node picture_file picture_file 410 0
+show picture_file picture
+file picture_file image "coast.png"
+node picture_land picture_land 330 550
+show picture_land picture
+node notes notes 940 0
+node envelope envelope 980 270
+node vca multiply 660 820
+node vca2 multiply 780 820
+node level gain 660 920
+set level.gain 0.3
+node audio_out audio_out 700 1020
+node level2 gain 780 920
+set level2.gain 0.3
+
+wire picture_plasma.out picture_mix.a
+wire picture_file.out picture_mix.b
+wire picture_mix.out picture_land.look
+wire notes.freq picture_land.freq
+wire notes.gate envelope.gate
+wire picture_land.left_out vca.a
+wire envelope.out vca.b
+wire picture_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob picture_mix.kind "Kind"
+knob picture_mix.mix "Mix"

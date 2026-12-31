@@ -1,0 +1,31 @@
+smie-graph 17
+
+# a trumpet or a trombone
+
+plugin name        "Setup brass"
+plugin id          "audio.skei.smie.setup.brass"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: brass"
+plugin type        generator
+
+node notes notes 0 0
+node brass brass -20 260
+show brass knobs
+node envelope envelope 40 100
+show envelope knobs
+set envelope.attack 0.05
+set envelope.sustain 0.8
+set envelope.release 0.1
+node gain gain -20 410
+node audio_out audio_out -20 510
+
+wire notes.freq brass.freq
+wire notes.gate envelope.gate
+wire envelope.out brass.breath
+wire brass.out gain.in
+wire gain.out audio_out.left
+
+knob brass.lips "Lips"
+knob brass.slide "Slide"
+knob brass.loose "Loose"

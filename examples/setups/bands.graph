@@ -1,0 +1,29 @@
+smie-graph 17
+
+# splits the sound in low, middle and high, to do something different with each
+
+plugin name        "Setup bands"
+plugin id          "audio.skei.smie.setup.bands"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bands"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node bands bands 10 80
+show bands knobs
+node mix mix 40 380
+node drive drive 50 230
+show drive knobs
+set drive.drive 6
+node audio_out audio_out 40 480
+
+wire audio_in.left bands.in
+wire bands.low mix.a
+wire bands.middle drive.in
+wire drive.out mix.b
+wire bands.high mix.c
+wire mix.out audio_out.left
+
+knob bands.split1 "Split1"
+knob bands.split2 "Split2"

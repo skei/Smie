@@ -75,9 +75,9 @@ public:
     for (const char* folder : { "front", "app", "core" }) std::filesystem::create_directories(path + folder,ec);
     const char* source_files[] = {
       "vst3/smie_vst3.h", "vst3/vst3_c_api.h", "vst3/LICENSE_vst3_c_api.txt",
-      "front/smie_canvas.h", "front/smie_front.h", "front/smie_front_item.h", "front/smie_front_widget.h",
+      "front/smie_canvas.h", "front/smie_front.h", "front/smie_front_item.h", "front/smie_front_areas.h", "front/smie_front_widget.h",
       "front/smie_front_input.h", "front/smie_knob_sign.h", "front/smie_opengl.h", "front/smie_pictures.h",
-      "app/smie_keyboard.h", "core/smie_clipboard.h", "core/smie_file_list.h", "core/smie_flac.h", "core/smie_read_file.h", "core/smie_sound_file.h", "core/smie_text_edit.h"
+      "app/smie_keyboard.h", "core/smie_clipboard.h", "core/smie_file_list.h", "core/smie_flac.h", "core/smie_image_file.h", "core/smie_read_file.h", "core/smie_sound_file.h", "core/smie_text_edit.h"
     };
     for (const char* file : source_files) {
       std::string source = AOptions.templates + "/../../src/" + file;
@@ -157,7 +157,7 @@ private:
       for (const std::string& file : module->files) {
         std::string path = node.getFile(file), error;
         if (path.empty()) continue;
-        SMIE_SoundPtr sound = SMIE_SoundFile::load(ALibrary.findSound(path),&error);
+        SMIE_SoundPtr sound = SMIE_SoundFile::load(ALibrary.findModuleFile(*module,file,path),&error,module->isImageFile(file));
         if (!sound) { AErrors->push_back(error); continue; }
         size_t length = sound->left.size();
         seconds += (double)length * (sound->right.empty() ? 1.0 : 2.0) / 48000.0;
@@ -290,7 +290,13 @@ private:
     for (const SMIE_FrontItem& item : front.items) {
       items += std::string("  { ") + kinds[item.kind];
       for (float value : { item.x, item.y, item.w, item.h }) items += ", " + SMIE_FloatToCode(value);
-      items += ", " + std::to_string(item.index) + ", " + std::to_string(item.knob) + ", " + SMIE_Quote(item.text) + ", " + SMIE_Quote(item.face) + ", " + SMIE_FloatToCode(item.size) + ", " + std::to_string(item.theme) + ", " + std::to_string(item.picture) + ", " + std::to_string(item.frames) + ", " + (item.bare ? "true" : "false") + " },\n";
+      items += ", " + std::to_string(item.index) + ", " + std::to_string(item.knob) + ", " + SMIE_Quote(item.text) + ", " + SMIE_Quote(item.face) + ", " + SMIE_FloatToCode(item.size) + ", " + std::to_string(item.theme) + ", " + std::to_string(item.picture) + ", " + std::to_string(item.frames) + ", " + (item.bare ? "true" : "false");
+      if ((item.area > 0) || (item.owns > 0)) {
+        items += ", " + std::to_string(item.area) + ", " + std::to_string(item.page) + ", " + std::to_string(item.owns) + ", {";
+        for (size_t i=0; i<item.tabs.size(); i++) items += (i ? ", " : " ") + SMIE_Quote(item.tabs[i]);
+        items += " }";
+      }
+      items += " },\n";
       if (item.kind == SMIE_FRONT_VIEW) views = true;
     }
     std::string pages;

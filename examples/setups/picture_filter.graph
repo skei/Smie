@@ -1,0 +1,37 @@
+smie-graph 17
+
+# a picture as a filter that moves
+
+plugin name        "Setup picture filter"
+plugin id          "audio.skei.smie.setup.picture_filter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture filter"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node two to_spectrum 130 80
+node picture_filter picture_filter 50 180
+show picture_filter
+file picture_filter image "window.png"
+node three from_spectrum 70 520
+node four from_spectrum 190 520
+node audio_out audio_out 110 620
+
+wire audio_in.left one.in
+wire audio_in.right two.in
+wire one.out picture_filter.left
+wire two.out picture_filter.right
+wire picture_filter.left_out three.in
+wire picture_filter.right_out four.in
+wire three.out audio_out.left
+wire four.out audio_out.right
+
+knob picture_filter.seconds "Seconds"
+knob picture_filter.beats "Beats"
+knob picture_filter.depth "Depth"
+knob picture_filter.colors "Colors"
+knob picture_filter.dark "Dark"
+knob picture_filter.turn "Turn"
+knob picture_filter.zoom "Zoom"

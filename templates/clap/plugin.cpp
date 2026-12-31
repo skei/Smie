@@ -329,7 +329,7 @@ public:
     std::lock_guard<std::mutex> load_lock(MLoadMutex);
     std::string error;
     Sounds sounds(@PREFIX@_num_files);
-    for (int i=0; i<@PREFIX@_num_files; i++) if (!APaths[i].empty()) sounds[i] = SMIE_SoundFile::load(APaths[i],&error);
+    for (int i=0; i<@PREFIX@_num_files; i++) if (!APaths[i].empty()) sounds[i] = SMIE_SoundFile::load(APaths[i],&error,@PREFIX@_file_is_picture(i));
     {
       std::lock_guard<std::mutex> lock(MSwapMutex);
       MPaths = APaths;
@@ -631,7 +631,8 @@ public:
 // window
 //----------------------------------------------------------------------
 
-// where everything is:  kind, x, y, width, height, number, knob, text, face, size of the letters, colors, picture, frames, bare
+// where everything is:  kind, x, y, width, height, number, knob, text, face, size of the letters, colors, picture, frames, bare,
+// and for boxes with pages: the number of the one it is in, which page, its own number, the names of the pages
 
 static const std::vector<SMIE_FrontItem> smie_front_items = {
 @FRONT_ITEMS@};
@@ -671,7 +672,7 @@ public:
     std::string getFileTitle(int AFile) override { return @PREFIX@_get_file_name(AFile); }
     std::string getFilePath(int AFile) override;
     std::string getFileError(int AFile) override;
-    std::string getFileEndings() override { return SMIE_SOUND_ENDINGS; }
+    std::string getFileEndings(int AFile) override { return @PREFIX@_file_is_picture(AFile) ? SMIE_IMAGE_ENDINGS : SMIE_SOUND_ENDINGS; }
     std::string chooseFile(int AFile, const std::string& APath) override;
   #endif
   #if @HAS_PRESETS@
@@ -932,7 +933,7 @@ public:
 
   std::string chooseFile(int AFile, const std::string& APath) {
     std::string error;
-    if (!APath.empty() && !SMIE_SoundFile::load(APath,&error)) return error;
+    if (!APath.empty() && !SMIE_SoundFile::load(APath,&error,@PREFIX@_file_is_picture(AFile))) return error;
     std::vector<std::string> paths = MSmieProcessor->getPaths();
     paths[AFile] = APath;
     MSmieProcessor->setPaths(paths);

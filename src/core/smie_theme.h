@@ -54,6 +54,8 @@ static const SMIE_ThemeItem SMIE_THEME_ITEMS[] = {
   { "editor", "signal",   0xfaa640 },
   { "editor", "param",    0x66b8fa },
   { "editor", "spectrum", 0x9ad17f },
+  { "editor", "picture",  0xe58ac0 },
+  { "editor", "values",   0xe8d85c },
   { "editor", "error",    0xfa6b61 },
   { "editor", "word",     0x78bdfa },
   { "editor", "number",   0xedb87a },
@@ -77,6 +79,9 @@ static const struct { const char* name; uint32_t color; } SMIE_GROUP_COLORS[] = 
   { "building blocks", 0xc2b280 },
   { "filters",         0x66b8fa },
   { "effects",         0x929cff },
+  { "partials",        0xb99cf2 },
+  { "pictures",        0xe58ac0 },
+  { "values",          0xe8d85c },
   { "mixing",          0x58c7bf },
   { "modulation",      0xc58af0 },
   { "tempo",           0xf27a68 },
@@ -113,16 +118,30 @@ public:
     return (index >= 0) ? MColors[index] : 0;
   }
 
-  // a group nobody has chosen a color for gets one of the others, always the same
+  // a group nobody has chosen a color for gets one of the others, always the same. effects/old has the color of effects
 
   uint32_t getGroupColor(const std::string& AGroup) const {
     std::map<std::string,uint32_t>::const_iterator it = MGroups.find(AGroup);
     if (it != MGroups.end()) return it->second;
+    size_t slash = AGroup.find('/');
+    if (slash != std::string::npos) return getGroupColor(AGroup.substr(0,slash));
     if (AGroup == "spectrum") return getColor("editor","spectrum");       // like the wires
     uint32_t number = 0;
     for (char c : AGroup) number = number * 31 + (unsigned char)c;
     uint32_t color = SMIE_GROUP_COLORS[number % (sizeof(SMIE_GROUP_COLORS) / sizeof(SMIE_GROUP_COLORS[0]))].color;
     for (const auto& group : SMIE_GROUP_COLORS) if (AGroup == group.name) color = group.color;
+    return fit(color);
+  }
+
+  // a wire from a unit. AColor: what the unit says, or -1. a theme can say something else, in [groups]
+
+  uint32_t getWireColor(const std::string& AName, int AColor) const {
+    return ((AColor < 0) || MGroups.count(AName)) ? getGroupColor(AName) : fit((uint32_t)AColor);
+  }
+
+  // darker, if the theme is light
+
+  uint32_t fit(uint32_t color) const {
     uint32_t back = getColor("editor","panel");
     if ((back >> 16) + ((back >> 8) & 255) + (back & 255) < 384) return color;
     uint32_t result = 0;

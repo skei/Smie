@@ -1,0 +1,102 @@
+smie-graph 17
+
+# draw all of it: the melody, the sound and the envelope. it plays by itself, in time with the song, and the keys decide which notes the melody may use.
+# drag across the bars, click on the keys, and drag the corners and the lines of the envelope
+
+plugin name        "Smie Draw"
+plugin id          "audio.skei.smie.draw"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node melody bars 0 0
+set melody.low -12
+set melody.high 12
+set melody.glide 0
+values melody bar 0.5 0.1 0.62 0.74 0.5 0.9 0.8 0.62 0.5 0.1 0.4 0.5 0.74 0.62 0.3 0.4
+values melody made 1
+show melody picture
+node keep in_key 0 220
+set keep.freq 220
+show keep picture
+node color bars 380 0
+set color.low -9
+set color.high 5
+set color.steps 8
+set color.beats 2
+set color.soft 1
+set color.glide 30
+show color picture
+node sound overtones 0 410
+show sound picture
+node shape bent_envelope 380 220
+set shape.attack 0.006
+set shape.hold 0.02
+set shape.decay 0.35
+set shape.sustain 0.15
+set shape.release 0.6
+show shape picture
+node note multiply 0 610
+node echo echoes 0 710
+set echo.beats 0.75
+set echo.loud 0.4
+set echo.again 0.5
+node space reverb 0 810
+set space.size 0.7
+set space.time 2.5
+set space.mix 0.22
+node volume volume 0 930
+set volume.level -3
+node out audio_out 0 1040
+
+wire melody.out keep.up
+wire melody.gate shape.gate
+wire keep.out sound.freq
+wire color.out sound.bright
+wire sound.out note.a
+wire shape.out note.b
+wire note.out echo.left
+wire echo.left_out space.left
+wire echo.right_out space.right
+wire space.left_out volume.left
+wire space.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob melody.beats "Step"
+knob melody.steps "Steps"
+knob sound.odd "Even ones"
+knob sound.stretch "Stretch"
+knob keep.glide "Glide"
+knob echo.loud "Echo"
+knob space.mix "Room"
+knob volume.level "Volume"
+knob shape.attack "Attack"
+knob shape.hold "Hold"
+knob shape.decay "Decay"
+knob shape.sustain "Sustain"
+knob shape.release "Release"
+knob shape.bend_attack "Bend attack"
+knob shape.bend_decay "Bend decay"
+knob shape.bend_release "Bend release"
+
+front size 640 490
+front text "Smie Draw" 20 8 240 34 24
+front text "the melody" 20 48 300 16 12
+front view melody 20 66 380 130
+front text "the notes it may use" 420 48 200 16 12
+front view keep 420 66 200 130
+front text "the sound: how loud each overtone is" 20 206 300 16 12
+front view sound 20 224 290 120
+front text "the envelope" 330 206 290 16 12
+front view shape 330 224 290 120
+front knob melody.beats 20 372 70 50 number
+front knob melody.steps 95 372 70 50 number
+front knob keep.glide 170 358 70 90
+front knob sound.odd 250 358 70 90
+front knob sound.stretch 325 358 70 90
+front knob echo.loud 400 358 70 90
+front knob space.mix 475 358 70 90
+front knob volume.level 550 358 70 90

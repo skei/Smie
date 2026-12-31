@@ -12,18 +12,23 @@ plugin type        effect
 node in audio_in 0 0
 node dirt shaper 0 140
 show dirt picture
-node out audio_out 20 460
+node volume volume 20 460
+set volume.level -6
+node out audio_out 20 580
 
 wire in.left dirt.left
 wire in.right dirt.right
-wire dirt.left_out out.left
-wire dirt.right_out out.right
+wire dirt.left_out volume.left
+wire dirt.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
 
 knob dirt.drive "Drive"
 knob dirt.hard "Hard"
 knob dirt.top "Up"
 knob dirt.bottom "Down"
 knob dirt.mix "Mix"
+knob volume.level "Volume"
 
 preset "Warm" dirt.drive 9 dirt.hard 0.1 dirt.top 0.8 dirt.bottom 0.5 dirt.mix 1
 preset "Broken speaker" dirt.drive 24 dirt.hard 0.8 dirt.top 0.35 dirt.bottom 0.7 dirt.mix 1
@@ -35,8 +40,9 @@ front text "Smie Shaper" 20 8 240 34 24
 front text "drag the corners, the dot and the sound" 21 43 380 18 12
 front presets 440 18 180 26
 front view dirt 20 70 600 260
-front knob dirt.drive 40 342 80 90
-front knob dirt.hard 160 342 80 90
-front knob dirt.top 280 342 80 90
-front knob dirt.bottom 400 342 80 90
-front knob dirt.mix 520 342 80 90
+front knob dirt.drive 20 342 80 90
+front knob dirt.hard 124 342 80 90
+front knob dirt.top 228 342 80 90
+front knob dirt.bottom 332 342 80 90
+front knob dirt.mix 436 342 80 90
+front knob volume.level 540 342 80 90

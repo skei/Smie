@@ -34,6 +34,7 @@
   "uses fft": can call the functions in fft.h, in one of the folders with modules. see SMIE_Shared
   "picture eye = cat.png": a .png or .jpg file that gfx: can draw, with gfx_picture(eye,x,y,w,h). the user can choose another one
   "file sound": the user chooses a .wav, .flac or .aiff file. the code can read files.sound.left, right, length and rate. length is 0 if there is none.
+  "file image picture": the same with a .png or .jpg file, as numbers. see image.h, and core/smie_image_file.h
   then tables: are there once for each module, and not for each type. also with close:
   "link sndfile": needs a library that is installed on this machine. in a .h file it is a line with "// link: sndfile"
   "package cairo": the same, with a name that pkg-config knows. it says where the files are, and what else is needed
@@ -44,22 +45,119 @@
 */
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <map>
+#include <mutex>
+#include "core/smie_file_tree.h"
+#include "graph/smie_icons.h"
 #include "graph/smie_links.h"
 #include "graph/smie_text.h"
 
 //----------------------------------------------------------------------
 
-enum SMIE_PinType {
+enum SMIE_PinType : int {
   SMIE_PIN_SIGNAL   = 0,  // one value per sample
   SMIE_PIN_PARAM    = 1,  // one value per block
-  SMIE_PIN_SPECTRUM = 2   // a pointer to a fft_spectrum (see modules/fft.h) in the sample where there is a new one, else 0
+  SMIE_PIN_SPECTRUM = 2,  // a pointer to a fft_spectrum (see units/fft.h) in the sample where there is a new one, else 0
+  SMIE_PIN_PICTURE  = 3,  // a pointer to a moving_picture (see units/moving.h) in every sample, or 0 if there is none
+  SMIE_PIN_VALUES   = 4,  // a pointer to a values_table (see units/values.h) in every sample, or 0 if there is none
+  SMIE_PIN_OWN      = 5   // this and up: types that come from units
 };
 
-inline const char* SMIE_GetPinTypeName(SMIE_PinType AType) {
-  return (AType == SMIE_PIN_SIGNAL) ? "signal" : (AType == SMIE_PIN_PARAM) ? "param" : "spectrum";
+// all there is to know about a type is here, in the same order as above. a new one also needs a color in smie_theme.h and smie_colors.h.
+// a unit can also have one, with a line like "// wire: chord chord_list color 80c0ff". then nothing has to be written here
+
+struct SMIE_PinTypeInfo {
+  const char* name;       // in a .mod or .graph file
+  const char* code;       // the type in c
+  const char* unit;       // where that type is. modules with such a pin use it by themselves. nullptr: it is only a number, and can go to other numbers
+  const char* one;        // what one of them is called in messages
+  const char* other;      // when it is connected to something else
+  const char* wants;      // when something else is connected to it
+  const char* mix;        // when it comes from the voices
+  int         color;      // of the wire, or -1 if it is in the themes, or if the unit doesn't say
+};
+
+static const SMIE_PinTypeInfo SMIE_PinTypes[] = {
+  { "signal",   "float ",                 nullptr,  "a signal",   "", "", "", -1 },
+  { "param",    "float ",                 nullptr,  "a param",    "", "", "only signals can be mixed, not params", -1 },
+  { "spectrum", "const fft_spectrum* ",   "fft",    "a spectrum", "a spectrum has to go through from_spectrum first", "this wants a spectrum. put a to_spectrum in between",
+    "each note has its own spectrum, and they can't be mixed. put a from_spectrum in between", -1 },
+  { "picture",  "const moving_picture* ", "moving", "a picture",  "a picture only goes to a picture. picture_at and picture_follow make signals of it", "this wants a picture, and that is something else",
+    "each note makes its own picture, and they can't be mixed. put the module that makes it outside of the notes", -1 },
+  { "values",   "const values_table* ",   "values", "values",     "values only go to values. values_at makes a signal of them", "this wants values, and that is something else",
+    "each note makes its own values, and they can't be mixed. put the module that makes them outside of the notes", -1 }
+};
+
+#define SMIE_MAX_PIN_TYPES 64
+
+// the ones from units come after those. one is never taken away again, so a pin always has a type that exists, and other windows and threads can
+// use the list while a unit is read. a unit that is changed only changes what is said about it
+
+struct SMIE_PinTypeList {
+  SMIE_PinTypeInfo        types[SMIE_MAX_PIN_TYPES] = {};
+  std::atomic<int>        count;
+  std::deque<std::string> texts = {};     // what the pointers point to. never shorter
+  std::mutex              mutex;
+  SMIE_PinTypeList() : count(0) {
+    for (const SMIE_PinTypeInfo& type : SMIE_PinTypes) types[count++] = type;
+  }
+  const char* keep(const std::string& AText) {
+    for (const std::string& text : texts) if (text == AText) return text.c_str();
+    texts.push_back(AText);
+    return texts.back().c_str();
+  }
+};
+
+inline SMIE_PinTypeList& SMIE_GetPinTypeList() { static SMIE_PinTypeList list; return list; }
+
+inline int SMIE_CountPinTypes() { return SMIE_GetPinTypeList().count; }
+inline const SMIE_PinTypeInfo& SMIE_GetPinType(SMIE_PinType AType) { return SMIE_GetPinTypeList().types[AType]; }
+inline const char* SMIE_GetPinTypeName(SMIE_PinType AType) { return SMIE_GetPinType(AType).name; }
+
+inline bool SMIE_FindPinType(const std::string& AName, SMIE_PinType* AType) {
+  for (int i=0; i<SMIE_CountPinTypes(); i++) if (AName == SMIE_GetPinTypeName((SMIE_PinType)i)) { *AType = (SMIE_PinType)i; return true; }
+  return false;
+}
+
+// "signal|param|spectrum", for messages
+
+inline std::string SMIE_ListPinTypes() {
+  std::string text;
+  for (int i=0; i<SMIE_CountPinTypes(); i++) text += (i ? "|" : "") + std::string(SMIE_GetPinTypeName((SMIE_PinType)i));
+  return text;
+}
+
+// these are pointers, and only go to a pin of the same type
+
+inline bool SMIE_IsPointer(SMIE_PinType AType) { return SMIE_GetPinType(AType).unit != nullptr; }
+inline bool SMIE_CanConnect(SMIE_PinType AFrom, SMIE_PinType ATo) { return (AFrom == ATo) || (!SMIE_IsPointer(AFrom) && !SMIE_IsPointer(ATo)); }
+
+// a type from a unit: a wire with pointers to ACode, which is a struct in the unit. returns what is wrong
+
+inline std::string SMIE_AddPinType(const std::string& AName, const std::string& ACode, const std::string& AUnit, int AColor) {
+  SMIE_PinTypeList& list = SMIE_GetPinTypeList();
+  std::lock_guard<std::mutex> lock(list.mutex);
+  SMIE_PinType type;
+  bool found = SMIE_FindPinType(AName,&type);
+  if (found && (type < SMIE_PIN_OWN)) return "smie has wires called '" + AName + "' already";
+  if (found && (AUnit != list.types[type].unit)) return "there are wires called '" + AName + "' in the unit " + list.types[type].unit + " already";
+  if (!found && (list.count >= SMIE_MAX_PIN_TYPES)) return "there are too many types of wires";
+  SMIE_PinTypeInfo info;
+  info.name  = list.keep(AName);
+  info.code  = list.keep("const " + ACode + "* ");
+  info.unit  = list.keep(AUnit);
+  info.one   = info.name;
+  info.other = list.keep(AName + " only goes to " + AName);
+  info.wants = list.keep("this wants " + AName + ", and that is something else");
+  info.mix   = list.keep("each note makes its own " + AName + ", and they can't be mixed. put the module that makes it outside of the notes");
+  info.color = AColor;
+  list.types[found ? (int)type : (int)list.count] = info;
+  if (!found) list.count++;
+  return "";
 }
 
 //----------
@@ -79,6 +177,7 @@ struct SMIE_Pin {
   float         value       = 0.0f;   // when nothing is connected
   std::string   same_as     = "";     // or: use the same as this input
   std::string   or_same_as  = "";     // but the same as this one, when same_as isn't connected either
+  std::string   like        = "";     // for values: what is in them, like path or bars. only for what is suggested first
   float         min_value   = 0.0f;
   float         max_value   = 1.0f;
   std::string   unit        = "";
@@ -109,10 +208,11 @@ inline const char* SMIE_GetShow(const SMIE_Pin& APin) {
 
 inline bool SMIE_HasNames(const SMIE_Pin& APin) { return strchr(SMIE_GetShow(APin),'/') != nullptr; }
 
-// what a param looks like when nobody has said it. three names or more are easiest to choose from a list
+// what a param looks like when nobody has said it: names are easiest to choose from a list, and off and on is a switch
 
 inline const char* SMIE_GetUsualFace(const SMIE_Pin& APin) {
-  return (std::count(APin.show.begin(),APin.show.end(),'/') > 1) ? "list" : "knob";
+  if ((APin.show == "off/on") || (APin.show == "false/true")) return "switch";
+  return (APin.show.find('/') != std::string::npos) ? "list" : "knob";
 }
 
 inline bool SMIE_IsWhole(const SMIE_Pin& APin) { return (APin.show == "whole") || (APin.show == "rounded"); }
@@ -240,6 +340,7 @@ public:
 
   std::string   name        = "";
   std::string   file        = "";
+  std::string   folder      = "";     // if it is in a folder inside modules/, like "old" or "old/drums"
   std::string   group       = "";     // only for finding it in the browser
   std::string   about       = "";     // the same
   int           version     = 1;
@@ -250,10 +351,12 @@ public:
   SMIE_Strings  uses        = {};     // names of shared files, without .h
   SMIE_Links    links       = {};     // libraries on this machine
   int           uses_line   = 0;
-  SMIE_Strings  files       = {};     // names of sound files
+  SMIE_Strings  files       = {};     // names of sound files, and of pictures that sound is made of
+  SMIE_Strings  image_files = {};     // the ones of them that are pictures
   std::vector<SMIE_ModulePicture> pictures = {};
   float         latency     = 0.0f;   // seconds
   std::vector<float> latencies = {};  // others that can be chosen, and this one. sorted. empty: there is no choice
+  SMIE_Icon     icon        = {};     // when it is shown small in the graph. empty: see getIcon
   SMIE_Strings  main_params = {};     // the ones that are left when only the main knobs are shown. empty = there is no difference
   SMIE_Strings  key_names   = {};     // two params: the first and the last key that get a name in the host
   std::vector<SMIE_Taken> takes = {}; // midi that a note effect shouldn't pass on, because this module uses it
@@ -272,6 +375,7 @@ public:
   SMIE_Section  mouse       = {};
   SMIE_Lists    lists       = {};     // from "values <name> <count>"
   float         width       = 160.0f; // of the picture
+  bool          is_new_picture = false;  // "new" after the size: it had no picture before, so graphs with only "show <node>" show the knobs
   float         height      = 80.0f;
 
 public:
@@ -294,7 +398,10 @@ public:
   bool hasEarly() const { return !early.code.empty(); }
   bool hasTables() const { return SMIE_HasCode(tables.code); }
   bool hasClose() const { return SMIE_HasCode(close.code); }
+  bool isImageFile(const std::string& AName) const { return std::find(image_files.begin(),image_files.end(),AName) != image_files.end(); }
   bool hasOwnTables() const { return !files.empty() || hasClose(); }      // once for each module, and not for each type
+  const SMIE_Icon& getIcon() const { return icon.empty() ? SMIE_GetUsualIcon(name,group) : icon; }
+
   bool hasView() const  { return SMIE_HasCode(gfx.code); }
 
   bool hasMouse() const { return hasView() && SMIE_HasCode(mouse.code); }
@@ -319,14 +426,17 @@ public:
       if (sample.code.find(name) != std::string::npos) return false;
     }
     for (const SMIE_Pin& pin : outputs) if (pin.type != SMIE_PIN_SIGNAL) return false;
-    return !hasSpectrum();
+    for (const SMIE_Pin& pin : inputs) if (SMIE_IsPointer(pin.type)) return false;
+    return true;
   }
 
-  bool hasSpectrum() const {
-    for (const SMIE_Pin& pin : inputs) if (pin.type == SMIE_PIN_SPECTRUM) return true;
-    for (const SMIE_Pin& pin : outputs) if (pin.type == SMIE_PIN_SPECTRUM) return true;
+  bool hasType(SMIE_PinType AType) const {
+    for (const SMIE_Pin& pin : inputs) if (pin.type == AType) return true;
+    for (const SMIE_Pin& pin : outputs) if (pin.type == AType) return true;
     return false;
   }
+
+  bool hasSpectrum() const { return hasType(SMIE_PIN_SPECTRUM); }
 
   //----------
 
@@ -335,6 +445,7 @@ public:
   static std::string pinToText(const SMIE_Pin& APin, bool AIsInput) {
     std::string text = AIsInput ? "in" : "out";
     text += std::string(" ") + SMIE_GetPinTypeName(APin.type) + " " + APin.name;
+    if (!APin.like.empty()) text += " like " + APin.like;
     if (!AIsInput || (APin.type != SMIE_PIN_PARAM)) return text;
     text += " = " + SMIE_FloatToText(APin.value) + " min " + SMIE_FloatToText(APin.min_value) + " max " + SMIE_FloatToText(APin.max_value);
     if (!APin.unit.empty()) text += " unit " + SMIE_Quote(APin.unit);
@@ -404,7 +515,10 @@ public:
     if (hasClose() && !hasTables()) return SMIE_Error(file,close.line,"close: gives back what prepare: has got, and there is no prepare:");
     if (hasClose() && (gfx.code.find("tables.") != std::string::npos)) return SMIE_Error(file,gfx.line,"gfx: can't use tables. when there is a close:, because it can draw while they are given back. copy what it needs to state:");
     for (const SMIE_Pin& pin : inputs) if (pin.smooth > 0.0f) addSmooth(pin);
-    if (hasSpectrum() && (std::find(uses.begin(),uses.end(),"fft") == uses.end())) uses.insert(uses.begin(),"fft");      // the type is there
+    for (int i=0; i<SMIE_CountPinTypes(); i++) {                // the type is there
+      const char* unit = SMIE_GetPinType((SMIE_PinType)i).unit;
+      if (unit && hasType((SMIE_PinType)i) && (std::find(uses.begin(),uses.end(),unit) == uses.end())) uses.insert(uses.begin(),unit);
+    }
     return "";
   }
 
@@ -490,9 +604,11 @@ private:
     }
     if ((key == "link") || (key == "package")) return SMIE_AddLinks(words,file,ANumber,&links);
     if (key == "file") {
-      if ((words.size() != 2) || !SMIE_IsName(words[1])) return "expected: file <name>";
+      const bool is_image = (words.size() == 3) && (words[2] == "picture");
+      if (((words.size() != 2) && !is_image) || !SMIE_IsName(words[1])) return "expected: file <name>, or file <name> picture";
       if (std::find(files.begin(),files.end(),words[1]) != files.end()) return "two files are called '" + words[1] + "'";
       files.push_back(words[1]);
+      if (is_image) image_files.push_back(words[1]);
       return "";
     }
     if (key == "picture") {
@@ -518,6 +634,11 @@ private:
       std::sort(latencies.begin(),latencies.end());
       if (std::adjacent_find(latencies.begin(),latencies.end()) != latencies.end()) return "the same latency is there twice";
       return "";
+    }
+    if (key == "icon") {
+      std::string text;
+      for (size_t i=1; i<words.size(); i++) text += ((i > 1) ? " " : "") + words[i];
+      return SMIE_ParseIcon(text,&icon);
     }
     if (key == "takes") {
       const char* names[] = { "bend", "pressure", "timbre", "controller" };
@@ -564,6 +685,7 @@ private:
       return "";
     }
     if (key == "size") {
+      if ((words.size() == 4) && (words[3] == "new")) { is_new_picture = true; words.pop_back(); }
       if ((words.size() != 3) || !SMIE_ParseFloat(words[1],&width) || !SMIE_ParseFloat(words[2],&height)) return "expected: size <width> <height>";
       if ((width < 10.0f) || (width > 2000.0f) || (height < 10.0f) || (height > 2000.0f)) return "the size must be from 10 to 2000";
       return "";
@@ -595,23 +717,25 @@ public:
   // out signal|param <name>
   // in  spectrum <name>
   // out spectrum <name>
+  // in  picture <name>
+  // out picture <name>
 
   std::string parsePin(const SMIE_Strings& AWords, const std::string& AAbout="") {
     bool is_input = (AWords[0] == "in");
-    if (AWords.size() < 3) return "expected: " + AWords[0] + " signal|param|spectrum <name>";
+    if (AWords.size() < 3) return "expected: " + AWords[0] + " " + SMIE_ListPinTypes() + " <name>";
     SMIE_Pin pin;
-    if (AWords[1] == "signal") pin.type = SMIE_PIN_SIGNAL;
-    else if (AWords[1] == "param") pin.type = SMIE_PIN_PARAM;
-    else if (AWords[1] == "spectrum") pin.type = SMIE_PIN_SPECTRUM;
-    else return "unknown pin type '" + AWords[1] + "'";
+    if (!SMIE_FindPinType(AWords[1],&pin.type)) return "unknown pin type '" + AWords[1] + "'. if it comes from a unit, the unit is missing";
     pin.name = AWords[2];
     pin.about = AAbout;
     if (!SMIE_IsName(pin.name)) return "'" + pin.name + "' can't be used as a pin name";
     if ((findPin(inputs,pin.name) >= 0) || (findPin(outputs,pin.name) >= 0)) return "two pins are called '" + pin.name + "'";
-    if (!is_input && (AWords.size() > 3)) return "an output has only a type and a name";
-    if ((pin.type == SMIE_PIN_SPECTRUM) && (AWords.size() > 3)) return "a spectrum has only a type and a name";
+    const bool can_like = (pin.type >= SMIE_PIN_VALUES);        // what it is meant for. only a hint
+    if (can_like && (AWords.size() == 5) && (AWords[3] == "like") && SMIE_IsName(AWords[4])) pin.like = AWords[4];
+    else if (can_like && (AWords.size() > 3)) return AWords[1] + " has only a name, and maybe what it is like: " + AWords[0] + " " + AWords[1] + " " + pin.name + " like path";
+    else if (!is_input && (AWords.size() > 3)) return "an output has only a type and a name";
+    else if (SMIE_IsPointer(pin.type) && (AWords.size() > 3)) return SMIE_GetPinType(pin.type).one + std::string(" has only a type and a name");
     bool has_face = false;
-    for (size_t i=3; i<AWords.size(); i+=2) {
+    for (size_t i=(pin.like.empty() ? 3 : 5); i<AWords.size(); i+=2) {
       const std::string& key = AWords[i];
       if (i + 1 >= AWords.size()) return "missing value after '" + key + "'";
       const std::string& text = AWords[i+1];
@@ -682,13 +806,29 @@ public:
 
 // a unit: a .h file beside the modules, with ordinary c functions, that all modules with "uses <name>" can call. it is written in the
 // code once, before the modules, so the exported code has everything it needs.
-// a line with "// link: sndfile" says that it needs a library, and "// package: cairo" the same with a name for pkg-config
+// a line with "// link: sndfile" says that it needs a library, and "// package: cairo" the same with a name for pkg-config.
+// "// uses: fft gfx" says that it calls functions in other units, so the modules don't have to mention them.
+// "// wire: chord chord_list color 80c0ff" makes a new type of wires, that are pointers to a chord_list, a struct in the unit
 
 struct SMIE_Shared {
   std::string file  = "";
   std::string code  = "";
   SMIE_Links  links = {};
-  std::string error = "";       // in a line with // link: or // package:
+  SMIE_Strings uses = {};       // other units, that have to come before it
+  std::string error = "";       // in a line with // link:, // package: or // wire:
+  std::string name  = "";
+
+  std::string addWire(const SMIE_Strings& AWords) const {
+    const bool has_color = (AWords.size() == 6) && (AWords[4] == "color");
+    if (((AWords.size() != 4) && !has_color) || !SMIE_IsName(AWords[2]) || !SMIE_IsName(AWords[3])) return "expected: // wire: <name> <the struct it points to> color 80c0ff";
+    int color = -1;
+    if (has_color) {
+      char* end = nullptr;
+      color = (int)strtol(AWords[5].c_str(),&end,16);
+      if (*end || (AWords[5].size() != 6)) return "a color is six letters and numbers, like 80c0ff";
+    }
+    return SMIE_AddPinType(AWords[2],AWords[3],name,color);
+  }
 
   void findLinks() {
     std::istringstream stream(code);
@@ -698,6 +838,12 @@ struct SMIE_Shared {
       std::istringstream text(line);
       SMIE_Strings words;
       for (std::string word; text >> word; ) words.push_back(word);
+      if ((words.size() > 2) && (words[0] == "//") && (words[1] == "uses:")) uses.insert(uses.end(),words.begin() + 2,words.end());
+      if ((words.size() > 1) && (words[0] == "//") && (words[1] == "wire:")) {
+        std::string wrong = addWire(words);
+        if (!wrong.empty() && error.empty()) error = SMIE_Error(file,number,wrong);
+        continue;
+      }
       if ((words.size() < 2) || (words[0] != "//") || ((words[1] != "link:") && (words[1] != "package:"))) continue;
       words.erase(words.begin());
       std::string wrong = SMIE_AddLinks(words,file,number,&links);
@@ -715,6 +861,13 @@ private:
   std::map<std::string,SMIE_Module> MModules = {};
   std::map<std::string,SMIE_Shared> MShared  = {};
 
+  void addUnit(const std::string& AName, std::set<std::string>* ASeen, SMIE_Strings* AResult) const {
+    if (!ASeen->insert(AName).second) return;
+    const SMIE_Shared* shared = findShared(AName);
+    if (shared) for (const std::string& other : shared->uses) addUnit(other,ASeen,AResult);
+    AResult->push_back(AName);
+  }
+
 public:
 
   SMIE_Strings sound_folders = {};        // where files without a whole path are
@@ -722,6 +875,9 @@ public:
   SMIE_Strings link_folders  = {};        // where libraries can be, besides the usual places
 
   std::string findSound(const std::string& APath) const { return findFile(sound_folders,APath); }
+  std::string findModuleFile(const SMIE_Module& AModule, const std::string& AName, const std::string& APath) const {     // one of files
+    return AModule.isImageFile(AName) ? findPicture(APath) : findSound(APath);
+  }
   std::string findPicture(const std::string& APath) const { return findFile(picture_folders,APath); }
 
   // the picture a module draws, or empty if there is none: the one the user has chosen, or the module's own. that one can be beside the module
@@ -752,8 +908,18 @@ public:
     return (it == MShared.end()) ? nullptr : &it->second;
   }
 
+  // the units of a module, and the ones they use, in an order where each has what it needs before it. one that doesn't exist is in the list too
+
+  SMIE_Strings getUnits(const SMIE_Module& AModule) const {
+    SMIE_Strings result;
+    std::set<std::string> seen;
+    for (const std::string& name : AModule.uses) addUnit(name,&seen,&result);
+    return result;
+  }
+
   void addShared(const std::string& AName, const std::string& AFile, const std::string& ACode) {
     SMIE_Shared shared;
+    shared.name = AName;
     shared.file = AFile;
     shared.code = ACode;
     shared.findLinks();
@@ -785,36 +951,68 @@ public:
 
   //----------
 
-  // loads all .mod files, and the .h files they can use, in a directory. a broken file is reported, and the rest are still loaded
+  // loads the units (.h) and the modules (.mod) in a directory and the folders in it. a broken file is reported, and
+  // the rest are still loaded. if two have the same name, the one that is not in a folder is used, or the first
 
   SMIE_Strings loadDirectory(const std::string& APath) {
     SMIE_Strings errors;
-    SMIE_Strings files;
+    std::set<std::string> units;
     std::error_code ec;
-    std::filesystem::directory_iterator it(APath,ec);
-    if (ec) {
-      errors.push_back(APath + ": can't read directory");
-      return errors;
+    if (!std::filesystem::is_directory(APath,ec)) return { APath + ": can't read directory" };
+    loadUnits(APath,&units,&errors);                         // first, because they can have wires that the modules need
+    loadModules(APath,&errors);
+    return errors;
+  }
+
+  // all of the places, as SMIE_Folders has them: yours first, if you have your own, and the one that comes with smie last.
+  // yours replace those with the same names. units can also be beside the modules, but one in units/ is used first
+
+  SMIE_Strings loadPlaces(const SMIE_Strings& AModules, const SMIE_Strings& AUnits) {
+    SMIE_Strings errors;
+    std::error_code ec;
+    if (!std::filesystem::is_directory(AModules.back(),ec)) errors.push_back(AModules.back() + ": can't read directory");
+    for (int yours=0; yours<2; yours++) {
+      std::set<std::string> units;
+      if (!yours || (AUnits.size() > 1)) loadUnits(yours ? AUnits.front() : AUnits.back(),&units,&errors);
+      if (!yours || (AModules.size() > 1)) loadUnits(yours ? AModules.front() : AModules.back(),&units,&errors);
     }
-    for (; it != std::filesystem::directory_iterator(); it.increment(ec)) {
-      if (it->path().extension() == ".mod") files.push_back(it->path().generic_string());
-      if (it->path().extension() != ".h") continue;
-      std::string file = it->path().generic_string(), code;
-      if (SMIE_ReadFile(file,&code)) addShared(it->path().stem().string(),file,code);
-      else errors.push_back(file + ": can't read file");
-    }
-    std::sort(files.begin(),files.end());
-    for (const std::string& file : files) {
-      std::string text;
-      SMIE_Module module;
-      std::string error;
-      if (!SMIE_ReadFile(file,&text)) error = file + ": can't read file";
-      if (error.empty()) error = module.parse(file,text);
-      if (error.empty()) error = add(module);
-      if (error.empty()) error = module.warning;
-      if (!error.empty()) errors.push_back(error);
+    for (int yours=0; yours<(int)AModules.size(); yours++) {
+      SMIE_Library part;
+      part.loadModules(yours ? AModules.front() : AModules.back(),&errors);
+      replaceWith(part);
     }
     return errors;
+  }
+
+private:
+
+  // AUnits: the ones that are found already, and not replaced
+
+  void loadUnits(const std::string& APath, std::set<std::string>* AUnits, SMIE_Strings* AErrors) {
+    for (const SMIE_TreeFile& file : SMIE_GetTree(APath)) {
+      std::filesystem::path path = file.path;
+      if (path.extension() != ".h") continue;
+      std::string text;
+      std::string name = path.stem().string();
+      if (!SMIE_ReadFile(file.path,&text)) AErrors->push_back(file.path + ": can't read file");
+      else if (AUnits->insert(name).second) addShared(name,file.path,text);
+      else if (findShared(name)->code != text) AErrors->push_back(SMIE_Error(file.path,1,"unit '" + name + "' is already in " + findShared(name)->file + ", and that one is used"));
+    }
+  }
+
+  void loadModules(const std::string& APath, SMIE_Strings* AErrors) {
+    for (const SMIE_TreeFile& file : SMIE_GetTree(APath)) {
+      if (std::filesystem::path(file.path).extension() != ".mod") continue;
+      std::string text;
+      std::string error;
+      SMIE_Module module;
+      if (!SMIE_ReadFile(file.path,&text)) error = file.path + ": can't read file";
+      if (error.empty()) error = module.parse(file.path,text);
+      module.folder = file.folder;
+      if (error.empty()) error = add(module);
+      if (error.empty()) error = module.warning;
+      if (!error.empty()) AErrors->push_back(error);
+    }
   }
 
 };
@@ -824,7 +1022,7 @@ public:
 // the groups of modules, in the order you need them. other groups are after these, and those without a group are last
 
 inline SMIE_Strings SMIE_GetGroups(const SMIE_Library& ALibrary) {
-  SMIE_Strings groups = { "in and out", "midi", "sources", "physical", "phase", "building blocks", "filters", "effects", "spectrum", "mixing", "modulation", "tempo", "analysis", "math", "controls", "look" };
+  SMIE_Strings groups = { "in and out", "midi", "sources", "physical", "phase", "building blocks", "filters", "effects", "spectrum", "partials", "pictures", "values", "mixing", "modulation", "tempo", "analysis", "math", "controls", "look" };
   std::set<std::string> more;
   for (const auto& module : ALibrary.getModules()) {
     const std::string& group = module.second.group;

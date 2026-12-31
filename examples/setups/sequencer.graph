@@ -1,0 +1,50 @@
+smie-graph 17
+
+# a step sequencer to draw in, in time with the song
+
+plugin name        "Setup sequencer"
+plugin id          "audio.skei.smie.setup.sequencer"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: sequencer"
+plugin type        generator
+
+node sequencer sequencer 0 0
+show sequencer
+values sequencer note 0 0 12 0 3 0 7 10 0 0 12 0 15 10 7 3
+values sequencer on 1 1 1 0 1 0 1 1 1 1 1 0 1 1 1 1
+set sequencer.root 36
+node saw saw 0 310
+node envelope envelope 120 310
+show envelope knobs
+set envelope.decay 0.2
+set envelope.sustain 0.1
+set envelope.release 0.1
+node filter filter -10 620
+show filter knobs
+set filter.cutoff 200
+set filter.resonance 0.5
+node amount amount 120 470
+show amount knobs
+set amount.amount 2000
+node vca multiply 50 770
+node gain gain 50 870
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 50 1020
+
+wire sequencer.freq saw.freq
+wire sequencer.gate envelope.gate
+wire saw.out filter.in
+wire envelope.out amount.in
+wire amount.out filter.mod
+wire filter.low vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+
+knob sequencer.root "Root"
+knob sequencer.steps "Steps"
+knob sequencer.beats "Beats"
+knob sequencer.length "Length"
+knob sequencer.free "Free"

@@ -1,0 +1,33 @@
+smie-graph 17
+
+# two sounds become one, piece by piece
+
+plugin name        "Setup wavelet morph"
+plugin id          "audio.skei.smie.setup.wavelet_morph"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelet morph"
+plugin type        effect
+
+node audio_in audio_in 130 150
+node wavelet_morph wavelet_morph 70 300
+show wavelet_morph knobs
+set wavelet_morph.keep 0.15
+node saws saws 0 0
+show saws knobs
+set saws.freq 110
+node gain gain 10 150
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 70 450
+
+wire audio_in.left wavelet_morph.a
+wire saws.left gain.in
+wire gain.out wavelet_morph.b
+wire wavelet_morph.out audio_out.left
+
+knob wavelet_morph.morph "Morph"
+knob wavelet_morph.how "How"
+knob wavelet_morph.keep "Keep"
+knob wavelet_morph.square "Square"
+knob wavelet_morph.mix "Mix"

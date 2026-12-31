@@ -25,6 +25,8 @@ static SAT_Color SMIE_ColorDim      = {};
 static SAT_Color SMIE_ColorSignal   = {};
 static SAT_Color SMIE_ColorParam    = {};
 static SAT_Color SMIE_ColorSpectrum = {};
+static SAT_Color SMIE_ColorPicture  = {};
+static SAT_Color SMIE_ColorValues   = {};
 static SAT_Color SMIE_ColorError    = {};
 static SAT_Color SMIE_ColorWord     = {};   // the rest are for code
 static SAT_Color SMIE_ColorNumber   = {};
@@ -63,7 +65,7 @@ inline void SMIE_UseTheme(const SMIE_Theme& ATheme) {
   static const struct { const char* name; SAT_Color* color; } items[] = {
     { "back", &SMIE_ColorBack }, { "panel", &SMIE_ColorPanel }, { "bar", &SMIE_ColorBar }, { "button", &SMIE_ColorButton },
     { "hover", &SMIE_ColorHover }, { "node", &SMIE_ColorNode }, { "line", &SMIE_ColorLine }, { "text", &SMIE_ColorText },
-    { "dim", &SMIE_ColorDim }, { "signal", &SMIE_ColorSignal }, { "param", &SMIE_ColorParam }, { "spectrum", &SMIE_ColorSpectrum }, { "error", &SMIE_ColorError },
+    { "dim", &SMIE_ColorDim }, { "signal", &SMIE_ColorSignal }, { "param", &SMIE_ColorParam }, { "spectrum", &SMIE_ColorSpectrum }, { "picture", &SMIE_ColorPicture }, { "values", &SMIE_ColorValues }, { "error", &SMIE_ColorError },
     { "word", &SMIE_ColorWord }, { "number", &SMIE_ColorNumber }, { "string", &SMIE_ColorString }, { "section", &SMIE_ColorSection },
     { "comment", &SMIE_ColorComment }, { "marked", &SMIE_ColorMarked }, { "wrong", &SMIE_ColorWrong }
   };

@@ -25,7 +25,7 @@ set mist.time 4
 set mist.mix 0.7
 node join from_spectrum 120 820
 node level gain 120 940
-set level.gain 0.7
+set level.gain 1.6
 node out audio_out 120 1060
 
 wire in.left split.in

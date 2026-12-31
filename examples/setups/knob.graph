@@ -1,0 +1,36 @@
+smie-graph 17
+
+# a knob in the graph
+
+plugin name        "Setup knob"
+plugin id          "audio.skei.smie.setup.knob"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: knob"
+plugin type        effect
+
+node knob knob 0 0
+show knob knobs
+set knob.low 1
+set knob.high 10
+node scale1 scale 0 150
+show scale1 knobs
+set scale1.from_low 1
+set scale1.from_high 10
+set scale1.to_low 8000
+set scale1.to_high 800
+node drive drive 300 150
+node filter filter 130 300
+node audio_in audio_in 210 0
+node audio_out audio_out 130 400
+
+wire knob.out scale1.in
+wire knob.out drive.drive
+wire scale1.out filter.cutoff
+wire audio_in.left drive.in
+wire drive.out filter.in
+wire filter.low audio_out.left
+
+knob knob.value "Value"
+knob knob.low "Low"
+knob knob.high "High"

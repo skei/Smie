@@ -1,0 +1,38 @@
+smie-graph 17
+
+# one number out of values on a wire
+
+plugin name        "Setup values at"
+plugin id          "audio.skei.smie.setup.values_at"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values at"
+plugin type        effect
+
+node bars bars 0 0
+show bars picture
+node values_at values_at 230 230
+show values_at
+set values_at.way 2
+node phasor phasor 450 0
+show phasor knobs
+set phasor.freq 0.5
+node scale scale 230 500
+show scale knobs
+set scale.to_low 200
+set scale.to_high 6000
+node filter filter 370 650
+node audio_in audio_in 530 500
+node audio_out audio_out 350 750
+
+wire bars.row values_at.in
+wire phasor.phase values_at.move_x
+wire values_at.out scale.in
+wire scale.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.low audio_out.left
+wire filter.low audio_out.right
+
+knob values_at.x "X"
+knob values_at.y "Y"
+knob values_at.way "Way"

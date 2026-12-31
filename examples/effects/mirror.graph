@@ -1,0 +1,97 @@
+smie-graph 17
+
+# the sound draws a picture, the picture comes back larger and turned, like a camera that films its own screen, and then it is a filter for the same sound:
+# high tones at the top, and low ones at the bottom, from the left to the right. so what is played now decides how the next will sound
+
+plugin name        "Smie Mirror"
+plugin id          "audio.skei.smie.mirror"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node follow follower 520 0
+node push amount 520 110
+set push.amount 0.05
+node pen picture_draw 300 0
+show pen picture
+set pen.kind 2
+set pen.freq 80
+set pen.size 1.2
+set pen.fade 0.3
+set pen.light 0.8
+set pen.colors 0.6
+node tunnel picture_echo 300 230
+show tunnel picture
+set tunnel.much 0.94
+set tunnel.zoom 1.05
+set tunnel.spin 0.02
+set tunnel.colors 0.03
+node split_left to_spectrum 0 100
+node split_right to_spectrum 150 100
+node glass picture_filter 0 460
+show glass picture
+set glass.seconds 4
+set glass.depth 0.4
+node join_left from_spectrum 0 760
+node join_right from_spectrum 220 760
+node volume volume 0 880
+set volume.level 6
+node out audio_out 0 1000
+
+wire in.left pen.left
+wire in.right pen.right
+wire in.left follow.in
+wire follow.out push.in
+wire push.out tunnel.grow
+wire pen.out tunnel.in
+wire tunnel.out glass.look
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out glass.left
+wire split_right.out glass.right
+wire glass.left_out join_left.in
+wire glass.right_out join_right.in
+wire join_left.out volume.left
+wire join_right.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob pen.kind "Pen"
+knob pen.size "Pen size"
+knob pen.freq "Pen speed"
+knob pen.hue "Color"
+knob tunnel.much "Comes back" range 0 0.99
+knob tunnel.zoom "Closer" range 0.9 1.15
+knob tunnel.spin "Turned" range -0.1 0.1
+knob tunnel.colors "Colors" range -0.1 0.1
+knob push.amount "Jumps" range 0 0.3
+knob glass.seconds "Seconds"
+knob glass.beats "Beats"
+knob glass.depth "Depth"
+knob glass.dark "Dark"
+knob volume.level "Volume"
+knob tunnel.x "From the side"
+knob tunnel.y "From the top"
+
+front size 760 510
+front text "Smie Mirror" 20 8 300 34 24
+front text "the sound draws the picture to the left, and it is the filter to the right" 21 43 700 18 12
+front view tunnel 20 70 240 240
+front view glass 270 70 470 240
+front knob pen.kind 20 326 100 82
+front knob pen.size 130 326 90 82
+front knob pen.freq 234 326 90 82
+front knob pen.hue 338 326 90 82
+front knob tunnel.much 442 326 90 82
+front knob tunnel.zoom 546 326 90 82
+front knob tunnel.spin 650 326 90 82
+front knob tunnel.colors 25 418 90 82
+front knob push.amount 130 418 90 82
+front knob glass.seconds 234 418 90 82
+front knob glass.beats 338 418 90 82
+front knob glass.depth 442 418 90 82
+front knob glass.dark 546 418 90 82
+front knob volume.level 650 418 90 82

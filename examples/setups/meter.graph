@@ -1,0 +1,19 @@
+smie-graph 17
+
+# shows how loud something is, from -60 dB to 0 dB
+
+plugin name        "Setup meter"
+plugin id          "audio.skei.smie.setup.meter"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: meter"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node meter meter 10 80
+show meter knobs
+node audio_out audio_out 10 190
+
+wire audio_in.left meter.in
+wire meter.out audio_out.left
+

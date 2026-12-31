@@ -129,6 +129,24 @@ Moves a midi controller on something else, like another synth in the DAW. It is 
 
 An `lfo` into controller 1 gives vibrato to any instrument that follows the mod wheel. A `follower` into controller 74 makes a synth brighter when the drums play. Use it in a graph for *Smie Notes*, or beside `note_out` in anything else.
 
+## pattern_arp
+@setup pattern_arp.freq > saw.freq; pattern_arp.gate > envelope.gate; saw.out > filter.in; filter.low > vca:multiply.a; envelope.out > vca.b; vca.out > audio_out.left
+@like pattern_arp examples/other/pattern.graph
+@set envelope.sustain=0.3 filter.cutoff=2500 pattern_arp.send=0
+An arpeggio that you draw. Time is to the right, and the keys you hold are upwards, with the lowest at the bottom. A block is a note: as long as the block is, and as hard as it is high. Blocks above each other are a chord.
+
+It goes up and down until you draw something, so it plays at once. The names of the rows are the keys they play right now. When there are more rows than keys, the rows above begin again an octave higher, or are `silent`, or the same keys `again`.
+
+- Drag in an empty place for a new block, its right end to make it longer, and the middle to move it. A double-click takes it away.
+- There are eight patterns. Click on a number, or drag it to another one to copy it. `chain` plays some of them one after the other. *Random* draws one for you.
+- `start` on *key* begins the pattern when you hit the first key, and not where the song is.
+- `touch` is how much it matters how hard you play.
+
+It sends the notes itself, so in a plugin of its own it goes before any instrument in the DAW, chords and all. See `examples/other/pattern`. Inside a graph, as in the picture, `freq`, `gate` and `velocity` are the newest note, one at a time.
+
+If you only want up and down, `arp` is smaller.
+@more arpeggiator
+
 ## note_out
 @setup notes.freq > note_out.freq; notes.gate > note_out.gate; notes.velocity > note_out.velocity
 @set note_out.transpose=7
@@ -148,6 +166,38 @@ It begins a note when `gate` opens and ends it when the gate closes. Which note 
 - In a note effect, midi that the graph doesn't use goes through by itself, see *Other midi* in the inspector.
 
 See `examples/other/chords`.
+
+## in_key
+@setup lfo.out > in_key.up; in_key.out > triangle.freq; triangle.out > gain.in; gain.out > audio_out.left
+@set lfo.rate=0.3 lfo.depth=12 gain.gain=0.3
+Keeps notes in a scale. Click on the keys that are in it, and everything that comes in goes to the closest of them. An `lfo` or `random` in `up` is then a melody that always fits, and that is one of the quickest ways to get a tune out of a machine.
+
+- What comes in is a frequency in `freq`, and semitones in `up` that are added. Use one or both.
+- `root` moves the scale. The white keys are c major, or a minor. With `root` on *d* the same keys are d major.
+- Only the five black keys on: a pentatonic scale, where nothing can sound wrong.
+- `hit` goes up for a moment when there is a new note. Put it into `string` or an envelope.
+- Three keys on: it plays only the notes of a chord.
+
+A tone that is sung or recorded can't be moved with this, because it needs to know the frequency first. That is `spectrum_tune`, or `pitch` and `pitch_shift`.
+@more pentatonic
+
+## fibonacci
+@setup clock.gate > fibonacci.clock; fibonacci.gate > string.gate; fibonacci.freq > string.freq; string.out > audio_out.left
+@set fibonacci.scale=3 fibonacci.top=13 clock.beats=0.25
+Melodies from numbers. Each number is the two before it, added together: 0 1 1 2 3 5 8 13, and so on. When it goes over the top it begins again from the bottom, and that makes a pattern that turns around itself, and comes back after a while. The numbers are added to the key you play.
+
+The picture has all the numbers in a ring, and lines for the way between them. Under it you see how many notes there are before it begins again.
+
+- Without a clock, each key you hit gets the next number, so you play the rhythm and it plays the tune. With one, it runs for as long as you hold a key.
+- `first` and `second` are the numbers it begins with, and `top` is how many there are. Change one of them, and it is another melody. With 12 it takes 24 notes to come back, with 13 it is 28, and with 11 only 10.
+- `scale` is what a number is: a semitone, or a step in major, minor or pentatonic from the key you hold.
+- `restart` chooses when it begins from the first number again: never, when the song starts, or also each time you hit a key after all of them have been up.
+- Hold two keys, and both follow the numbers.
+
+It sends the notes to the instrument after it, and `freq` and `gate` are for something in the same graph. `number` is the number itself, from 0 to 1. Put it in a filter, and the high notes are the bright ones.
+
+See `examples/instruments/spiral`.
+@more fibonacci pisano
 
 ## arp
 @setup clock.gate > arp.clock; arp.freq > note_out.freq; arp.gate > note_out.gate; arp.velocity > note_out.velocity

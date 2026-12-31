@@ -156,6 +156,9 @@ Here is a whole one:
 | 15 | only the main knobs shown |
 | 16 | pictures on the front |
 | 17 | knobs that go from and to other places than the param |
+| 18 | knobs that are lists |
+| 19 | modules as small as icons |
+| 20 | a picture through the wall of a container |
 
 ## All the lines
 
@@ -175,7 +178,7 @@ Here is a whole one:
 | `oversample box 4` | 2, 4 or 8 |
 | `latency spec 0.1` | another one than the module has to begin with |
 | `values steps notes 0 3 7 12` | what is drawn in the module |
-| `show osc` | shows knobs and picture on the module. Or only `knobs`, `main` or `picture` |
+| `show osc` | shows knobs and picture on the module. Or only `knobs`, `main` or `picture`. `small` is an icon |
 | `file player sound "sounds/voice.wav"` | a sound file |
 | `set osc.freq 220` | a param or an input that isn't as it was made |
 | `wire osc.out out.left` | |

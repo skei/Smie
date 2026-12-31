@@ -83,7 +83,7 @@ struct Player {
 
 static void testSwap(const std::string& AModules) {
   Player p;
-  CHECK(p.library.loadDirectory(AModules).empty());
+  CHECK(p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" }).empty());
   p.graph.addNode("osc","sine");
   p.graph.addNode("vol","gain");
   p.graph.addNode("out","audio_out");
@@ -146,7 +146,7 @@ static void testSwap(const std::string& AModules) {
 
 static void testBroken(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   SMIE_Module module;
   module.parse("nan.mod","module nan\nout signal out\nsample:\n  out = 0.0f; out = out / out;\n");
   p.library.add(module);
@@ -174,7 +174,7 @@ static void testBroken(const std::string& AModules) {
 
 static void testTail(const std::string& AModules, const std::string& AExamples) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   p.load(AExamples + "/effects/echo.graph");
   p.setKnobs();
   p.engine.activate(48000.0f);
@@ -206,7 +206,7 @@ static void testTail(const std::string& AModules, const std::string& AExamples) 
 
 static void testFingers(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   const std::string text = "smie-graph 1\nplugin voices 4\nnode keys notes 0 0\nnode osc sine 0 0\nnode env envelope 0 0\n"
     "set env.attack 0.001\nset env.sustain 1\nset env.release 3\nnode vca multiply 0 0\nnode out audio_out 0 0\nwire keys.freq osc.freq\nwire keys.gate env.gate\n"
     "wire osc.out vca.a\nwire env.out vca.b\nwire vca.out out.left\n";
@@ -296,7 +296,7 @@ static void testFingers(const std::string& AModules) {
 
 static void testNotes(const std::string& AModules, const std::string& AExamples) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   CHECK(p.graph.parse("notes","smie-graph 1\nplugin voices 4\nnode keys notes 0 0\nnode osc sine 0 0\nnode env envelope 0 0\n"
     "set env.attack 0.01\nset env.sustain 1\nset env.release 0.05\nnode vca multiply 0 0\nnode out audio_out 0 0\nwire keys.freq osc.freq\nwire keys.gate env.gate\n"
     "wire osc.out vca.a\nwire env.out vca.b\nwire vca.out out.left\n") == "");
@@ -418,7 +418,7 @@ static void testNotes(const std::string& AModules, const std::string& AExamples)
   // the example. with an echo after the voices, it is still heard when they have ended
 
   Player q;
-  q.library.loadDirectory(AModules);
+  q.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   q.load(AExamples + "/instruments/synth.graph");
   q.setKnobs();
   q.engine.activate(48000.0f);
@@ -450,7 +450,7 @@ static void testNotes(const std::string& AModules, const std::string& AExamples)
 
 static void testContainer(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   SMIE_Module as_signal;
   CHECK(as_signal.parse("as_signal.mod","module as_signal\nin param x\nout signal out\nsample:\n  out = x;\n") == "");
   CHECK(p.library.add(as_signal) == "");
@@ -485,7 +485,7 @@ static void testContainer(const std::string& AModules) {
 
 static void testMeters(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   float left[64], right[64];
   auto play = [&](int blocks, float level) {
     for (int b=0; b<blocks; b++) {
@@ -580,7 +580,7 @@ static void testGfxUnit(const std::string& AModules) {
   CHECK(mkdtemp(temp) != nullptr);
   const std::string ATemp = temp;
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   p.engine.activate(48000.0f);
   float left[64], right[64];
   auto draw = [&](const char* AName, float ATime, float AWidth=320.0f) {
@@ -648,7 +648,7 @@ static void testGfxUnit(const std::string& AModules) {
 
 static void testGfx(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   float left[64], right[64];
   int time = 0;
   auto play = [&](int blocks, float level) {
@@ -745,7 +745,7 @@ static void testGfx(const std::string& AModules) {
 
 static void testSignalToParam(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   float left[64], right[64];
   auto play = [&](int blocks, float level) {
     for (int b=0; b<blocks; b++) {
@@ -831,7 +831,7 @@ static void testSignalToParam(const std::string& AModules) {
 
 static void testNoteKnobs(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   SMIE_Module pick;
   CHECK(pick.parse("pick.mod","module pick\nin param freq\nin param gate\nin param line = 2 min 0 max 4\nin param curve = 100 min 10 max 1000 scale log\nin param from = 0\nout signal low\nout signal high\nsample:\n"
     "float x = (line + curve * 0.001f + from) * gate; low = (freq < 300.0f) ? x : 0.0f; high = (freq < 300.0f) ? 0.0f : x;\n") == "");
@@ -981,7 +981,7 @@ static void testNoteKnobs(const std::string& AModules) {
 
 static void testMono(const std::string& AModules) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   SMIE_Module meter;
   CHECK(meter.parse("heard.mod","module heard\nin signal freq\nin signal gate\nout signal pitch\nout signal age\nstate:\nfloat age;\nsample:\n"
     "pitch = freq * 0.001f; s.age += 1.0f / sr; age = s.age * gate;\n") == "");
@@ -1122,7 +1122,7 @@ static void testMono(const std::string& AModules) {
 
 static void testThreads(const std::string& AModules, const std::string& AExamples) {
   Player p;
-  p.library.loadDirectory(AModules);
+  p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
   p.load(AExamples + "/other/drone.graph");
   p.setKnobs();
   p.engine.activate(48000.0f);
@@ -1192,7 +1192,7 @@ static void testLibrary(const char* AModules, const char* ALibrary) {
   std::string text;
   {
     Player p;
-    p.library.loadDirectory(AModules);
+    p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" });
     CHECK(p.library.loadDirectory(ALibrary).empty());
     p.load(std::string(ALibrary) + "/library.graph");
     p.setKnobs();
@@ -1274,7 +1274,7 @@ static void testExpression(const std::string& AModules, const std::string& AExam
     std::vector<float> sound[2];
     for (int wheel=0; wheel<2; wheel++) {
       Player p;
-      CHECK(p.library.loadDirectory(AModules).empty());
+      CHECK(p.library.loadPlaces({ AModules },{ std::string(AModules) + "/../units" }).empty());
       p.library.sound_folders = { AExamples + "/../sounds" };
       p.load(AExamples + "/instruments/" + name + ".graph");
       CHECK(p.graph.findNode("expression") >= 0);

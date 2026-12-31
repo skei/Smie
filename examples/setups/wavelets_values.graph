@@ -1,0 +1,33 @@
+smie-graph 17
+
+# how loud each octave of a sound is, as a row of nine values, with the lowest first
+
+plugin name        "Setup wavelets values"
+plugin id          "audio.skei.smie.setup.wavelets_values"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelets values"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_wavelets to_wavelets 10 80
+node wavelets_values wavelets_values 10 180
+show wavelets_values
+node noise noise 120 0
+node two to_wavelets 150 80
+node wavelets_loud wavelets_loud 70 450
+node from_wavelets from_wavelets 70 550
+node audio_out audio_out 50 650
+
+wire audio_in.left to_wavelets.in
+wire to_wavelets.out wavelets_values.in
+wire noise.out two.in
+wire two.out wavelets_loud.in
+wire wavelets_values.out wavelets_loud.loud
+wire wavelets_loud.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+
+knob wavelets_values.gain "Gain"
+knob wavelets_values.tilt "Tilt"
+knob wavelets_values.fall "Fall"

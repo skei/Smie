@@ -14,7 +14,7 @@ What comes out is an ordinary signal, so all of them can go anywhere: into a sig
 @setup notes.gate > envelope.gate; notes.freq > saw.freq; saw.out > multiply.a; envelope.out > multiply.b; envelope.out > chart.in; multiply.out > gain.in; gain.out > audio_out.left
 @set envelope.attack=0.1 envelope.decay=0.4 envelope.sustain=0.4 envelope.release=0.6 gain.gain=0.3
 @set chart.time=2
-Goes up when the gate opens, down to the sustain level, and to 0 when the gate closes. `attack`, `decay` and `release` are times, and `sustain` is a level. This has been the shape of most notes in most synths since 1965.
+Goes up when the gate opens, down to the sustain level, and to 0 when the gate closes. `attack`, `decay` and `release` are times, and `sustain` is a level. This has been the shape of most notes in most synths since 1965. Drag the corners in the picture, or turn the knobs.
 
 **Shapes to know**
 
@@ -39,6 +39,20 @@ Goes up when the gate opens, down to the sustain level, and to 0 when the gate c
 An envelope like in old synths. It begins fast and slows down on the way up too, because it is a capacitor that is filled, or behaves like one. So with the same attack it feels quicker than `envelope`.
 
 With `loop` on it starts again and again while the key is down, and `sustain` is where it turns. Slowly it is an lfo with a shape you have made yourself, and with everything at 0.001 it is an oscillator.
+@more adsr
+
+## bent_envelope
+@setup notes.gate > bent_envelope.gate; notes.freq > saw.freq; saw.out > multiply.a; bent_envelope.out > multiply.b; bent_envelope.out > chart.in; multiply.out > gain.in; gain.out > audio_out.left
+@set bent_envelope.attack=0.3 bent_envelope.hold=0.1 bent_envelope.decay=0.6 bent_envelope.sustain=0.4 bent_envelope.release=0.8 bent_envelope.bend_attack=0.5 gain.gain=0.3
+@set chart.time=2
+An envelope that you draw. Drag the corners for the times and the level, and drag the *lines* to bend them. Up slowly and then fast is a sound that rushes towards you, and up fast and then slowly is a bow on a string.
+
+**What is different from `envelope`**
+
+- `hold`: it stays at the top for a while. A kick drum with 20 ms of it is much heavier.
+- `bend_attack`, `bend_decay` and `bend_release`: 0 is a straight line, below 0 begins fast, and above 0 begins slowly.
+- `high` is what the top is. With 24 it goes straight into `semitones`, and with 5000 into a cutoff.
+- When you let go, it takes `release` to get to 0, and not a little less or more.
 @more adsr
 
 ## lfo
@@ -70,6 +84,20 @@ A little of it, on the pitch or on a filter, is what makes something sound playe
 
 - In voices, every note begins with the same series. So a sequence sounds the same each time you play it, and an export sounds the same as Smie. To make the notes different from each other, use what is different: the key, or the velocity.
 @more randomlink
+
+## bars
+@setup bars.out > ladder.mod; audio_in.left > ladder.in; ladder.out > audio_out.left
+@set bars.high=4000 bars.glide=20 ladder.cutoff=300 ladder.resonance=0.5
+A row of bars that you draw, and the sound goes through them in time with the song. Drag across them to draw many with one stroke. `low` and `high` are what the bottom and the top mean, so it can go straight into a cutoff in Hz or a pitch in semitones (with `whole` on).
+
+**Try this**
+
+- `soft` at 1: no steps, but a line from bar to bar. An lfo with exactly the shape you want.
+- `glide` at 0 for things that should jump, and 20 to 50 ms for a filter.
+- 16 steps in one of them and 12 in another, on different things: they meet again after three bars.
+- `follow` on *place*: then it is a table. A knob, an `xy_pad` or the key you hold looks up a value in it.
+- `gate` opens at every bar that isn't at the bottom. With `out` to `in_key` it is a sequencer.
+- `row` is all of the bars at once, in a yellow wire. To `loud` on `overtones` they are a sound, and `values_at` can read them as fast as you like.
 
 ## steps
 @setup clock.gate > steps.clock; steps.exact > scale.in; scale.out > transpose.semitones; transpose.out > saw.freq; saw.out > gain.in; gain.out > audio_out.left

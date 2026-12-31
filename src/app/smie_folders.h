@@ -45,6 +45,7 @@
 #include <filesystem>
 #include <map>
 #include <set>
+#include "core/smie_file_tree.h"
 #include "core/smie_own_host.h"
 #include "core/smie_config.h"
 
@@ -105,7 +106,7 @@ public:
 
   SMIE_Folders(const std::string& AHome="") {
     MHome = AHome;
-    for (const char* name : { "modules", "containers", "graphs", "themes", "sounds", "pictures", "export" }) MPaths[name] = AHome + "/" + name;
+    for (const char* name : { "modules", "units", "containers", "graphs", "themes", "sounds", "pictures", "export" }) MPaths[name] = AHome + "/" + name;
     std::string user = getUserHome();
     MPaths["clap"] = user.empty() ? "" : user + "/.clap";      // empty: there is nowhere to put it
     MPaths["vst3"] = user.empty() ? "" : user + "/.vst3";
@@ -176,30 +177,30 @@ public:
     return all[0] + "/" + AFile;
   }
 
+  // modules/ for a module, and units/ for a unit, if the file is in any of the places for them. else empty
+
+  std::string findKind(const std::string& APath) const {
+    std::string type = std::filesystem::path(APath).extension().string();
+    if ((type != ".mod") && (type != ".h")) return "";
+    if ((type == ".h") && (findPlace("units",APath,true) >= 0)) return "units";
+    return (findPlace("modules",APath,true) >= 0) ? "modules" : "";
+  }
+
   // is it in AFolder, in any of the places? returns the number of the place, 0 = yours, or -1.
-  // AFoldersToo: also in a folder there, like examples/effects
+  // AFoldersToo: also in a folder there, like examples/effects, or in a folder in that one
 
   int findPlace(const std::string& AFolder, const std::string& APath, bool AFoldersToo=false) const {
     SMIE_Strings all = getAll(AFolder);
-    std::filesystem::path parent = std::filesystem::path(APath).parent_path();
-    for (size_t i=0; i<all.size(); i++) if (isSame(all[i],parent.string()) || (AFoldersToo && isSame(all[i],parent.parent_path().string()))) return (int)i;
-    return -1;
-  }
-
-  // the folders in AFolder, from all the places
-
-  SMIE_Strings listFolders(const std::string& AFolder) const {
-    std::set<std::string> names;
-    for (const std::string& path : getAll(AFolder)) {
-      std::error_code ec;
-      std::filesystem::directory_iterator it(path,ec);
-      for (; !ec && (it != std::filesystem::directory_iterator()); it.increment(ec)) {
-        std::string name = it->path().filename().string();
-        std::error_code other;
-        if ((name[0] != '.') && it->is_directory(other)) names.insert(name);
+    if (AFoldersToo) for (size_t i=0; i<all.size(); i++) if (APath.compare(0,all[i].size() + 1,all[i] + "/") == 0) return (int)i;     // no need to look at the disk
+    for (size_t i=0; i<all.size(); i++) {
+      std::filesystem::path parent = std::filesystem::path(APath).parent_path();
+      for (int depth=0; !parent.empty(); depth++) {
+        if (isSame(all[i],parent.string())) return (int)i;
+        if (!AFoldersToo || (depth >= SMIE_FILE_TREE_DEPTH) || (parent == parent.parent_path())) break;
+        parent = parent.parent_path();
       }
     }
-    return SMIE_Strings(names.begin(),names.end());
+    return -1;
   }
 
   //----------
@@ -212,6 +213,7 @@ public:
       if (!MPaths.count(item.key)) errors.push_back(AConfig.error(item,"there is no folder called '" + item.key + "'"));
       else if (!item.value.empty()) MPaths[item.key] = expand(item.value);
     }
+    if (isSame(MPaths["units"],MHome + "/units")) MPaths["units"] = isSame(MPaths["modules"],MHome + "/modules") ? MHome + "/units" : MPaths["modules"];     // yours are beside your modules, unless you say something else
     for (const SMIE_ConfigItem& item : AConfig.getSection("export")) {
       if (!MExport.count(item.key)) errors.push_back(AConfig.error(item,"there is no option for the export called '" + item.key + "'"));
       else if ((item.key == "optimize") && !isFlags(item.value)) errors.push_back(AConfig.error(item,"optimize can be like: -O3 -march=x86-64-v3"));

@@ -1,0 +1,57 @@
+smie-graph 17
+
+# a picture as a landscape, and a point that runs around in it, once for each wave
+
+plugin name        "Setup picture land"
+plugin id          "audio.skei.smie.setup.picture_land"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture land"
+plugin type        generator
+
+node notes notes 0 0
+node picture_land picture_land -280 410
+show picture_land
+file picture_land image "coast.png"
+set picture_land.soft 1
+node slow envelope 40 100
+show slow knobs
+set slow.decay 1.2
+set slow.sustain 0.3
+node scale scale 40 260
+show scale knobs
+set scale.to_high 0.2
+node envelope envelope 320 100
+node vca multiply 30 740
+node vca2 multiply 150 740
+node level gain 30 840
+set level.gain 0.3
+node audio_out audio_out 70 940
+node level2 gain 150 840
+set level2.gain 0.3
+
+wire notes.freq picture_land.freq
+wire notes.gate slow.gate
+wire slow.out scale.in
+wire scale.out picture_land.grow
+wire notes.gate envelope.gate
+wire picture_land.left_out vca.a
+wire envelope.out vca.b
+wire picture_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob picture_land.x "X"
+knob picture_land.y "Y"
+knob picture_land.size "Size"
+knob picture_land.narrow "Narrow"
+knob picture_land.turn "Turn"
+knob picture_land.loops "Loops"
+knob picture_land.color "Color"
+knob picture_land.soft "Soft"
+knob picture_land.slide_x "Slide x"
+knob picture_land.slide_y "Slide y"
+knob picture_land.wide "Wide"

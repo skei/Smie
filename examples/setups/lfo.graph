@@ -1,0 +1,36 @@
+smie-graph 17
+
+# slow waves, for modulation
+
+plugin name        "Setup lfo"
+plugin id          "audio.skei.smie.setup.lfo"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: lfo"
+plugin type        generator
+
+node notes notes 0 0
+node transpose transpose 320 150
+node lfo lfo 280 0
+show lfo knobs
+set lfo.rate 5.5
+set lfo.depth 15
+node saw saw 320 260
+node envelope envelope 40 150
+node vca multiply 180 360
+node level gain 180 460
+set level.gain 0.3
+node audio_out audio_out 180 560
+
+wire notes.freq transpose.freq
+wire lfo.out transpose.cents
+wire transpose.out saw.freq
+wire notes.gate envelope.gate
+wire saw.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob lfo.rate "Rate"
+knob lfo.depth "Depth"
+knob lfo.shape "Shape"

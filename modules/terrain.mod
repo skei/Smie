@@ -18,6 +18,7 @@ in signal fm                                                # added to the frequ
 in signal move_x                                            # added to the place, for an lfo or an envelope. it comes in again on the other side
 in signal move_y
 in signal grow                                              # added to the size
+in values path like path                                    # used instead of the loop, if something is connected: draw one in xy_pad
 out signal left_out
 out signal right_out
 size 260 170
@@ -96,6 +97,15 @@ include:
       *x = px * c - py * d;
       *y = px * d + py * c;
     }
+    /* the same, along a path that comes in: 129 places, the last is the first again */
+    static void terrain_follow(const float* path, float phase, float narrow, float c, float d, float* x, float* y) {
+      const float at = phase * 128.0f;
+      const int i = (at < 127.0f) ? (int)at : 127;
+      const float part = at - (float)i;
+      const float px = path[i] + (path[i + 1] - path[i]) * part, py = (1.0f - narrow) * (path[129 + i] + (path[130 + i] - path[129 + i]) * part);
+      *x = px * c - py * d;
+      *y = px * d + py * c;
+    }
     /* a high note can't have many overtones, so its loop is smaller. much: how fast it runs with a radius of 1, in points for each sample */
     static float terrain_radius(float size, float much) {
       const float radius = 0.5f * size * size, x = radius * much * 0.1f;
@@ -143,12 +153,25 @@ state:
     float turn_d;
     int side;
     int started;
+    float path[2 * 129];    // the one that comes in, softer than it was drawn. -1 to 1
+    float want_path[2 * 129];
+    float length;           // how far it is around the path
+    int seen, is_path;
 init:
     s.fall = 1.0f - 6.2831853f * 8.0f / sr;
     s.follow = 1.0f - expf(-1.0f / (0.015f * sr));
     s.level = 1.0f;
     s.turn_c = 1.0f;
 block:
+    if (s.is_path) {
+      float sum = 0.0f;
+      for (int i=0; i<2*129; i++) s.path[i] += (s.want_path[i] - s.path[i]) * 0.1f;            // a point that is dragged doesn't click
+      for (int i=0; i<128; i++) {
+        const float dx = s.path[i + 1] - s.path[i], dy = (1.0f - narrow) * (s.path[130 + i] - s.path[129 + i]);
+        sum += dx * dx + dy * dy;
+      }
+      s.length = sqrtf(128.0f * sum);                         // a long step counts more
+    }
     {                                                       // how much goes up and down along the loop? it is about as loud everywhere
       const float* const lands[4] = { tables.land[0], tables.land[1], tables.land[2], tables.land[3] };
       if (!s.started) s.radius = 0.5f * size * size;
@@ -159,7 +182,8 @@ block:
         float sum = 0.0f, all = 0.0f;
         for (int i=0; i<16; i++) {
           float dx, dy;
-          terrain_orbit((float)i / 16.0f + 0.01f,loops,narrow,s.turn_c,s.turn_d,&dx,&dy);
+          if (s.is_path) terrain_follow(s.path,(float)i / 16.0f + 0.01f,narrow,s.turn_c,s.turn_d,&dx,&dy);
+          else terrain_orbit((float)i / 16.0f + 0.01f,loops,narrow,s.turn_c,s.turn_d,&dx,&dy);
           const float height = terrain_height(lands,land,s.level,px + dx * s.radius,py + dy * s.radius);
           sum += height;
           all += height * height;
@@ -172,13 +196,31 @@ block:
 sample:
     const float* const lands[4] = { tables.land[0], tables.land[1], tables.land[2], tables.land[3] };
     const float step = fminf(fmaxf((freq + fm) / sr,-0.45f),0.45f);
-    const float big = fminf(fmaxf(size + grow,0.0f),1.0f), much = 6.2831853f * fabsf(step) * sqrtf(1.0f + loops * loops * (1.0f - narrow) * (1.0f - narrow)) * (float)terrain_size;
+    const float big = fminf(fmaxf(size + grow,0.0f),1.0f), around = s.is_path ? s.length : 6.2831853f * sqrtf(1.0f + loops * loops * (1.0f - narrow) * (1.0f - narrow));
+    const float much = fabsf(step) * around * (float)terrain_size;
     s.much = s.started ? s.much + s.follow * (much - s.much) : much;                        // a pitch that jumps doesn't make the loop jump
     const float radius = terrain_radius(big,s.much), speed = radius * s.much;                  // points in each sample
     const float level = fminf(fmaxf(log2f(speed * 1.2f + 1e-9f),0.0f),(float)(terrain_levels - 1));
     float dx, dy, sound[2];
     if (turn != s.turn) { s.turn = turn; s.turn_c = cosf(6.2831853f * turn); s.turn_d = sinf(6.2831853f * turn); }
-    terrain_orbit(s.phase,loops,narrow,s.turn_c,s.turn_d,&dx,&dy);
+    if (values_is_new(path,&s.seen)) {
+      const int was_path = s.is_path;
+      s.is_path = path && (path->rows > 1);
+      for (int row=0; s.is_path && (row<2); row++) {
+        float* to = s.want_path + 129 * row;
+        for (int i=0; i<128; i++) {                           // the same number of places, however many there are in what comes in
+          const float place = (float)i / 128.0f * (float)path->size;
+          const int j = (int)place, k = (j + 1 < path->size) ? j + 1 : 0;
+          const float* from = path->now + row * path->size;
+          to[i] = 2.0f * values_limit(from[j] + (from[k] - from[j]) * (place - (float)j)) - 1.0f;
+          if (row) to[i] = -to[i];                            // up in the pad is to the back in the picture
+        }
+        to[128] = to[0];
+      }
+      if (s.is_path && !was_path) memcpy(s.path,s.want_path,sizeof(s.path));
+    }
+    if (s.is_path) terrain_follow(s.path,s.phase,narrow,s.turn_c,s.turn_d,&dx,&dy);
+    else terrain_orbit(s.phase,loops,narrow,s.turn_c,s.turn_d,&dx,&dy);
     s.seen_x = fminf(fmaxf(move_x,-1000.0f),1000.0f);
     s.seen_y = fminf(fmaxf(move_y,-1000.0f),1000.0f);
     s.seen_size = grow;
@@ -227,7 +269,8 @@ gfx:
       gfx_begin();
       for (int i=0; i<=160; i++) {
         float dx, dy;
-        terrain_orbit((float)i / 160.0f,loops,narrow,turn_c,turn_d,&dx,&dy);
+        if (s.is_path) terrain_follow(s.path,(float)i / 160.0f,narrow,turn_c,turn_d,&dx,&dy);
+        else terrain_orbit((float)i / 160.0f,loops,narrow,turn_c,turn_d,&dx,&dy);
         float px = mx + dx * radius, py = my + dy * radius;
         px -= floorf(px);
         py -= floorf(py);

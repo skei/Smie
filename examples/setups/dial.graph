@@ -1,0 +1,23 @@
+smie-graph 17
+
+# a knob that draws itself
+
+plugin name        "Setup dial"
+plugin id          "audio.skei.smie.setup.dial"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: dial"
+plugin type        effect
+
+node dial dial 0 0
+show dial
+set dial.value 0.6
+node gain gain 50 230
+node audio_in audio_in 120 0
+node audio_out audio_out 50 330
+
+wire dial.out gain.gain
+wire audio_in.left gain.in
+wire gain.out audio_out.left
+
+knob dial.value "Value"

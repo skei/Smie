@@ -1,0 +1,19 @@
+smie-graph 17
+
+# shows what is in a wire with values
+
+plugin name        "Setup values show"
+plugin id          "audio.skei.smie.setup.values_show"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values show"
+plugin type        generator
+
+node curve_points curve_points 0 0
+show curve_points picture
+node values_show values_show 40 260
+show values_show
+
+wire curve_points.curve values_show.in
+
+knob values_show.text "Text"

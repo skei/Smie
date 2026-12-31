@@ -8,13 +8,16 @@ work = tempfile.mkdtemp()
 texts = glob.glob(HERE + "/units/*.md") + glob.glob(HERE + "/chapters/*.md") + glob.glob(HERE + "/modules/*.md") + [HOME + "/docs/modules.md"]
 bad = count = 0
 for path in sorted(texts):
-    for m in re.finditer(r"^```[^\n]*\n(.*?)^```", open(path, encoding="utf-8").read(), re.M | re.S):
+    blocks = list(re.finditer(r"^```[^\n]*\n(.*?)^```", open(path, encoding="utf-8").read(), re.M | re.S))
+    units = [m.group(1) for m in blocks if m.group(1).startswith("// wire:")]        # a unit in the same text, with wires of its own
+    for m in blocks:
         code = m.group(1)
         name = re.search(r"^module (\w+)", code, re.M)
         if not name: continue
         name = name.group(1); count += 1
         folder = os.path.join(work, name); os.makedirs(folder, exist_ok=True)
         open(folder + "/" + name + ".mod", "w").write(code)
+        for i, unit in enumerate(units): open("%s/unit_%i.h" % (folder, i), "w").write(unit)
         ins = [x for x in re.findall(r"^in\s+signal (\w+)", code, re.M) if x not in ("freq", "gate")][:1]
         outs = re.findall(r"^out\s+signal (\w+)", code, re.M)[:1]
         spectrum = re.search(r"^in\s+spectrum", code, re.M)

@@ -1,0 +1,144 @@
+smie-graph 17
+
+# drums, bells and things that fall down the stairs: two sines that fall and fade out, each in its own time. bend sends the first one into the pitch of
+# the second, and ring multiplies them. with noise on top it is most of what old drum machines were made of. low keys are drums, and high keys are metal.
+# after Tor-Helge Skei's script syn_perc (2009)
+
+plugin name        "Smie Clang"
+plugin id          "audio.skei.smie.clang"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      8
+
+node keys notes 300 0
+node ratio multiply 0 160
+node how_far knob -180 60
+set how_far.value 0.281
+set how_far.low 0.25
+set how_far.high 8
+node first_fall envelope -180 260
+set first_fall.attack 0.001
+set first_fall.decay 0.06
+set first_fall.sustain 0
+set first_fall.release 0.06
+node first_drop amount -180 400
+set first_drop.amount 400
+node first sine 0 540
+node first_env envelope 180 400
+set first_env.attack 0.001
+set first_env.decay 0.25
+set first_env.sustain 0
+set first_env.release 0.25
+node first_level multiply 60 660
+node bend amount 60 780
+set bend.amount 250
+node second_fall envelope 420 260
+set second_fall.attack 0.001
+set second_fall.decay 0.05
+set second_fall.sustain 0
+set second_fall.release 0.05
+node second_drop amount 420 400
+set second_drop.amount 200
+node both_fm add 300 860
+node second sine 300 960
+node second_env envelope 560 400
+set second_env.attack 0.001
+set second_env.decay 0.45
+set second_env.sustain 0
+set second_env.release 0.45
+node second_level multiply 380 1080
+node ring multiply 160 1080
+node ring_much gain 160 1180
+set ring_much.gain 0
+node hiss noise 760 540
+node hiss_high filter 760 620
+set hiss_high.cutoff 3000
+node hiss_env envelope 760 400
+set hiss_env.attack 0.001
+set hiss_env.decay 0.07
+set hiss_env.sustain 0
+set hiss_env.release 0.07
+node hiss_level multiply 760 780
+node hiss_much gain 760 880
+set hiss_much.gain 0.35
+node all mix 380 1300
+node dirt drive 380 1400
+set dirt.drive 1.5
+node hard multiply 380 1500
+node volume volume 380 1620
+set volume.level 0
+node out audio_out 380 1740
+
+wire keys.freq ratio.a
+wire how_far.out ratio.b
+wire ratio.out first.freq
+wire keys.gate first_fall.gate
+wire first_fall.out first_drop.in
+wire first_drop.out first.fm
+wire keys.gate first_env.gate
+wire first.out first_level.a
+wire first_env.out first_level.b
+wire first_level.out bend.in
+wire keys.gate second_fall.gate
+wire second_fall.out second_drop.in
+wire bend.out both_fm.a
+wire second_drop.out both_fm.b
+wire keys.freq second.freq
+wire both_fm.out second.fm
+wire keys.gate second_env.gate
+wire second.out second_level.a
+wire second_env.out second_level.b
+wire first_level.out ring.a
+wire second_level.out ring.b
+wire ring.out ring_much.in
+wire hiss.out hiss_high.in
+wire keys.gate hiss_env.gate
+wire hiss_high.high hiss_level.a
+wire hiss_env.out hiss_level.b
+wire hiss_level.out hiss_much.in
+wire second_level.out all.a
+wire ring_much.out all.b
+wire hiss_much.out all.c
+wire all.out dirt.in
+wire dirt.out hard.a
+wire keys.velocity hard.b
+wire hard.out volume.left
+wire hard.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob how_far.value "Ratio"
+knob first_env.decay "First length"
+knob first_drop.amount "First falls" range 0 3000
+knob first_fall.decay "How fast"
+knob bend.amount "Bend" range 0 4000
+knob ring_much.gain "Ring"
+knob second_env.decay "Length"
+knob second_drop.amount "Falls" range 0 3000
+knob second_fall.decay "How fast 2"
+knob hiss_much.gain "Noise"
+knob hiss_env.decay "Noise length"
+knob hiss_high.cutoff "Noise from"
+knob dirt.drive "Dirt" range 1 20
+knob volume.level "Volume"
+
+front size 720 270
+front text "Smie Clang" 20 8 300 34 24
+front text "two sines that fall and fade out. bend: the first one shakes the second. ring: they are multiplied" 21 43 680 18 12
+front knob how_far.value 29 74 80 82
+front knob first_env.decay 126 74 80 82
+front knob first_drop.amount 223 74 80 82
+front knob first_fall.decay 320 74 80 82
+front knob bend.amount 417 74 80 82
+front knob ring_much.gain 514 74 80 82
+front knob volume.level 611 74 80 82
+front knob second_env.decay 29 166 80 82
+front knob second_drop.amount 126 166 80 82
+front knob second_fall.decay 223 166 80 82
+front knob hiss_much.gain 320 166 80 82
+front knob hiss_env.decay 417 166 80 82
+front knob hiss_high.cutoff 514 166 80 82
+front knob dirt.drive 611 166 80 82

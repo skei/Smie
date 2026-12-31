@@ -1,0 +1,32 @@
+smie-graph 17
+
+# more outputs from the plugin, so the DAW can treat them separately, like one for each drum
+
+plugin name        "Setup extra out"
+plugin id          "audio.skei.smie.setup.extra_out"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: extra out"
+plugin type        generator
+
+node kick notes 0 0
+node drum envelope 40 150
+node kick_vca multiply 160 300
+node body sine 280 0
+show body knobs
+set body.freq 60
+node extra_out extra_out 160 400
+show extra_out knobs
+node quiet gain 320 150
+show quiet knobs
+set quiet.gain 0.1
+node audio_out audio_out 320 300
+
+wire kick.gate drum.gate
+wire drum.out kick_vca.a
+wire body.out kick_vca.b
+wire kick_vca.out extra_out.left
+wire body.out quiet.in
+wire quiet.out audio_out.left
+
+knob extra_out.number "Number"

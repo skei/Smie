@@ -1,0 +1,46 @@
+smie-graph 17
+
+# two values on wires become one
+
+plugin name        "Setup values mix"
+plugin id          "audio.skei.smie.setup.values_mix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values mix"
+plugin type        generator
+
+node one bars 530 150
+show one picture
+node values_mix values_mix 560 380
+show values_mix
+node two bars 980 150
+show two picture
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.2
+set lfo.depth 0.5
+node offset add 10 150
+show offset knobs
+set offset.b 0.5
+node overtones overtones 280 650
+show overtones picture
+node notes notes 210 0
+node envelope envelope 250 150
+node vca multiply 260 870
+node level gain 260 970
+set level.gain 0.3
+node audio_out audio_out 260 1070
+
+wire one.row values_mix.a
+wire two.row values_mix.b
+wire lfo.out offset.a
+wire offset.out values_mix.mix
+wire values_mix.out overtones.loud
+wire notes.freq overtones.freq
+wire notes.gate envelope.gate
+wire overtones.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob values_mix.how "How"

@@ -1,0 +1,48 @@
+smie-graph 17
+
+# partials light up by chance and fade away again, like rain on something that rings
+
+plugin name        "Setup partials drops"
+plugin id          "audio.skei.smie.setup.partials_drops"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials drops"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.kind 5
+set partials.spacing 0.6
+node partials_drops partials_drops 0 360
+show partials_drops
+set partials_drops.often 15
+node partials_sound partials_sound 0 610
+node envelope envelope 500 100
+node vca multiply 250 710
+node vca2 multiply 370 710
+node level gain 250 810
+set level.gain 0.3
+node audio_out audio_out 290 910
+node level2 gain 370 810
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_drops.in
+wire partials_drops.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_drops.often "Often"
+knob partials_drops.fall "Fall"
+knob partials_drops.floor "Floor"
+knob partials_drops.reach "Reach"
+knob partials_drops.low "Low"
+knob partials_drops.even "Even"

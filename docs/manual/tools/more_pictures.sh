@@ -15,8 +15,8 @@ lists() {     # files, theme, frames
 take() { for list in /tmp/smie_more_lists/*; do python3 tools/make_pictures.py "$1" $(cat $list) | grep -v "Warning\|Errors from\|XF86" & sleep 1; done; wait; }
 for what in ${@:-front graph recipes}; do
   case $what in
-    front)   lists "$(ls ../../examples/*/*.graph)" dark 100;  PANEL=front ENDING=_front take pictures/examples;;
-    graph)   lists "$(ls ../../examples/*/*.graph)" light 60; ENDING=_graph take pictures/examples;;
-    recipes) lists "$(ls recipes/*.graph)" light 60;          take pictures/recipes;;
+    front)   lists "$(ls ../../examples/{instruments,effects,other}/*.graph)" dark 100;  PANEL=front ENDING=_front take pictures/examples;;
+    graph)   lists "$(ls ../../examples/{instruments,effects,other}/*.graph)" light 60; ENDING=_graph take pictures/examples;;
+    recipes) lists "$(ls ../../examples/recipes/*.graph)" light 60;          take pictures/recipes;;
   esac
 done

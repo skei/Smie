@@ -1,0 +1,30 @@
+smie-graph 17
+
+# a compressor for each part of the sound, from low to high
+
+plugin name        "Setup band compressor"
+plugin id          "audio.skei.smie.setup.band_compressor"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: band compressor"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node band_compressor band_compressor 0 80
+show band_compressor
+values band_compressor bands 4
+values band_compressor edges 0.25 0.5 0.8
+values band_compressor threshold -30 -24 -20 -26
+node audio_out audio_out 30 440
+
+wire audio_in.left band_compressor.left
+wire audio_in.right band_compressor.right
+wire band_compressor.left_out audio_out.left
+wire band_compressor.right_out audio_out.right
+
+knob band_compressor.down "Down"
+knob band_compressor.up "Up"
+knob band_compressor.time "Time"
+knob band_compressor.automatic "Automatic"
+knob band_compressor.output "Output"
+knob band_compressor.mix "Mix"

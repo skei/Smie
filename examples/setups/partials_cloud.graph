@@ -1,0 +1,46 @@
+smie-graph 17
+
+# makes several of each partial, a little out of tune with each other, like many who play the same
+
+plugin name        "Setup partials cloud"
+plugin id          "audio.skei.smie.setup.partials_cloud"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials cloud"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials picture
+node partials_cloud partials_cloud 0 300
+show partials_cloud
+set partials_cloud.voices 5
+set partials_cloud.apart 15
+node partials_sound partials_sound 0 550
+show partials_sound knobs
+set partials_sound.wide 1
+node envelope envelope 410 100
+node vca multiply 200 700
+node vca2 multiply 320 700
+node level gain 200 800
+set level.gain 0.3
+node audio_out audio_out 240 900
+node level2 gain 320 800
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_cloud.in
+wire partials_cloud.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_cloud.voices "Voices"
+knob partials_cloud.apart "Apart"
+knob partials_cloud.grow "Grow"

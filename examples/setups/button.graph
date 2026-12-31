@@ -1,0 +1,22 @@
+smie-graph 17
+
+# 1 while it is held down, then 0
+
+plugin name        "Setup button"
+plugin id          "audio.skei.smie.setup.button"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: button"
+plugin type        effect
+
+node button button 0 0
+show button knobs
+node stutter stutter -50 150
+node audio_in audio_in 120 0
+node audio_out audio_out -20 260
+
+wire button.out stutter.now
+wire audio_in.left stutter.left
+wire audio_in.right stutter.right
+wire stutter.left_out audio_out.left
+wire stutter.right_out audio_out.right

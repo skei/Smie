@@ -1,0 +1,33 @@
+smie-graph 17
+
+# a line from -1 to 1
+
+plugin name        "Setup shape saw"
+plugin id          "audio.skei.smie.setup.shape_saw"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: shape saw"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node shape_saw shape_saw 0 210
+show shape_saw knobs
+node polyblep polyblep -20 310
+node envelope envelope 150 100
+node vca multiply 60 410
+node level gain 60 510
+set level.gain 0.3
+node audio_out audio_out 60 610
+
+wire notes.freq phasor.freq
+wire phasor.phase shape_saw.phase
+wire shape_saw.out polyblep.in
+wire phasor.phase polyblep.phase
+wire phasor.step polyblep.step
+wire notes.gate envelope.gate
+wire polyblep.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

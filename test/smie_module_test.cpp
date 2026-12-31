@@ -54,7 +54,10 @@ struct Player {
     engine.reset();
   }
 
-  void set(const std::string& AName, float AValue) { values[AName]->store(AValue); }
+  void set(const std::string& AName, float AValue) {
+    if (values[AName]) values[AName]->store(AValue);
+    else { printf("there is no %s\n",AName.c_str()); failed++; }
+  }
 
   // the sound is kept in left and right
 
@@ -1466,6 +1469,239 @@ static void testSpectrum() {
 
 //----------
 
+// the modules that change a spectrum: tones, contrast, robot, whisper, slow, pick, paint, echo and tune
+
+static void testSpectral() {
+  const std::string begin = "node t to_spectrum 0 0\nnode f from_spectrum 0 0\nwire in.left t.in\nwire f.out out.left\n";
+  auto one = [&](const std::string& AText, const char* AIn, const char* AOut) { return begin + "node x " + AText + "\nwire t.out x." + AIn + "\nwire x." + AOut + " f.in\n"; };
+  auto noise = [](int) { return 0.5f * ((float)rand() / RAND_MAX * 2.0f - 1.0f); };
+  const double level = 0.5 / sqrt(2.0), noisy = 0.5 / sqrt(3.0);
+  auto late = [](const Player& A) { return Sound(A.left.begin() + 24000,A.left.end()); };
+
+  // those that can do nothing: the same sound, 0.05 s later
+
+  for (const char* text : { "spectrum_contrast 0 0\nset x.contrast 1|in|out", "spectrum_robot 0 0\nset x.mix 0|in|out", "spectrum_whisper 0 0\nset x.amount 0|in|out",
+      "spectrum_slow 0 0\nset x.fall 0|in|out", "spectrum_pick 0 0|a|out", "spectrum_paint 0 0|left|left_out", "spectrum_paint 0 0|right|right_out",
+      "spectrum_echo 0 0\nset x.mix 0|left|left_out", "spectrum_tune 0 0\nset x.amount 0|right|right_out",
+      "spectrum_pieces 0 0\nset x.mix 0|left|left_out", "spectrum_swap 0 0\nset x.mix 0|right|right_out", "spectrum_swap 0 0\nset x.balance 0\nvalues x made 1|left|left_out" }) {
+    std::string line = text;
+    const size_t b = line.rfind('|'), a = line.rfind('|',b - 1);
+    for (float rate : { 44100.0f, 192000.0f }) {
+      Player p(one(line.substr(0,a),line.substr(a + 1,b - a - 1).c_str(),line.substr(b + 1).c_str()),rate);
+      Sound in((size_t)rate);
+      for (float& x : in) x = noise(0);
+      p.play((int)rate,[&](int i) { return in[i]; });
+      const int wait = (int)(0.05f * rate);
+      float worst = 0.0f;
+      for (size_t i=wait*3; i<in.size(); i++) worst = fmaxf(worst,fabsf(p.left[i] - in[i - wait]));
+      if (worst > 0.001f) printf("%s: %f\n",text,worst);
+      CHECK(worst < 0.001f);
+    }
+  }
+
+  // tones and noise go different ways, and together they are what came in
+
+  auto both = [&](int i) { return sine(1000.0,0.2)(i) + 0.2f * noise(i); };
+  Player tones(one("spectrum_tones 0 0","in","tones")), rest(one("spectrum_tones 0 0","in","rest"));
+  tones.play(96000,both);
+  rest.play(96000,both);
+  const double sung = partial(late(tones),1000.0), left = partial(late(rest),1000.0);
+  const double hiss = 0.1 / sqrt(3.0);
+  const double other = sqrt(fmax(pow(loudness(late(tones)),2.0) - sung * sung * 0.5,0.0));
+  printf("tones: %.1f dB of the tone, and %.1f dB of the noise. the rest: %.1f dB of the tone, %.1f dB in all\n",dB(sung / 0.2),dB(other / hiss),dB(left / 0.2),dB(loudness(late(rest)) / hiss));
+  CHECK((dB(sung / 0.2) > -1.0) && (dB(left / 0.2) < -20.0) && (dB(other / hiss) < -12.0) && isNear(dB(loudness(late(rest)) / hiss),0.0,1.0));
+
+  // contrast: the soft tone is softer, or just as loud, and all of it as loud as before
+
+  for (float contrast : { 0.5f, 2.0f, 3.0f }) {
+    Player p(one("spectrum_contrast 0 0\nset x.contrast " + SMIE_FloatToText(contrast),"in","out"));
+    p.play(96000,[](int i) { return sine(500.0,0.4)(i) + sine(3000.0,0.04)(i); });
+    const double apart = dB(partial(late(p),500.0) / partial(late(p),3000.0));
+    CHECK(isNear(apart,20.0 * contrast,3.0) && isNear(dB(loudness(late(p)) / (0.402 / sqrt(2.0))),0.0,1.5));
+  }
+  Player wall(one("spectrum_contrast 0 0\nset x.contrast 0","in","out"));
+  wall.play(96000);
+  CHECK(loudness(wall.left) == 0.0);
+
+  // the robot has one pitch, also from noise, and is as loud
+
+  for (float freq : { 60.0f, 110.0f, 440.0f }) {
+    Player p(one("spectrum_robot 0 0\nset x.freq " + SMIE_FloatToText(freq),"in","out"));
+    p.play(96000,noise);
+    const double loud = loudness(late(p));
+    double on = 0.0, off = 0.0;
+    for (int k=1; k<8; k++) { on += pow(partial(late(p),freq * k),2.0); off += pow(partial(late(p),freq * (k + 0.5)),2.0); }
+    if ((on < 20.0 * off) || !isNear(dB(loud / noisy),0.0,1.5)) printf("robot at %.0f: on %f, off %f, %.1f dB\n",freq,on,off,dB(loud / noisy));
+    CHECK((on > 20.0 * off) && isNear(dB(loud / noisy),0.0,1.5));
+  }
+
+  // a whisper has no tone, and is as loud
+
+  for (float amount : { 0.5f, 1.0f }) {
+    Player p(one("spectrum_whisper 0 0\nset x.amount " + SMIE_FloatToText(amount),"in","out"));
+    p.play(192000,sine(1000.0));
+    CHECK(isNear(dB(loudness(late(p)) / level),0.0,1.5));
+    if (amount == 1.0f) CHECK(partial(late(p),1000.0) < 0.1);
+    else CHECK(partial(late(p),1000.0) > 0.25);
+  }
+
+  // slow: it rings on with the same pitch, 60 dB in the time, and it takes the time to come
+
+  Player slow(one("spectrum_slow 0 0\nset x.fall 2","in","out"));
+  slow.play(48000,sine(987.0));
+  const double before = loudness(late(slow));
+  slow.play(96000);
+  const Sound ring(slow.left.begin() + 24000,slow.left.begin() + 48000);
+  CHECK(isNear(dB(before / level),0.0,0.5) && isNear(pitch(ring),987.0,3.0));
+  CHECK(isNear(dB(loudness(slow.left,72000 - 4800,72000 + 4800) / loudness(slow.left,24000 - 4800,24000 + 4800)),-30.0,3.0));
+  Player rise(one("spectrum_slow 0 0\nset x.rise 1","in","out"));
+  rise.play(96000,sine(987.0));
+  CHECK((loudness(rise.left,2400,7200) < 0.3 * level) && isNear(dB(loudness(rise.left,72000) / level),0.0,1.0));
+
+  // pick: the louder one, the softer one, or without
+
+  for (int kind=0; kind<3; kind++) {
+    Player p(begin + "node o sine 0 0\nset o.freq 3000\nnode n sine 0 0\nset n.freq 1000\nnode m mix 0 0\nwire o.out m.a\nwire n.out m.b\nnode u to_spectrum 0 0\nwire m.out u.in\nnode x spectrum_pick 0 0\nset x.level -20\nset x.kind "
+      + std::to_string(kind) + "\nwire t.out x.a\nwire u.out x.b\nwire x.out f.in\n");
+    p.play(96000,sine(1000.0,0.5));
+    const double a = partial(late(p),1000.0), b = partial(late(p),3000.0);
+    if (kind == 0) CHECK(isNear(a,0.5,0.02) && (b > 0.02));
+    if (kind == 1) CHECK((a < 0.12) && (a > 0.02) && (b < 0.01));
+    if (kind == 2) CHECK((a < 0.48) && (a > 0.3) && (b < 0.01));
+  }
+
+  // paint: off to the right of the middle, 632 Hz, and slid an octave
+
+  {
+    Player p(one("spectrum_paint 0 0","left","left_out"));
+    p.play(4800,noise);
+    Hand hand(&p,"x",420,150);
+    hand.drag(215,149.9f,419,149.9f);
+    p.play(96000,[](int i) { return sine(300.0,0.3)(i) + sine(900.0,0.3)(i); });
+    CHECK(isNear(partial(late(p),300.0),0.3,0.01) && (partial(late(p),900.0) < 0.001));
+    p.set("x.shift",1.0f);
+    p.play(96000,[](int i) { return sine(300.0,0.3)(i) + sine(900.0,0.3)(i); });
+    CHECK(isNear(partial(late(p),300.0),0.3,0.01) && isNear(partial(late(p),900.0),0.3,0.01));
+    p.set("x.shift",0.0f);
+    p.play(4800,noise);
+    hand.drag(0,10,419,10,true);                              // back on the line
+    p.play(96000,sine(900.0,0.3));
+    CHECK(isNear(partial(late(p),900.0),0.3,0.005));
+  }
+
+  // echo: a click is spread out, low before high, and shift moves each more than the one before
+
+  {
+    Player p(one("spectrum_echo 0 0\nset x.time 1\nset x.feedback 0\nset x.mix 1","left","left_out"));
+    auto tone = [&](double f) { return [f](int i) { return ((i >= 4800) && (i < 9600)) ? sine(f,0.5)(i) : 0.0f; }; };
+    double last = 0.0;
+    for (double f : { 100.0, 1000.0, 8000.0 }) {
+      p.engine.reset();
+      p.play(96000,tone(f));
+      double sum = 0.0, all = 0.0;
+      for (size_t i=0; i<p.left.size(); i++) { sum += (double)i * p.left[i] * p.left[i]; all += p.left[i] * p.left[i]; }
+      const double at = sum / all / 48000.0 - 0.15 - 0.05, want = log10(f / 20.0) / 3.0;
+      if (!isNear(at,want,0.03)) printf("the echo at %.0f Hz comes after %.3f s, and should be %.3f\n",f,at,want);
+      CHECK(isNear(at,want,0.03) && (at > last));
+      last = at;
+    }
+    Player q(one("spectrum_echo 0 0\nset x.time 0.5\nset x.feedback 0.8\nset x.shift 100\nset x.mix 1\nvalues x points 2\nvalues x point_x 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0\nvalues x point_y 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0","left","left_out"));
+    q.play(120000,tone(1000.0));
+    for (int k=1; k<4; k++) {
+      const Sound part(q.left.begin() + 24000 * k + 2400 + 4800,q.left.begin() + 24000 * k + 2400 + 9600);
+      const double got = partial(part,1000.0 + 100.0 * (k - 1)), next = partial(part,1000.0 + 100.0 * k);
+      if ((got < 0.49 * pow(0.7,k - 1)) || (next > 0.01)) printf("echo %i: %.3f and %.3f\n",k,got,next);
+      CHECK((got > 0.49 * pow(0.7,k - 1)) && (next < 0.01));
+    }
+  }
+
+  // pieces: backwards is the last piece in a mirror, again is the last one again, and each octave is for itself
+
+  {
+    auto list = [](const std::string& AKind) { std::string text = "\nvalues x made 1\nvalues x cell"; for (int i=0; i<128; i++) text += " " + ((AKind == "low") ? std::string((i < 64) ? "3" : "0") : ((AKind == "2") && (i % 16 == 0)) ? std::string("0") : AKind); return text; };
+    const int length = 12000, wait = 2400;                    // half a beat is 0.25 s
+    Sound in(length * 12);
+    for (float& x : in) x = noise(0);
+    auto close = [&](const Player& A, int AFrom, std::function<int(int)> AWhere) {        // how much of it is the same, 1 = all
+      double both = 0.0, a = 0.0, b = 0.0;
+      for (int i=AFrom+2000; i<AFrom+length-2000; i++) { const double x = A.left[i + wait], y = in[AWhere(i)]; both += x * y; a += x * x; b += y * y; }
+      return both / sqrt(a * b + 1e-12);
+    };
+    auto best = [&](const Player& A, int AFrom, std::function<int(int)> AWhere) { double most = 0.0; for (int late=-1100; late<=1100; late++) most = fmax(most,close(A,AFrom,[&](int i) { return AWhere(i) + late; })); return most; };
+    Player p(one("spectrum_pieces 0 0" + list("1"),"left","left_out"));
+    p.engine.setSong(120.0f,0.0,true);
+    p.play(length * 11,[&](int i) { return in[i]; });
+    for (int k=4; k<8; k++) CHECK(best(p,length * k,[&](int i) { return 2 * length * k - i; }) > 0.98);
+    Player q(one("spectrum_pieces 0 0" + list("2"),"left","left_out"));
+    q.engine.setSong(120.0f,0.0,true);
+    q.play(length * 11,[&](int i) { return in[i]; });
+    for (int k=1; k<4; k++) CHECK(best(q,length * k,[&](int i) { return i - length * k; }) > 0.98);             // all of them are the first one
+    Player r(one("spectrum_pieces 0 0" + list("low"),"left","left_out"));
+    r.play(96000,sine(440.0));
+    CHECK(loudness(late(r)) < 0.001 * level);
+    r.play(96000,sine(3000.0));
+    CHECK(isNear(dB(loudness(late(r)) / level),0.0,0.1));
+    Hand hand(&r,"x",420,170);
+    hand.click(40,5);                                         // the first step of the highest one: from as it is to backwards
+    CHECK((r.values["x.cell.112"]->load() == 1.0f) && (r.values["x.cell.113"]->load() == 0.0f));
+    hand.twice(10,5);
+    CHECK(r.values["x.made.0"]->load() == 0.0f);
+  }
+
+  // swap: a tone is still a tone, in another octave
+
+  {
+    Player p(one("spectrum_swap 0 0","left","left_out"));
+    p.play(96000,sine(1000.0));
+    CHECK(isNear(pitch(late(p)),500.0,0.5));                  // 800 to 1600 goes one down
+    p.set("x.move",0.5f);
+    p.play(96000,sine(1000.0));
+    CHECK(isNear(pitch(late(p)),707.1,0.7));
+    p.set("x.move",1.0f);
+    Hand hand(&p,"x",420,170);
+    hand.press(420 * 4.5f / 8.0f,160);                        // to where 3.2k is, and that one comes here
+    hand.move(420 * 6.5f / 8.0f,60);
+    hand.release();
+    CHECK((p.values["x.to.4"]->load() == 2.0f) && (p.values["x.to.6"]->load() == -3.0f));
+    p.play(96000,sine(1000.0));
+    CHECK(isNear(pitch(late(p)),4000.0,4.0));
+    hand.twice(100,100);
+    p.play(96000,sine(1000.0));
+    CHECK(isNear(pitch(late(p)),1000.0,0.5) && isNear(dB(loudness(late(p)) / level),0.0,0.5));
+    p.set("x.move",0.0f);
+    float most = 0.0f;
+    srand(3);
+    for (int k=0; k<6; k++) { p.set("x.move",k * 0.2f); p.play(48000,[&](int i) { return (i % 12000 < 2000) ? 2.0f * noise(i) : 0.0f; }); most = fmaxf(most,largest(p.left)); }
+    CHECK(most < 5.0f);
+  }
+
+  // tune: the closest note, in tune, and as loud
+
+  {
+    Player p(one("spectrum_tune 0 0","left","left_out"));
+    p.play(96000,sine(450.0));
+    CHECK(isNear(pitch(late(p)),440.0,0.7) && isNear(dB(loudness(late(p)) / level),0.0,1.5));
+    Hand hand(&p,"x",280,110);
+    hand.click(4 + 272.0f * 5.5f / 7.0f,100);                 // a is off, so it is a sharp
+    p.play(96000,sine(450.0));
+    CHECK(isNear(pitch(late(p)),466.16,0.7));
+    p.set("x.keys",1.0f);
+    SMIE_NoteEvent event;
+    event.type = SMIE_NoteEvent::MIDI;
+    event.channel = 0x90;
+    event.what = 100;
+    event.key = 60;
+    p.engine.note(event);
+    p.play(96000,sine(450.0));
+    CHECK(isNear(pitch(late(p)),523.25,0.7));
+    p.set("x.octave",1.0f);
+    p.play(96000,sine(450.0));
+    CHECK(isNear(pitch(late(p)),261.63,0.7));
+  }
+}
+
+//----------
+
 // all the waves are clean, in tune and as loud as a sine, from the lowest notes to the highest
 
 static void testWavetable() {
@@ -2563,6 +2799,110 @@ static void testChanceFilter() {
 
 //----------
 
+// an arpeggio that is drawn
+
+static void testPatternArp() {
+  const std::string head = "node a pattern_arp 0 0\nset a.wait 0\n";
+  (void)head;
+  auto row = [](const std::string& AName, std::vector<std::array<float,4>> ABlocks) {        // from the bottom, step, length, how hard (0 to 1)
+    std::vector<float> list(512,0.0f);
+    for (const auto& b : ABlocks) for (int i=0; i<(int)b[2]; i++) list[(7 - (int)b[0]) * 64 + (int)b[1] + i] = i ? 0.02f : 0.1f + 0.9f * b[3];
+    std::string text = "values a " + AName;
+    for (float x : list) text += " " + SMIE_FloatToText(x);
+    return text + "\n";
+  };
+  const std::string drawn = "values a drawn 1\nset a.touch 0\nset a.length 1\n" + row("block",{ { 0,0,2,1.0f }, { 1,1,1,0.5f }, { 2,1,1,0.5f }, { 3,3,1,0.5f } }) + row("block2",{ { 1,0,1,1.0f } });
+  // a step is 6000 samples at 120 bpm, and there are four of them
+  auto play = [&](MidiPlayer* APlayer, int AStep) { APlayer->engine.setSong(120.0f,AStep * 0.25,true); return APlayer->run(24,250); };
+
+  MidiPlayer p("node a pattern_arp 0 0\nset a.steps 4\n" + drawn);
+  p.midi(0x90,67,100);
+  p.midi(0x90,60,100);
+  p.midi(0x90,64,100);
+  CHECK(play(&p,0) == "on 1 60 127;");
+  CHECK(play(&p,1) == "on 1 67 64;on 1 64 64;");
+  std::string text = play(&p,2);
+  CHECK(text.find("off 1 60") != std::string::npos && text.find("off 1 64") != std::string::npos && text.find("off 1 67") != std::string::npos && p.getOpen() == 0);
+  CHECK(play(&p,3) == "on 1 72 64;");                                   // an octave up
+  CHECK(play(&p,4) == "off 1 72 0;on 1 60 127;" || p.text == "on 1 60 127;off 1 72 0;");
+  p.midi(0x80,60,0);
+  p.midi(0x80,64,0);
+  p.midi(0x80,67,0);
+  CHECK((play(&p,5) == "off 1 60 0;") && (p.getOpen() == 0));
+  CHECK(play(&p,8) == "");
+  p.midi(0x90,50,100);                                                 // in the middle of a block: it isn't too late
+  CHECK(play(&p,9).find("on 1 50 127") != std::string::npos);
+  p.midi(0x80,50,0);
+  play(&p,10);
+  CHECK(p.getOpen() == 0);
+
+  // hold, silent rows, another channel, another pattern, and in the order they were hit
+
+  MidiPlayer h("node a pattern_arp 0 0\nset a.steps 4\nset a.hold 1\nset a.above 0\nset a.channel 3\nset a.order 1\nset a.transpose 12\n" + drawn);
+  h.midi(0x90,67,100);
+  h.midi(0x90,60,100);
+  h.engine.setSong(120.0f,0.75,true);
+  h.run(1);
+  h.midi(0x80,67,0);
+  h.midi(0x80,60,0);
+  CHECK(play(&h,0) == "on 3 79 127;");
+  CHECK(play(&h,1) == "on 3 72 64;");
+  play(&h,2);
+  CHECK((play(&h,3) == "") && (h.getOpen() == 0));
+  h.set("a.pattern",2.0f);
+  CHECK(play(&h,4) == "on 3 72 127;");
+  h.set("a.hold",0.0f);
+  play(&h,5);
+  CHECK((play(&h,8) == "") && (h.getOpen() == 0));
+
+  // without drawing anything it goes up and down, and one click makes that pattern yours
+
+  MidiPlayer s("node a pattern_arp 0 0\n");
+  s.midi(0x90,60,127);
+  s.midi(0x90,64,127);
+  s.midi(0x90,67,127);
+  std::string keys;
+  for (int i=0; i<16; i++) { std::istringstream lines(play(&s,i)); for (std::string line; std::getline(lines,line,';'); ) if (line.compare(0,2,"on") == 0) keys += line.substr(5,line.rfind(' ') - 5) + " "; }
+  CHECK(keys == "60 64 67 72 76 79 84 88 88 84 79 76 72 67 64 60 ");
+  Hand hand(&s,"a",420,198);
+  hand.click(400,5);
+  CHECK((s.values["a.drawn.0"]->load() == 1.0f) && (s.values["a.block." + std::to_string(7 * 64)]->load() == 1.0f) && (s.values["a.block.15"]->load() > 0.5f));
+
+  // as an instrument: freq and gate, one at a time
+
+  Player t("node a pattern_arp 0 0\nset a.steps 4\n" + drawn + "node z scale 0 0\nset z.to_high 0.001\nwire a.freq z.in\nwire z.out out.left\nwire a.gate out.right\n");
+  t.engine.setSong(120.0f,0.0,true);
+  SMIE_NoteEvent event;
+  event.type = SMIE_NoteEvent::MIDI;
+  event.channel = 0x90;
+  event.key = 69;
+  event.what = 100;
+  t.engine.note(event);
+  t.play(24000);
+  CHECK(isNear(t.left[3000],0.44,0.001) && (t.right[3000] == 1.0f) && (t.right[15000] == 0.0f) && (average(t.right) > 0.7));
+
+  // anything at once: no note is left hanging. run and midi check the rest
+
+  srand(3);
+  MidiPlayer w("node a pattern_arp 0 0\n");
+  Hand wild(&w,"a",420,198);
+  for (int i=0; i<400; i++) {
+    const int what = rand() % 6, key = 40 + rand() % 40;
+    if (what == 0) w.midi(0x90,key,1 + rand() % 126);
+    if (what == 1) w.midi(0x80,key,0);
+    if (what == 2) wild.drag((float)(rand() % 420),(float)(rand() % 198),(float)(rand() % 420),(float)(rand() % 198));
+    if (what == 3) { const char* names[] = { "a.steps", "a.pattern", "a.chain", "a.rows", "a.above", "a.order", "a.start", "a.swing", "a.length", "a.hold" }; const float most[] = { 64, 8, 8, 8, 2, 1, 1, 0.6f, 1, 1 }; const int n = rand() % 10; w.set(names[n],fmaxf(most[n] * (float)(rand() % 100) / 99.0f,(n < 4) ? 2.0f : 0.0f)); }
+    if (what == 4) w.engine.setSong(60.0f + rand() % 100,(double)(rand() % 64) * 0.25,(rand() % 4) > 0);
+    w.run(8,200);
+  }
+  w.set("a.hold",0.0f);
+  for (int key=0; key<128; key++) w.midi(0x80,key,0);
+  w.run(10,200);
+  CHECK((w.getOpen() == 0) && (w.most > 1));
+}
+
+//----------------------------------------------------------------------
+
 // lines to drag between low and high parts, and a filter with several kinds
 
 static void testCrossover() {
@@ -2706,6 +3046,71 @@ static void testCrossover() {
 // a landscape: the right pitch, about as loud everywhere, larger is brighter, and nothing between the overtones
 
 // widgets: xy_pad, range, bend and curve_points
+
+// what comes in can fit so well with the room or the mouth that far too much comes out
+
+static void testNotTooLoud() {
+  Player p("node a saw 0 0\nset a.freq 130.8\nnode b saw 0 0\nset b.freq 196\nnode m mix 0 0\nwire a.out m.a\nwire b.out m.b\nnode g gain 0 0\nset g.gain 0.1\nwire m.out g.in\n"
+           "node x convolution_move 0 0\nfile x room \"bell.wav\"\nset x.mix 1\nwire g.out x.left\nwire g.out out.left\nwire x.left_out out.right\n");
+  p.play(48000 * 4);
+  CHECK((loudness(p.right) < loudness(p.left) * 2.0f) && (loudness(p.right) > loudness(p.left) * 0.3f));
+  Player v("node o saws 0 0\nset o.freq 60\nnode x voice_shape 0 0\nwire o.left x.tone\nwire in.left x.speech\nwire x.out out.left\n");
+  v.play(48000 * 2,[](int i) {
+    const float t = fmodf((float)i / 48000.0f,0.5f);
+    return 0.5f * sinf(6.2831853f * (50.0f * t + 4.0f * (1.0f - expf(-t * 30.0f)))) * expf(-t * 9.0f);
+  });
+  CHECK((largest(v.left) < 1.5f) && (largest(v.left) > 0.1f));
+}
+
+//----------
+
+static void testSurface() {
+  auto run = [](const std::string& AValues, float AX, float AY) {
+    Player p("node f surface 0 0\nset f.glide 0\nset f.low -1\nset f.high 3\n" + AValues + "\nset f.x " + std::to_string(AX) + "\nset f.y " + std::to_string(AY) + "\nwire f.out out.left\n");
+    p.play(960);
+    return p.left[900];
+  };
+  CHECK(isNear(run("set f.start 1",0,0),-1,1e-4) && isNear(run("set f.start 1",1,1),3,1e-4) && isNear(run("set f.start 1",1,0),1,1e-3));
+  CHECK(isNear(run("set f.start 2",1,0),-1,1e-4) && isNear(run("set f.start 2",0,1),-1,1e-4) && isNear(run("set f.start 2",1,1),3,1e-4));
+  CHECK(isNear(run("set f.start 6",0.3f,0.9f),1,1e-4) && isNear(run("set f.start 1",7,-3),1,1e-3));                     // outside is at the edge
+  for (int start=0; start<8; start++) for (int points=2; points<=8; points+=3) for (int soft=0; soft<2; soft++) {
+    Player p("node f surface 0 0\nset f.glide 0\nset f.start " + std::to_string(start) + "\nset f.points " + std::to_string(points) + "\nset f.soft " + std::to_string(soft) +
+             "\nnode l lfo 0 0\nset l.rate 3\nset l.shape 0\nnode m scale 0 0\nset m.from_low -1\nset m.from_high 1\nset m.to_low 0\nset m.to_high 1\nwire l.out m.in\nwire m.out f.x\nset f.y 0.37\nwire f.out out.left\n");
+    p.play(48000);
+    CHECK((largest(p.left) <= 1.0001f) && (largestStep(p.left) < 0.01f));                                    // no edges to fall over
+    for (float x : p.left) if (x < -0.0001f) { CHECK(!"below the bottom"); break; }
+  }
+
+  // pull in it, a double-click beside the points begins again
+
+  Player p("node f surface 0 0\nset f.glide 0\nset f.start 6\nset f.x 0\nset f.y 0\nwire f.out out.left\n");
+  Hand hand(&p,"f",240,170);
+  p.play(480);
+  float px = -1.0f;
+  for (float y=169.0f; (px < 0.0f) && (y>0.0f); y-=2.0f) for (float x=1.0f; x<240.0f; x+=2.0f) {              // find the one at the front, to the left
+    hand.press(x,y);
+    hand.move(x,y - 30.0f);
+    hand.release();
+    p.play(480);
+    if (p.left[400] > 0.55f) { px = x; break; }
+  }
+  CHECK((px >= 0.0f) && (p.values["f.made.0"]->load() == 4.0f));
+  p.set("f.points",7.0f);                                                                                     // the corner is as high with more points
+  const float before = p.left[400];
+  p.play(480);
+  CHECK(isNear(p.left[400],before,0.001));
+  hand.twice(120,2);
+  p.play(480);
+  CHECK((p.values["f.made.0"]->load() == 0.0f) && isNear(p.left[400],0.5,1e-3));
+
+  // films. they work the same without a picture
+
+  Player k("node k film_knob 0 0\nset k.value 0.25\nset k.low 0.1\nset k.high 0.5\nwire k.out out.left\nnode m film_meter 0 0\nwire k.out m.in\nwire m.out out.right\n");
+  k.play(480);
+  CHECK(isNear(k.left[400],0.2,1e-6) && isNear(k.right[400],0.2,1e-6));
+}
+
+//----------
 
 static void testWidgets() {
   auto value = [](Player& APlayer, const std::string& AName) { return APlayer.values[AName]->load(); };
@@ -2864,6 +3269,223 @@ static void testWidgets() {
   CHECK(value(c,"x.points.0") == 2.0f);
 }
 
+// squares, bars, keys and an envelope: the widgets that came out of drum_grid, sequencer and spectrum_tune, and the modules that use them
+
+// how loud the curve in the picture says a filter is, and how loud it is. and the dot
+
+static void testFilterCurves() {
+  struct Case { const char* node; const char* curve; };
+  const Case cases[] = {
+    { "filter 0 0\nset x.cutoff 1500\nset x.resonance 0.8\nwire x.low out.left\n",           "filter_look_two(freq,1500,0.4f,0,0,1,sr)" },
+    { "filter 0 0\nset x.cutoff 1500\nset x.resonance 0.8\nwire x.high out.left\n",          "filter_look_two(freq,1500,0.4f,1,-0.4f,-1,sr)" },
+    { "filter 0 0\nset x.cutoff 1500\nset x.resonance 0.8\nwire x.band out.left\n",          "filter_look_two(freq,1500,0.4f,0,1,0,sr)" },
+    { "ladder 0 0\nset x.cutoff 1500\nset x.resonance 0.6\nwire x.out out.left\n",           "20.0f * log10f(1.0f + 2.2f * 0.6f) + filter_look_four(freq,1500,4.4f * 0.6f,sr)" },
+  };
+  const SMIE_Library without_probes = library;
+  for (const Case& c : cases) {
+    SMIE_Module module;
+    CHECK(module.parse("probe.mod",std::string("module probe\nuses filter_look\nin param freq = 1 min 0 max 20000\nout signal out\nsample:\n  out = 0.01f * (") + c.curve + ");\n") == "");
+    module.name = "probe" + std::to_string(&c - cases);
+    CHECK(library.add(module) == "");
+    for (float hz : { 100.0f, 700.0f, 1500.0f, 1800.0f, 4000.0f, 9000.0f }) {
+      const std::string freq = std::to_string(hz);
+      Player p(std::string("node tone sine 0 0\nset tone.freq ") + freq + "\nnode g gain 0 0\nset g.gain 0.01\nwire tone.out g.in\nwire g.out x.in\nnode x " + c.node + "node p " + module.name + " 0 0\nset p.freq " + freq + "\nwire p.out out.right\n");
+      p.play(48000);
+      const double is = dB(loudness(p.left,24000) * sqrt(2.0) / 0.01), says = 100.0 * p.right[47000];
+      CHECK(fabs(is - says) < 0.35);
+      if (fabs(is - says) >= 0.35) printf("  %s %.0f Hz: is %.2f dB, the picture says %.2f\n",c.curve,hz,is,says);
+    }
+  }
+  library = without_probes;
+  for (const char* name : { "filter", "ladder", "multi_filter" }) {
+    Player p(std::string("node x ") + name + " 0 0\nset x.cutoff 1000\nset x.resonance 0.5\nwire x." + ((name[0] == 'f') ? "low" : (name[0] == 'l') ? "out" : "left_out") + " out.left\n");
+    Hand hand(&p,"x",240,100);
+    hand.drag(120,50,200,29);                                          // an octave is 24 wide, and 84 is all of the resonance
+    CHECK(isNear(p.values["x.cutoff"]->load(),10000.0,20.0) && isNear(p.values["x.resonance"]->load(),0.75,1e-3));
+    hand.drag(120,50,20,50,true);                                      // shift is slower
+    CHECK(isNear(p.values["x.cutoff"]->load(),10000.0 / pow(1000.0,20.0/240.0),20.0));
+    hand.twice(30,30);
+    CHECK(isNear(p.values["x.cutoff"]->load(),1000.0,0.1) && isNear(p.values["x.resonance"]->load(),0.3,1e-5));
+  }
+
+  // a gate that opens over a line
+
+  Player g("node a sine 0 0\nset a.freq 1000\nnode x level_gate 0 0\nset x.threshold -20\nset x.hold 50\nnode g gain 0 0\nset g.gain 0.05\nwire a.out g.in\nwire g.out x.in\nwire x.gate out.left\nwire x.over out.right\n");
+  g.play(9600);
+  CHECK((largest(g.left) == 0.0f) && (largest(g.right) < 1e-4f));
+  g.set("g.gain",0.4f);                                                // -8 dB, 12 over
+  g.play(9600);
+  CHECK((g.left[9599] == 1.0f) && isNear(g.right[9500],0.5,0.03));
+  Hand line(&g,"x",240,100);
+  line.drag(100,50,100,20);                                            // 30 of 100 is 19.8 dB
+  CHECK(isNear(g.values["x.threshold"]->load(),-0.2,0.01));
+  g.play(9600);
+  CHECK((g.left[1000] == 1.0f) && (g.left[9599] == 0.0f));
+  line.twice(20,20);
+  CHECK(g.values["x.threshold"]->load() == -24.0f);
+}
+
+// effects after each other, in an order that can be dragged. half of it, and never over 0.4: in one order 0.3, and in the other 0.2
+
+static void testEffectOrder() {
+  auto value = [](Player& APlayer, const std::string& AName) { return APlayer.values[AName]->load(); };
+  Player p("node n number 0 0\nset n.value 0.8\nnode x effect_order 0 0\nnode half gain 0 0\nset half.gain 0.5\nnode most limit 0 0\nset most.high 0.4\nwire n.out x.left\n"
+           "wire x.send1_left most.in\nwire most.out x.back1_left\nwire x.send3_left half.in\nwire half.out x.back3_left\nwire x.left_out out.left\nwire x.right_out out.right\n");
+  Hand hand(&p,"x",360,54);
+  p.play(4800);
+  CHECK(isNear(p.left[4700],0.2,1e-4) && isNear(p.right[4700],0.2,1e-4));
+  hand.press(100,27);                                                  // the first to the right of the other
+  hand.move(200,27);
+  hand.move(290,27);
+  hand.release();
+  CHECK((value(p,"x.made.0") == 1.0f) && (value(p,"x.order.0") == 2.0f) && (value(p,"x.order.1") == 0.0f) && (value(p,"x.off.0") == 0.0f));
+  p.play(9600);
+  CHECK(isNear(p.left[9500],0.4,1e-4) && (largestStep(p.left) < 0.006f));
+  hand.click(7 + 15,27);                                               // the dot on the first, which is half
+  CHECK(value(p,"x.off.2") == 1.0f);
+  p.play(9600);
+  CHECK(isNear(p.left[9500],0.4,1e-4) && (largestStep(p.left) < 0.006f));
+  p.set("n.value",0.1f);
+  p.play(9600);
+  CHECK(isNear(p.left[9500],0.1,1e-4));
+  hand.twice(100,27);                                                  // and on again
+  CHECK(value(p,"x.off.2") == 0.0f);
+  p.play(9600);
+  CHECK(isNear(p.left[9500],0.05,1e-4));
+
+  Player none("node tone sine 0 0\nnode x effect_order 0 0\nwire tone.out x.left\nwire x.left_out out.left\nwire tone.out out.right\n");
+  none.play(4800);
+  float away = 0.0f;
+  for (size_t i=1; i<4800; i++) away = fmaxf(away,fabsf(none.left[i] - none.right[i-1]));
+  CHECK((away < 1e-6f) && (largest(none.left) > 0.5f));                // nothing connected: as it is, one sample later
+  Hand(&none,"x",360,54).click(100,27);
+}
+
+static void testMoreWidgets() {
+  auto value = [](Player& APlayer, const std::string& AName) { return APlayer.values[AName]->load(); };
+
+  // matrix: straight through, until somebody clicks
+
+  Player m("node x matrix 0 0\nset x.fade 1\nnode a number 0 0\nset a.value 0.3\nnode b number 0 0\nset b.value 0.5\nwire a.out x.in1\nwire b.out x.in2\nwire x.out1 out.left\nwire x.out2 out.right\n");
+  Hand square(&m,"x",178,178);                                        // 40 for each square
+  m.play(4800);
+  CHECK(isNear(m.left[4700],0.3,1e-4) && isNear(m.right[4700],0.5,1e-4));
+  square.click(36,76);                                                // the second goes to the first out too
+  m.play(4800);
+  CHECK(isNear(m.left[4700],0.8,1e-4) && isNear(m.right[4700],0.5,1e-4) && (largestStep(m.left) < 0.05f));
+  square.press(36,36);                                                // off, and a drag takes away more
+  square.move(36,176);
+  square.release();
+  m.play(4800);
+  CHECK((fabsf(m.left[4700]) < 1e-4f) && isNear(m.right[4700],0.5,1e-4));
+  square.click(5,5);                                                  // the numbers do nothing
+  CHECK(value(m,"x.on.0") == 0.0f);
+
+  // bars, in time with the song
+
+  Player b("node x bars 0 0\nset x.steps 4\nset x.beats 1\nset x.glide 0\nset x.low -10\nset x.high 10\nset x.whole 1\nnode a gain 0 0\nset a.gain 0.1\nwire x.out a.in\nwire a.out out.left\nwire x.step out.right\n");
+  Hand pen(&b,"x",160,100);
+  pen.press(20,100);
+  pen.move(140,0);                                                    // a line from the bottom to the top, with one fast move
+  pen.release();
+  CHECK((value(b,"x.made.0") == 1.0f) && (value(b,"x.bar.0") == 0.0f) && isNear(value(b,"x.bar.1"),1.0/3.0,1e-5) && isNear(value(b,"x.bar.2"),2.0/3.0,1e-5) && (value(b,"x.bar.3") == 1.0f));
+  b.engine.setSong(60.0f,0.0,true);
+  b.play(48000 * 5);
+  CHECK(isNear(b.left[24000],-1.0,1e-5) && isNear(b.left[72000],-0.3,1e-5) && isNear(b.left[120000],0.3,1e-5) && isNear(b.left[168000],1.0,1e-5) && isNear(b.left[216000],-1.0,1e-5) && (b.right[168000] == 3.0f));
+  pen.click(140,50);
+  CHECK(isNear(value(b,"x.bar.3"),0.5,1e-5));
+  pen.press(140,20,true);                                             // shift: the lowest
+  pen.release();
+  CHECK(value(b,"x.bar.3") == 0.0f);
+  b.set("x.follow",1.0f);
+  for (float place : { 0.0f, 0.3f, 0.7f, 1.0f }) {
+    b.set("x.place",place);
+    b.play(4800);
+    CHECK(b.right[4700] == fminf(floorf(place * 4.0f),3.0f));
+  }
+  b.set("x.follow",0.0f);
+  b.set("x.whole",0.0f);
+  b.set("x.soft",1.0f);
+  b.engine.setSong(60.0f,0.0,true);
+  b.play(48000 * 4);
+  CHECK(largestStep(b.left) < 0.002f);
+
+  // overtones: only the first is a sine, and it is as loud as many
+
+  Player o("node x overtones 0 0\nset x.freq 100\nvalues x bar 1\nvalues x made 1\nwire x.out out.left\n");
+  o.play(48000);
+  double worst = 0.0;
+  for (int i=0; i<47000; i++) worst = fmax(worst,fabs(o.left[i] + o.left[i + 240]));
+  CHECK((worst < 0.01) && isNear(largest(o.left),0.5,0.005));
+  const double one = loudness(o.left);
+  Hand all(&o,"x",320,100);
+  all.drag(5,1,315,1);
+  o.play(9600);
+  o.play(48000);
+  CHECK(isNear(loudness(o.left),one,0.02) && (value(o,"x.bar.31") > 0.9f));
+  for (float freq : { 20.0f, 3000.0f, 10000.0f }) for (float stretch : { 0.0f, 1.0f }) {
+    o.set("x.freq",freq);
+    o.set("x.stretch",stretch);
+    o.set("x.bright",24.0f);
+    o.play(24000);
+    CHECK((o.engine.getNumBroken() == 0) && (largest(o.left) < 4.0f) && (loudness(o.left) > 0.02));
+  }
+
+  // in_key: the white keys, and then the ones that are clicked on
+
+  Player k("node l number 0 0\nnode x in_key 0 0\nnode a gain 0 0\nset a.gain 0.01\nnode b gain 0 0\nset b.gain 0.001\nwire l.out x.up\nwire x.number a.in\nwire x.out b.in\nwire a.out out.left\nwire b.out out.right\n");
+  Hand key(&k,"x",148,58);                                            // 20 for each white key
+  auto note = [&](float AUp) { k.set("l.value",AUp); k.play(4800); return roundf(k.left[4700] * 1000.0f) * 0.1f; };
+  CHECK((note(0) == 60.0f) && isNear(k.right[4700],0.2616256,1e-5) && (note(3.9f) == 64.0f) && (note(12) == 72.0f) && (note(-1.2f) == 59.0f) && (note(6.2f) == 65.0f || note(6.2f) == 67.0f));
+  for (float up=-60.0f; up<60.0f; up+=0.7f) { const int n = (int)note(up) % 12; CHECK((n != 1) && (n != 3) && (n != 6) && (n != 8) && (n != 10)); }
+  key.press(14,50);                                                   // all of the white ones off
+  key.move(34,50); key.move(54,50); key.move(74,50); key.move(94,50); key.move(114,50); key.move(134,50);
+  key.release();
+  CHECK((note(0.4f) == 60.0f) && (note(1.0f) == 61.0f));              // none is on, so all are
+  key.click(24,10);                                                   // c sharp
+  CHECK((note(0) == 61.0f) && (note(5) == 61.0f) && (note(8) == 73.0f) && (value(k,"x.key.1") == 1.0f));
+  k.set("x.root",2.0f);
+  CHECK(note(0) == 63.0f);
+
+  // life: a blinker goes back and forth, and then it begins again. nothing comes out of an empty one
+
+  Player g("node x life 0 0\nset x.again 0\nset x.every 16\nset x.beats 0.25\nvalues x cell 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1\nvalues x made 1\nwire x.gate2 out.left\nwire x.gate1 out.right\n");
+  g.engine.setSong(60.0f,0.0,true);
+  g.play(48000 * 8);
+  auto open = [&](const Sound& ASound, int AFrom, int AUntil) { int count = 0; for (int i=AFrom+1; i<AUntil; i++) if ((ASound[i] > 0.5f) && (ASound[i - 1] < 0.5f)) count++; return count; };
+  CHECK((open(g.left,0,191000) == 3) && (open(g.right,0,191000) == 0) && (open(g.left,193000,383000) == 1) && (open(g.right,193000,383000) == 1));
+  Hand cell(&g,"x",320,160);
+  cell.click(10,10);
+  CHECK((value(g,"x.cell.112") == 1.0f) && (value(g,"x.cell.20") + value(g,"x.cell.5") >= 1.0f));
+
+  // an envelope: the times are right, and the corners can be dragged
+
+  Player e("node t knob 0 0\nset t.value 0\nnode x bent_envelope 0 0\nset x.attack 0.1\nset x.hold 0.1\nset x.decay 0.2\nset x.sustain 0.5\nset x.release 0.1\nset x.bend_attack 0\nwire t.out x.gate\nwire x.out out.left\n");
+  e.play(480);
+  e.set("t.value",1.0f);
+  e.play(48000);
+  CHECK(isNear(e.left[2400],0.5,0.02) && (e.left[4900] > 0.99f) && (e.left[9400] > 0.99f) && (e.left[10500] < 0.99f) && isNear(e.left[20000],0.5,0.001) && isNear(e.left[47000],0.5,0.001) && (largestStep(e.left) < 0.002f));
+  e.set("t.value",0.0f);
+  e.play(9600);
+  CHECK((e.left[4000] < 0.2f) && (e.left[4000] > 0.0f) && (e.left[5400] == 0.0f));
+  Hand corner(&e,"x",264,116);                                        // the longest time is 55 wide, and it is 100 high
+  const float top = 7.0f + 55.0f * cbrtf(0.01f);
+  corner.drag(top,8,top + 11.0f,30);
+  CHECK(isNear(value(e,"x.attack"),10.0 * pow(cbrt(0.01) + 0.2,3.0),0.002) && (value(e,"x.sustain") == 0.5f));
+  const float bend = value(e,"x.bend_attack");
+  corner.drag(10,100,10,75);                                          // the line, up: it begins faster
+  CHECK((bend == 0.0f) && isNear(value(e,"x.bend_attack"),-0.5,1e-4));
+  corner.twice(top + 11.0f,8);
+  CHECK(isNear(value(e,"x.attack"),0.01,1e-6));
+  for (const char* name : { "envelope", "contour" }) {
+    Player a(std::string("node x ") + name + " 0 0\nset x.sustain 0.5\nset x.decay 1\nwire x.out out.left\n");
+    Hand hand(&a,"x",264,116);
+    const float wide = 250.0f * 0.28f, at = 7.0f + wide * (cbrtf(value(a,"x.attack") / 10.0f) + cbrtf(0.1f));
+    hand.drag(at,58,at,33);
+    CHECK(isNear(value(a,"x.sustain"),0.75,1e-4) && isNear(value(a,"x.decay"),1.0,1e-4));
+  }
+}
+
 // what was played some beats ago: buffer and time_curve. and a file where the place is moved: scrub
 
 static void testBuffers() {
@@ -3016,6 +3638,141 @@ static void testTerrain() {
 
 //----------
 
+// how much of a sound isn't an overtone of so many Hz. it must be 48000 samples
+
+static double notOvertones(const Sound& ASound, int AHz) {
+  double all = 0.0, right = 0.0;
+  for (float x : ASound) all += 2.0 * x * x / 48000.0;
+  for (int hz=AHz; hz<24000; hz+=AHz) {
+    double a = 0.0, b = 0.0;
+    for (int i=0; i<48000; i++) { const double w = 6.283185307179586 * (double)((long long)hz * i % 48000) / 48000.0; a += ASound[i] * cos(w); b += ASound[i] * sin(w); }
+    right += (a * a + b * b) * 4.0 / 48000.0 / 48000.0;
+  }
+  return (all - right) / fmax(all,1e-12);
+}
+
+static void testPictures() {
+  // 4 x 2 points: black at the top, and red, green, blue and white below it
+
+  static const unsigned char png[] = "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x04\x00\x00\x00\x02\x08\x02\x00\x00\x00\xf0\xca\xea\x34\x00\x00\x00\x11\x49\x44\x41\x54\x78\xda\x63\x60\x40\x06\xff\x61\xf8\xff\xff\xff\x00\x1d\xfc\x05\xfb\x0e\x15\xf4\x21\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+  const std::string data((const char*)png,74);
+  std::vector<float> list;
+  int width = 0;
+  CHECK((SMIE_ReadImage(data,&list,&width) == "") && (width == 4) && (list.size() == 32));
+  const float want[32] = { 0,0,0,0, 0.299f,0.587f,0.114f,1, 0,0,0,0, 1,0,0,1, 0,0,0,0, 0,1,0,1, 0,0,0,0, 0,0,1,1 };
+  for (int i=0; (i<32) && (list.size() == 32); i++) CHECK(isNear(list[i],want[i],0.002));
+  for (size_t cut : { 0, 5, 20, 50 }) CHECK(SMIE_ReadImage(data.substr(0,cut),&list,&width) != "");
+  CHECK(SMIE_ReadImage("RIFF1234WAVEfmt ",&list,&width) == "this is not a .png or .jpg file");
+  char folder[] = "/tmp/smie_picture_XXXXXX";
+  if (!mkdtemp(folder)) { CHECK(false); return; }
+  const std::string file = std::string(folder) + "/four.png";
+  SMIE_WriteFile(file,data);
+
+  // as a landscape: only overtones, about as loud everywhere, and larger is brighter
+
+  const std::string wires = "wire x.left_out out.left\nwire x.right_out out.right\n";
+  for (const char* module : { "picture_land", "plasma_land" }) for (int hz : { 110, 1234, 5000 }) for (const char* size : { "0.1", "0.45", "0.9" }) for (const char* more : { "", "coast.png" }) {
+    const bool is_picture = !strcmp(module,"picture_land");
+    if (!is_picture && *more) continue;
+    Player p("node x " + std::string(module) + " 0 0\n" + (*more ? "file x image \"coast.png\"\n" : "") + "set x.freq " + std::to_string(hz) + "\nset x.size " + size + "\n" + (is_picture ? "" : "set x.speed 0\n") + wires);
+    p.play(48000);
+    p.play(48000);
+    const double wrong = notOvertones(p.left,hz), loud = loudness(p.left);
+    if (getenv("SHOW") || (wrong > 0.004) || (loud < 0.03) || (loud > 0.32)) printf("%s %s, size %s, %d Hz: loud %.3f, wrong %.5f, largest %.2f\n",module,more,size,hz,loud,wrong,largest(p.left));
+    CHECK((wrong < 0.004) && (loud > 0.03) && (loud < 0.32) && (largest(p.left) < 1.2f));
+  }
+
+  // red and blue: each side has its own ground, so they aren't the same without wide
+
+  for (const char* color : { "0", "4" }) {
+    Player p("node x picture_land 0 0\nfile x image coast.png\nset x.wide 0\nset x.color " + std::string(color) + "\n" + wires);
+    p.play(48000);
+    float most = 0.0f;
+    for (int i=0; i<48000; i++) most = fmaxf(most,fabsf(p.left[i] - p.right[i]));
+    CHECK((most < 0.02f) == (*color == '0'));
+  }
+
+  // played as tones: the lower half has light, red to the left, and blue to the right. 10 s from one end to the other
+
+  auto tones = [&](const std::string& ASettings, float APlace, double* ALeft, double* ARight, double* AHigh) {
+    Player p("node x picture_tones 0 0\nfile x image \"" + file + "\"\nset x.freq 100\nset x.octaves 3\nset x.tune 6\nset x.seconds 100\nset x.bright 1\nnode n number 0 0\nset n.value " + SMIE_FloatToText(APlace) + "\nwire n.out x.move\n" + ASettings + wires);
+    p.play(48000);
+    *ALeft = partial(p.left,100.0) + partial(p.left,200.0);
+    *ARight = partial(p.right,100.0) + partial(p.right,200.0);
+    *AHigh = partial(p.left,800.0) + partial(p.right,800.0);
+    CHECK((largest(p.left) < 1.0f) && (largest(p.right) < 1.0f));
+  };
+  double l = 0.0, r = 0.0, high = 0.0;
+  tones("",0.05f,&l,&r,&high);
+  if (getenv("SHOW")) printf("red: %.3f left, %.3f right, %.4f high\n",l,r,high);
+  CHECK((l > 0.1) && (r < 0.001) && (high < 0.001));
+  tones("",0.62f,&l,&r,&high);
+  if (getenv("SHOW")) printf("blue: %.3f left, %.3f right, %.4f high\n",l,r,high);
+  CHECK((r > 0.1) && (l < 0.001) && (high < 0.001));
+  tones("",0.95f,&l,&r,&high);
+  CHECK((l > 0.1) && isNear(l,r,0.001));
+  tones("set x.wide 0\n",0.05f,&l,&r,&high);
+  CHECK((l > 0.05) && isNear(l,r,0.001));
+  tones("set x.turn 0.5\n",0.05f,&l,&r,&high);                      // upside down
+  CHECK((l < 0.001) && (high > 0.02));
+  tones("set x.dark 1\n",0.95f,&l,&r,&high);                        // what is black
+  CHECK((l < 0.001) && (high > 0.02));
+
+  // the scales
+
+  for (int tune=0; tune<7; tune++) {
+    Player p("node x picture_tones 0 0\nset x.tune " + std::to_string(tune) + "\nset x.octaves 3\nset x.clean 0\n" + wires);
+    p.play(24000);
+    CHECK(loudness(p.left) > 0.01);
+  }
+
+  // as a filter: black is silent, blue only lets the deep part through in the right side
+
+  const std::string split = "node t to_spectrum 0 0\nnode f from_spectrum 0 0\nnode g from_spectrum 0 0\nwire in.left t.in\nwire t.out x.left\nwire t.out x.right\nwire x.left_out f.in\nwire x.right_out g.in\nwire f.out out.left\nwire g.out out.right\n";
+  auto both = [](int i) { return sine(200.0,0.3)(i) + sine(6000.0,0.3)(i); };
+  auto filter = [&](const std::string& ASettings) {
+    Player p("node n number 0 0\nset n.value 0.62\nnode x picture_filter 0 0\nfile x image \"" + file + "\"\nset x.seconds 100\nwire n.out x.move\n" + ASettings + split);
+    p.play(48000,both);
+    p.play(48000,both);
+    l = partial(p.left,200.0) / 0.3;
+    r = partial(p.right,200.0) / 0.3;
+    high = (partial(p.left,6000.0) + partial(p.right,6000.0)) / 0.6;
+    if (getenv("SHOW")) printf("filter: %.4f left, %.4f right, %.4f high\n",l,r,high);
+  };
+  filter("");
+  CHECK((r > 0.6) && (l < 0.01) && (high < 0.01));
+  filter("set x.depth 0\n");
+  CHECK((r > 0.98) && (l > 0.98) && (high > 0.98));
+  filter("set x.dark 1\n");
+  CHECK((r < 0.05) && (l > 0.9) && (high > 0.9));
+  std::error_code ec;
+  std::filesystem::remove(file,ec);
+  std::filesystem::remove(folder,ec);
+
+  // the dots: each shape, no clicks, and about as loud with few and many
+
+  for (int shape=0; shape<6; shape++) for (const char* count : { "1", "24", "64" }) {
+    Player p("node x turning_dots 0 0\nset x.blip 0\nset x.shape " + std::to_string(shape) + "\nset x.count " + count + "\n" + wires);
+    p.play(48000);
+    const double loud = sqrt((pow(loudness(p.left),2.0) + pow(loudness(p.right),2.0)) * 0.5);
+    if (getenv("SHOW") || (loud < 0.02) || (loud > 0.3)) printf("shape %d with %s: %.3f, largest %.2f\n",shape,count,loud,largest(p.left));
+    CHECK((loud > 0.02) && (loud < 0.3) && (largest(p.left) < 1.2f) && (largestStep(p.left) < 0.6f));
+  }
+  Player dot("node x turning_dots 0 0\nset x.count 1\nset x.shape 2\nset x.blip 1\nset x.speed 1\nset x.tune 0\nset x.tilt 0\nset x.wide 0\n" + wires);        // one that goes around: a blip each second
+  dot.play(48000);
+  dot.play(96000);
+  int blips = 0, on = 0;
+  for (int i=0; i<96; i++) {
+    const double loud = loudness(Sound(dot.left.begin() + i * 1000,dot.left.begin() + (i + 1) * 1000));
+    if (!on && (loud > 0.05)) blips++;
+    on = (loud > 0.05) ? 1 : (loud < 0.01) ? 0 : on;
+  }
+  if (getenv("SHOW")) printf("blips: %d\n",blips);
+  CHECK((blips == 2) || (blips == 3));
+}
+
+//----------
+
 static void testWavelets() {
   auto noise = [](int i) { unsigned n = (unsigned)i * 2654435761u; n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u; return ((float)((n ^ (n >> 16)) >> 8) / 8388608.0f - 1.0f) * 0.3f; };
   auto play = [](const std::string& AText, std::function<float(int)> AInput, int ACount=48000) {
@@ -3139,14 +3896,44 @@ static void testClicks() {
 
 static std::string alone(const SMIE_Module& AModule, const std::string& AFrom) {
   std::string text = "node x " + AModule.name + " 0 0\n";
+  bool makes_spectrum = false;
+  for (const SMIE_Pin& pin : AModule.outputs) if (pin.type == SMIE_PIN_SPECTRUM) makes_spectrum = true;
   if (AModule.hasSpectrum()) {
-    text += "node t to_spectrum 0 0\nwire " + AFrom + " t.in\nnode f from_spectrum 0 0\nwire f.out out.left\n";
+    text += "node t to_spectrum 0 0\nwire " + AFrom + " t.in\n";
+    if (makes_spectrum) text += "node f from_spectrum 0 0\nwire f.out out.left\n";
     for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == SMIE_PIN_SPECTRUM) text += "wire t.out x." + pin.name + "\n";
   }
   for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == SMIE_PIN_SIGNAL) text += "wire " + AFrom + " x." + pin.name + "\n";
-  if (AModule.outputs.empty()) return text;
-  text += "wire x." + AModule.outputs[0].name + ((AModule.outputs[0].type == SMIE_PIN_SPECTRUM) ? " f.in\n" : (AModule.hasSpectrum() ? " out.right\n" : " out.left\n"));
-  if (AModule.outputs.size() > 1) text += "wire x." + AModule.outputs[1].name + " out.right\n";
+  if (AModule.hasType(SMIE_PIN_PICTURE)) {
+    text += "node flow picture_plasma 0 0\nnode look picture_at 0 0\n";
+    for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == SMIE_PIN_PICTURE) text += "wire flow.out x." + pin.name + "\n";
+    if (AModule.outputs[0].type == SMIE_PIN_PICTURE) return text + "wire x." + AModule.outputs[0].name + " look.in\nwire look.light out.left\nwire look.red out.right\n";
+  }
+  SMIE_PinType wavelets = SMIE_PIN_OWN;                       // a type from a unit
+  const bool has_wavelets = SMIE_FindPinType("wavelets",&wavelets) && AModule.hasType(wavelets);
+  if (has_wavelets) {
+    text += "node tw to_wavelets 0 0\nwire " + AFrom + " tw.in\n";
+    for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == wavelets) text += "wire tw.out x." + pin.name + "\n";
+  }
+  SMIE_PinType partials = SMIE_PIN_OWN;
+  const bool has_partials = SMIE_FindPinType("partials",&partials) && AModule.hasType(partials);
+  if (has_partials) {
+    text += "node tp partials 0 0\nset tp.drift 20\n";
+    for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == partials) text += "wire tp.out x." + pin.name + "\n";
+  }
+  if (AModule.hasType(SMIE_PIN_VALUES)) {
+    text += "node row bars 0 0\n";
+    for (const SMIE_Pin& pin : AModule.inputs) if (pin.type == SMIE_PIN_VALUES) text += "wire row.row x." + pin.name + "\n";
+  }
+  for (size_t i=0; (i < AModule.outputs.size()) && (i < 2); i++) {
+    const std::string from = "wire x." + AModule.outputs[i].name + " ", side = (i || makes_spectrum) ? "right" : "left", at = "at_" + side;
+    const int type = AModule.outputs[i].type;
+    if (type == SMIE_PIN_VALUES) text += "node " + at + " values_at 0 0\nset " + at + ".x 0.3\n" + from + at + ".in\nwire " + at + ".out out." + side + "\n";
+    else if (has_wavelets && (type == wavelets)) text += "node fw from_wavelets 0 0\n" + from + "fw.in\nwire fw.out out." + side + "\n";
+    else if (has_partials && (type == partials)) text += "node fp partials_sound 0 0\n" + from + "fp.in\nwire fp.left out.left\nwire fp.right out.right\n";
+    else if (type == SMIE_PIN_SPECTRUM) text += (i == 0) ? from + "f.in\n" : "node g from_spectrum 0 0\n" + from + "g.in\nwire g.out out.right\n";
+    else text += from + "out." + side + "\n";
+  }
   return text;
 }
 
@@ -3413,6 +4200,410 @@ static void testSinger() {
 
 //----------
 
+// pictures on wires
+
+// values on wires
+
+static void testValues() {
+  const std::string bars = "node b bars 0 0\nvalues b bar 0.2 1 0 0.5\nvalues b made 1\nset b.steps 4\nset b.free 0\n";
+
+  auto near = [](float A, float B) { if (fabsf(A - B) < 0.002f) return true; printf("  %f, and not %f\n",A,B); return false; };
+
+  // one number out of them: a line, steps, and around
+
+  Player at(bars + "node p number 0 0\nset p.value 0\nnode v values_at 0 0\nwire b.row v.in\nwire p.out v.move_x\nwire v.out out.left\nwire v.second out.right\n");
+  auto get = [&](Player* APlayer, float APlace, float AWay) { APlayer->set("p.value",APlace); APlayer->set("v.way",AWay); APlayer->play(4800); return APlayer->left.back(); };
+  CHECK(near(get(&at,0,0),0.2f) && near(get(&at,1.0f / 6.0f,0),0.6f) && near(get(&at,1,0),0.5f) && near(get(&at,7,0),0.5f) && near(at.right.back(),0));
+  CHECK(near(get(&at,0.24f,1),0.2f) && near(get(&at,0.26f,1),1.0f) && near(get(&at,1,1),0.5f));
+  CHECK(near(get(&at,0.125f,2),0.6f) && near(get(&at,1.25f,2),1.0f) && near(get(&at,-0.125f,2),0.35f));
+
+  // nothing connected, everywhere
+
+  for (const char* name : { "values_at", "values_glide", "values_turn", "values_mix", "values_show", "spectrum_values", "picture_values", "values_picture" }) {
+    Player alone("node v " + std::string(name) + " 0 0\n");
+    alone.play(4800);
+    CHECK(largest(alone.left) == 0.0f);
+  }
+
+  // turned, mirrored, bent and larger
+
+  auto play = [&](const std::string& AText, const std::string& AFrom) {
+    std::vector<float> result;
+    for (int i=0; i<4; i++) {
+      Player player(bars + AText + "node v values_at 0 0\nset v.way 1\nset v.x " + std::to_string(0.125f + 0.25f * (float)i) + "\nwire " + AFrom + " v.in\nwire v.out out.left\n");
+      player.play(48000);
+      result.push_back(player.left.back());
+    }
+    return result;
+  };
+  auto same = [&](const std::vector<float>& A, const std::vector<float>& B) { for (size_t i=0; i<4; i++) if (fabsf(A[i] - B[i]) > 0.002f) { printf("  %f %f %f %f\n",A[0],A[1],A[2],A[3]); return false; } return true; };
+  CHECK(same(play("","b.row"),{ 0.2f, 1.0f, 0.0f, 0.5f }));
+  CHECK(same(play("node t values_turn 0 0\nset t.turn 0.25\nwire b.row t.in\n","t.out"),{ 0.5f, 0.2f, 1.0f, 0.0f }));
+  CHECK(same(play("node t values_turn 0 0\nset t.mirror 1\nset t.gain 2\nset t.add 0.5\nwire b.row t.in\n","t.out"),{ 1.5f, 0.5f, 2.5f, 0.9f }));
+  CHECK(same(play("node t values_turn 0 0\nset t.bend 0.5\nwire b.row t.in\n","t.out"),{ sqrtf(0.2f), 1.0f, 0.0f, sqrtf(0.5f) }));
+  CHECK(same(play("node g values_glide 0 0\nwire b.row g.in\n","g.out"),{ 0.2f, 1.0f, 0.0f, 0.5f }));
+
+  // two together. the other has twice as many, so it is the middle of two and two
+
+  const std::string two = "node c bars 0 0\nvalues c bar 0 1 1 1 0 0 0.2 0.4\nvalues c made 1\nset c.steps 8\nnode m values_mix 0 0\nwire b.row m.a\nwire c.row m.b\n";
+  CHECK(same(play(two,"m.out"),{ 0.35f, 1.0f, 0.0f, 0.4f }));
+  CHECK(same(play(two + "set m.how 1\nset m.mix 1\n","m.out"),{ 0.7f, 2.0f, 0.0f, 0.8f }));
+  CHECK(same(play(two + "set m.how 2\nset m.mix 1\n","m.out"),{ 0.1f, 1.0f, 0.0f, 0.15f }));
+  CHECK(same(play(two + "set m.how 3\nset m.mix 1\n","m.out"),{ 0.5f, 1.0f, 0.0f, 0.5f }));
+
+  // a path, and the ordinary dot goes along the same one
+
+  Player path("node x xy_pad 0 0\nset x.play 1\nset x.clock 1\nset x.seconds 1\nset x.glide 0\nnode p phasor 0 0\nset p.freq 1\nnode v values_at 0 0\nset v.way 2\nwire x.path v.in\nwire p.phase v.move_x\n"
+    "wire v.out out.left\nwire x.x_out out.right\n");
+  path.play(96000);
+  float most = 0.0f;
+  for (size_t i=48000; i<96000; i++) most = std::max(most,fabsf(path.left[i] - path.right[i]));
+  CHECK((most < 0.03f) && (largest(path.left) > 0.5f));
+
+  // landscapes along a path: another sound, the same pitch, and as loud. all three go along it in the same way
+
+  for (const char* module : { "terrain", "plasma_land", "picture_land" }) for (const char* look : { "", "node p picture_plasma 0 0\nset p.speed 0\nwire p.out t.look\n" }) {
+    if (*look && strcmp(module,"picture_land")) continue;
+    const std::string land = "node t " + std::string(module) + " 0 0\n" + (strcmp(module,"plasma_land") ? "" : "set t.speed 0\n") + (strcmp(module,"picture_land") || *look ? "" : "file t image coast.png\n") + look + "set t.freq 200\nwire t.left_out out.left\n";
+    Player round(land), drawn("node x xy_pad 0 0\nwire x.path t.path\n" + land);
+    round.play(48000); round.play(48000);
+    drawn.play(48000); drawn.play(48000);
+    float other = 0.0f;
+    for (size_t i=0; i<48000; i++) other = std::max(other,fabsf(round.left[i] - drawn.left[i]));
+    if (getenv("SHOW")) printf("%s%s: round %.3f, along the path %.3f, %.4f at 200 Hz, %.5f at 250, other %.3f\n",module,*look ? " with a picture on a wire" : "",loudness(round.left),loudness(drawn.left),partial(drawn.left,200),partial(drawn.left,250),other);
+    CHECK((loudness(drawn.left) > 0.5 * loudness(round.left)) && (loudness(drawn.left) < 2.0 * loudness(round.left)));
+    CHECK((partial(drawn.left,200) > 0.02) && (partial(drawn.left,250) < 0.002) && (other > 0.05f));
+  }
+
+  // the overtones of a saw, and of nothing
+
+  const std::string voice = "node ts to_spectrum 0 0\nnode v spectrum_values 0 0\nset v.places 1\nset v.freq 220\nset v.tilt 0\nnode o overtones 0 0\nset o.freq 220\nwire ts.out v.in\nwire v.out o.loud\nwire o.out out.left\n";
+  Player follows("node a saw 0 0\nset a.freq 220\nwire a.out ts.in\n" + voice), silent(voice), square("node a pulse 0 0\nset a.freq 220\nwire a.out ts.in\n" + voice);
+  follows.play(48000); follows.play(48000);
+  silent.play(48000);
+  square.play(48000); square.play(48000);
+  CHECK(largest(silent.left) < 1e-4f);
+  CHECK((partial(follows.left,220) > 0.05) && (partial(follows.left,440) > 0.35 * partial(follows.left,220)) && (partial(follows.left,440) < 0.7 * partial(follows.left,220)));
+  CHECK(partial(square.left,440) < 0.05 * partial(square.left,220));
+
+  // a picture and back: the same landscape
+
+  Player land1("node p picture_plasma 0 0\nset p.speed 0\nnode v picture_values 0 0\nset v.rows 64\nset v.size 64\nwire p.out v.in\nnode q values_picture 0 0\nset q.strong 0\nwire v.out q.in\n"
+    "node a picture_at 0 0\nset a.x 0.3\nset a.y 0.7\nwire p.out a.in\nnode b picture_at 0 0\nset b.x 0.3\nset b.y 0.7\nwire q.out b.in\nwire a.light out.left\nwire b.light out.right\n");
+  land1.play(24000);
+  CHECK((fabsf(land1.left.back() - land1.right.back()) < 0.05f) && (land1.left.back() > 0.02f));
+
+  // nothing clicks when the bars change
+
+  Player still(bars + "node v values_at 0 0\nset v.x 0.375\nset v.way 1\nwire b.row v.in\nwire v.out out.left\n");
+  still.play(4800);
+  still.set("b.steps",3);
+  still.play(4800);
+  CHECK(near(still.left.back(),1.0f));
+}
+
+//----------
+
+static void testMoving() {
+  auto step = [](const std::vector<float>& ASound, int AFrom) { float most = 0.0f; for (size_t i=AFrom; i<ASound.size(); i++) most = fmaxf(most,fabsf(ASound[i] - ASound[i - 1])); return most; };
+  auto range = [](const std::vector<float>& ASound, int AFrom) { float most = -9.0f, least = 9.0f; for (size_t i=AFrom; i<ASound.size(); i++) { most = fmaxf(most,ASound[i]); least = fminf(least,ASound[i]); } return most - least; };
+  const std::string plasma = "node flow picture_plasma 0 0\nset flow.speed 1\n", at = "node look picture_at 0 0\nwire look.light out.left\nwire look.red out.right\n";
+
+  // it glides, also through a long chain, and is the same each time
+
+  const std::string chain = plasma + "node echo picture_echo 0 0\nnode soft picture_blur 0 0\nnode color picture_color 0 0\nset color.contrast 1.5\nnode mix picture_mix 0 0\n"
+    "wire flow.out echo.in\nwire echo.out soft.in\nwire soft.out color.in\nwire color.out mix.a\nwire flow.out mix.b\nwire mix.out look.in\n" + at;
+  for (float rate : { 8000.0f, 48000.0f, 192000.0f }) {
+    Player a(chain,rate), b(chain,rate);
+    a.play((int)rate * 2);
+    b.play((int)rate * 2);
+    CHECK(a.left == b.left);
+    CHECK((range(a.left,(int)rate) > 0.03f) && (step(a.left,1) < 20.0f / rate) && (step(a.right,1) < 20.0f / rate));
+    CHECK(a.engine.getNumBroken() == 0);
+  }
+
+  // the picture is where it should be. a picture file that stands still
+
+  Player still("node file picture_file 0 0\nnode soft picture_blur 0 0\nset soft.soft 0\nnode watch picture_follow 0 0\nwire file.out soft.in\nwire soft.out look.in\nwire soft.out watch.in\n" + at);
+  Player seen("node file picture_file 0 0\nnode watch picture_follow 0 0\nset watch.smooth 0\nwire file.out watch.in\nwire watch.light out.left\nwire watch.moves out.right\n");
+  still.play(48000);
+  CHECK(range(still.left,24000) == 0.0f);
+  still.set("look.x",0.3f);
+  still.play(4800);
+  const float here = still.left[4799];
+  still.set("file.x",0.25f);
+  still.set("look.x",0.55f);
+  still.play(48000);
+  CHECK(isNear(still.left[47999],here,1e-3));
+  seen.play(24000);
+  CHECK((seen.left[23999] > 0.1f) && (seen.left[23999] < 0.9f) && (seen.right[23999] < 1e-4f));
+  seen.set("file.slide_x",1.0f);
+  seen.play(24000);
+  CHECK(seen.right[23999] > 0.02f);
+
+  // nothing connected is black, and sines in x and y make a sound
+
+  Player black("node soft picture_blur 0 0\nwire soft.out look.in\n" + at);
+  black.play(9600);
+  CHECK((largest(black.left) == 0.0f) && (largest(black.right) == 0.0f));
+  Player empty(at);
+  empty.play(4800);
+  CHECK(largest(empty.left) == 0.0f);
+
+  // the sound draws, and it fades away
+
+  Player pen("node pen picture_draw 0 0\nset pen.kind 2\nset pen.fade 0.05\nnode watch picture_follow 0 0\nset watch.smooth 0\nwire in.left pen.left\nwire pen.out watch.in\nwire watch.light out.left\n");
+  pen.play(24000,[](int i) { return 0.5f * sinf(0.03f * (float)i); });
+  CHECK(pen.left[23999] > 0.005f);
+
+  // the tunnel: black in the middle, light at the edges, and it moves
+
+  Player tunnel("node fly picture_tunnel 0 0\nset fly.speed 0\nset fly.spin 0\nnode watch picture_follow 0 0\nset watch.smooth 0\nwire fly.out look.in\nwire fly.out watch.in\nwire watch.moves out.right\nnode look picture_at 0 0\nwire look.light out.left\n");
+  tunnel.play(48000);
+  CHECK((tunnel.left[47999] < 0.03f) && (tunnel.right[47999] < 1e-4f));
+  tunnel.set("fly.speed",0.5f);
+  tunnel.set("look.x",0.05f);
+  tunnel.play(48000);
+  CHECK((largest(tunnel.left) > 0.3f) && (tunnel.right[47999] > 0.01f) && (step(tunnel.left,1) < 0.001f));
+
+  // the voxel landscape: the sky is at the top, the skyline is a wave with the right pitch, and it glides while it flies
+
+  Player voxel("node p phasor 0 0\nset p.freq 100\nnode land picture_voxel 0 0\nset land.speed 0\nset land.steer 0\nset land.sky 0\nwire p.phase land.phase\nwire land.skyline out.left\nnode look picture_at 0 0\nset look.y 0.05\nwire land.out look.in\nwire look.light out.right\n");
+  voxel.play(96000);
+  CHECK((loudness(voxel.left) > 0.1) && (largest(voxel.left) < 1.2f) && (fabs(average(voxel.left)) < 0.02) && (voxel.right[95999] < 0.01f));
+  float most_wrong = 0.0f;
+  for (int i=48000; i<90000; i++) most_wrong = fmaxf(most_wrong,fabsf(voxel.left[i] - voxel.left[i + 480]));
+  CHECK(most_wrong < 0.01f);
+  voxel.set("look.y",0.95f);
+  voxel.play(48000);
+  CHECK(voxel.right[47999] > 0.02f);
+  Player skyline("node land picture_voxel 0 0\nset land.speed 0.5\nset land.high 1\nwire land.skyline out.left\nwire land.ground out.right\n");
+  skyline.play(96000);
+  CHECK((step(skyline.left,1) < 0.01f) && (range(skyline.left,48000) > 0.02f) && (step(skyline.right,1) < 0.001f));
+
+  // the metaballs: a clean wave with the right pitch, that glides while they float, touches now and then, and a mirror of the picture that comes in
+
+  const std::string blobs = "node p phasor 0 0\nset p.freq 440\nnode m picture_metaballs 0 0\nwire p.phase m.phase\nwire m.ring out.left\nwire m.ring_side out.right\n";
+  Player metaballs(blobs);
+  metaballs.play(96000);
+  CHECK((loudness(metaballs.left) > 0.1) && (loudness(metaballs.right) > 0.1) && (largest(metaballs.left) < 1.6f) && (fabs(average(metaballs.left)) < 0.02));
+  metaballs.set("m.speed",0);
+  metaballs.set("m.size",1);
+  metaballs.set("p.freq",2637);
+  metaballs.play(24000);
+  metaballs.play(48000);
+  for (int k=10; k<40; k++) {
+    double f = fmod(2637.0 * k,48000.0);
+    if (f > 24000.0) f = 48000.0 - f;
+    CHECK(partial(metaballs.left,f) < 0.002 * partial(metaballs.left,2637.0));
+  }
+  Player melting("node m picture_metaballs 0 0\nset m.speed 0.3\nwire m.touch out.left\nwire m.apart out.right\n");
+  melting.play(48000 * 10);
+  int touches = 0;
+  for (size_t i=1; i<melting.left.size(); i++) if (melting.left[i] > melting.left[i - 1]) touches++;
+  CHECK((touches > 3) && (touches < 100) && (largest(melting.right) <= 1.0f) && (range(melting.right,0) > 0.05f));
+  Player ball("node m picture_metaballs 0 0\nset m.balls 1\nset m.spread 0\nset m.behind 0\nnode a picture_at 0 0\nset a.x 0.5\nset a.y 0.5\nnode b picture_at 0 0\nset b.x 0.1\nset b.y 0.1\n"
+              "wire m.out a.in\nwire m.out b.in\nwire a.light out.left\nwire b.light out.right\n");
+  for (float cubes : { 6.0f, 15.0f, 24.0f }) {                // one ball in the middle, whatever the grid is
+    ball.set("m.cubes",cubes);
+    ball.play(24000);
+    CHECK((ball.left[23999] > 0.1f) && (fabsf(ball.right[23999]) < 0.001f));
+  }
+
+  // the ones that play a picture
+
+  for (const char* name : { "picture_land", "picture_tones" }) {
+    const std::string node = std::string("node x ") + name + " 0 0\nwire x.left_out out.left\nwire x.right_out out.right\n";
+    Player with(plasma + node + "wire flow.out x.look\n"), without(node);
+    with.play(96000);
+    without.play(96000);
+    CHECK(with.left != without.left);
+    CHECK((with.engine.getNumBroken() == 0) && (largest(with.left) < 1.6f) && (loudness(with.left,48000) + loudness(with.right,48000) > 0.01));
+    if (name[8] == 'l') CHECK(step(with.left,1) < 0.25f);
+  }
+}
+
+static void testWaveletWires() {
+  auto noise = [](int i) { unsigned n = (unsigned)i * 2654435761u; n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u; return ((float)((n ^ (n >> 16)) >> 8) / 8388608.0f - 1.0f) * 0.3f; };
+  const std::string begin = "node t to_wavelets 0 0\nwire in.left t.in\nnode f from_wavelets 0 0\nwire f.out out.left\n";
+  auto wrong = [&](const Sound& ASound, int ALate) { float most = 0.0f; for (int i=ALate; i<(int)ASound.size(); i++) most = std::max(most,(float)fabs(ASound[i] - noise(i - ALate))); return most; };
+
+  // nothing is changed: the same sound, as late as it says, also through modules that do nothing
+
+  for (float rate : { 8000.0f, 44100.0f, 48000.0f, 192000.0f }) for (const char* late : { "0.01", "0.025", "0.045", "0.09" }) {
+    Player p(begin + "wire t.out f.in\nlatency t " + late + "\n",rate);
+    p.play((int)rate / 2,noise);
+    CHECK(wrong(p.left,(int)((float)atof(late) * rate)) < 0.00001f);
+  }
+  const std::string idle = "node l wavelets_loud 0 0\nnode m wavelets_move 0 0\nset m.again 0\nnode x wavelets_mix 0 0\nwire t.out l.in\nwire l.out m.in\nwire m.out x.a\nwire x.out f.in\n";
+  Player same(begin + idle);
+  same.play(48000,noise);
+  CHECK(wrong(same.left,1200) < 0.00001f);
+
+  // an octave is turned off by a bar, and moved up by one
+
+  const std::string bars = "node b bars 0 0\nset b.free 0\nset b.steps 9\nvalues b made 1\nvalues b bar 1 1 0 1 1 1 1 1 1\n";
+  auto play = [&](const std::string& AText, float AHz) { Player p(begin + bars + AText); p.play(48000,sine(AHz,0.5)); return loudness(p.left,24000); };
+  const std::string loud = "latency t 0.045\nnode l wavelets_loud 0 0\nwire t.out l.in\nwire b.row l.loud\nwire l.out f.in\n";
+  if (getenv("SHOW")) printf("bars: %.4f %.4f\n",play(loud,265),play(loud,4240));
+  CHECK((play(loud,265) < 0.35355 * 0.4) && isNear(play(loud,4240),0.35355,0.004));
+  Player up(begin + "node m wavelets_move 0 0\nset m.move 1\nset m.again 0\nwire t.out m.in\nwire m.out f.in\n");
+  up.play(48000,sine(1000,0.5));
+  if (getenv("SHOW")) printf("up: %.4f at 1000, %.4f at 2000\n",partial(up.left,1000),partial(up.left,2000));
+  CHECK((loudness(up.left,24000) > 0.05) && (partial(up.left,1000) < 0.1));
+
+  // two sounds: all of a, all of b, and the strongest of both. another latency on one of them: only a is heard
+
+  const std::string two = begin + "node u to_wavelets 0 0\nnode o sine 0 0\nset o.freq 3000\nwire o.out u.in\nnode x wavelets_mix 0 0\nwire t.out x.a\nwire u.out x.b\nwire x.out f.in\n";
+  for (int how=0; how<3; how++) for (int mix=0; mix<2; mix++) {
+    Player p(two + "set x.how " + std::to_string(how) + "\nset x.mix " + std::to_string(mix) + "\n");
+    p.play(48000,sine(300,0.5));
+    CHECK((partial(p.left,300) > 0.4) == (mix == 0));
+    CHECK((partial(p.left,3000) > 0.4) == (mix == 1));
+  }
+  Player strong(two);
+  strong.play(48000,sine(300,0.5));
+  CHECK((partial(strong.left,300) > 0.3) && (partial(strong.left,3000) > 0.6));
+  Player other(two + "latency u 0.045\n");
+  other.play(48000,sine(300,0.5));
+  CHECK(isNear(partial(other.left,300),0.5,0.01) && (partial(other.left,3000) < 0.01));
+
+  // what is heard in each octave, for a tone in the third
+
+  Player ear("node t to_wavelets 0 0\nwire in.left t.in\nnode v wavelets_values 0 0\nset v.tilt 0\nwire t.out v.in\nnode g values_at 0 0\nset g.way 1\nset g.x 0.277\nnode h values_at 0 0\nset h.way 1\nset h.x 0.72\nwire v.out g.in\nwire v.out h.in\nwire g.out out.left\nwire h.out out.right\n");
+  ear.play(48000,sine(265,0.25));
+  if (getenv("SHOW")) printf("heard: %.4f %.4f\n",ear.left.back(),ear.right.back());
+  CHECK((ear.left.back() > 0.5f) && (ear.right.back() < 0.1f));
+}
+
+static void testPartials() {
+  const std::string begin = "node p partials 0 0\nnode so partials_sound 0 0\nset so.wide 0\nwire so.left out.left\nwire so.right out.right\n";
+  auto play = [&](const std::string& AText, int ASamples=48000, float ARate=48000.0f) { Player p(begin + AText,ARate); p.play(ASamples / 4); p.play(ASamples); return p.left; };
+
+  // an ordinary tone: the overtones are where they should be, and as loud. and the same at other sample rates
+
+  const std::string plain = "wire p.out so.in\nset p.freq 220\n";
+  for (float rate : { 22050.0f, 44100.0f, 48000.0f, 96000.0f, 192000.0f }) {
+    Sound tone = play(plain,(int)rate,rate);
+    const double first = partial(tone,220,rate);
+    CHECK((first > 0.38) && (first < 0.42));
+    CHECK(isNear(partial(tone,440,rate) / first,0.5,0.002) && isNear(partial(tone,2200,rate) / first,0.1,0.001));
+    CHECK(partial(tone,330,rate) < 0.0001);                    // nothing between them: no steps where one list goes over in the next
+  }
+
+  // one sine, close to the highest there can be, is only that. as loud in both sides, and in the right place
+
+  Sound one = play("wire p.out so.in\nset p.count 1\nset p.freq 9871.3\n");
+  CHECK(isNear(partial(one,9871.3),0.5,0.001) && isNear(loudness(one),0.35355,0.0005));
+  Sound high = play("wire p.out so.in\nset p.freq 2637\nset p.count 512\nset p.tilt 0\n");
+  double worst = 0.0;
+  for (int k=10; k<60; k++) { double f = fmod(2637.0 * k,48000.0); if (f > 24000.0) f = 48000.0 - f; if (f < 20000.0) worst = fmax(worst,partial(high,f)); }
+  CHECK(dB(worst / partial(high,2637)) < -90.0);
+
+  // all kinds: as loud, and the first is the tone itself (the bell has one below)
+
+  for (int kind=0; kind<15; kind++) {
+    Sound sound = play("wire p.out so.in\nset p.spacing 1\nset p.kind " + std::to_string(kind) + "\n");
+    CHECK((loudness(sound) > 0.28) && (loudness(sound) < 0.42) && (largest(sound) < 2.5f));
+    CHECK(partial(sound,(kind == 5) ? 55.0 : 110.0) > 0.03);
+  }
+
+  // the modules, when they are set to do nothing, change nothing
+
+  auto through = [&](const std::string& AModule, const std::string& ASets="") { return "node x partials_" + AModule + " 0 0\nwire p.out x.in\nwire x.out so.in\nset p.freq 220\n" + ASets; };
+  const Sound tone = play(plain);
+  for (std::string text : { through("filter","set x.freq 20\nset x.type 1\nset x.slope 96\nset p.freq 220\n"), through("wave","set x.depth 0\n"), through("ring","set x.floor 1\n"), through("steps","set x.depth 0\n"),
+      through("drops","set x.floor 1\nset x.often 0.1\nset x.fall 0.01\nset x.even 0\nset x.reach 0.02\nset x.low 0\n"), through("blur","set x.amount 0\n"), through("cloud","set x.voices 1\n"), through("move"), through("follow","set x.amount 0\n"), through("loud") }) {
+    Sound same = play(text);
+    float most = 0.0f;
+    for (size_t i=0; i<tone.size(); i++) most = std::max(most,(float)fabs(tone[i] - same[i]));
+    if (most > 0.002f) printf("not the same (%.4f): %s",most,text.c_str());
+    CHECK(most < 0.002f);
+  }
+
+  // filters: 24 dB one octave out, half of the power at freq, and what they shouldn't touch
+
+  auto change = [&](const std::string& AText, double AHz) { return dB(partial(play(through("filter",AText)),AHz) / partial(tone,AHz)); };
+  CHECK(isNear(change("set x.freq 880\n",1760),-24.0,0.3) && isNear(change("set x.freq 880\n",880),-3.0,0.1) && (change("set x.freq 880\n",220) > -0.1));
+  CHECK(isNear(change("set x.freq 880\nset x.type 1\n",440),-24.0,0.3) && isNear(change("set x.freq 880\nset x.type 2\n",880),0.0,0.3) && (change("set x.freq 880\nset x.type 3\nset x.slope 96\n",880) < -20.0));
+  CHECK(isNear(change("set x.freq 261.6256\nset x.follow 1\nset x.peak 12\n",220),9.0,0.3));
+
+  // moved, stretched and added
+
+  Sound moved = play(through("move","set x.semitones 12\n"));
+  CHECK((partial(moved,220) < 0.0001) && isNear(partial(moved,440),partial(tone,220),0.001));
+  Sound hertz = play(through("move","set x.hz 50\n"));
+  CHECK(isNear(partial(hertz,270),partial(tone,220),0.001) && isNear(partial(hertz,490),partial(tone,440),0.001));
+  const std::string two = "node x partials_move 0 0\nset x.semitones 7\nnode a partials_add 0 0\nset a.level 0.5\nwire p.out x.in\nwire p.out a.a\nwire x.out a.b\nwire a.out so.in\nset p.freq 220\n";
+  Sound both = play(two), full = play(two + "set p.count 512\nset p.freq 30\n");
+  CHECK(isNear(partial(both,220),partial(tone,220),0.001) && isNear(partial(both,329.63),0.5 * partial(tone,220),0.001));
+  CHECK(partial(full,30) > 0.3);
+  Sound cloud = play(through("cloud","set x.voices 9\nset p.count 512\n"));
+  CHECK((loudness(cloud) > 0.2) && (loudness(cloud) < 0.5));
+
+  // the loudness stays about the same with a blur, however fast it is, and it is noise when it is fast
+
+  for (const char* speed : { "0.5", "5", "50", "300" }) {
+    Sound blur = play(through("blur",std::string("set x.amount 1\nset x.speed ") + speed + "\n"),192000);
+    CHECK((loudness(blur) > 0.2) && (loudness(blur) < 0.55));
+  }
+  CHECK(partial(play(through("blur","set x.amount 1\nset x.speed 300\n"),96000),220) < 0.15);
+
+  // plucked by the gate: it rings as long as it says, the high ones shorter, and then it is silent
+
+  Player pluck(begin + "node r partials_ring 0 0\nset r.ring 1\nset p.freq 220\nwire p.out r.in\nwire in.left r.gate\nwire r.out so.in\n");
+  pluck.play(4800);
+  CHECK(largest(pluck.left) == 0.0f);
+  pluck.play(96000,[](int i) { return (i < 90000) ? 1.0f : 0.0f; });
+  const Sound first(pluck.left.begin() + 2400,pluck.left.begin() + 7200), later(pluck.left.begin() + 21600,pluck.left.begin() + 26400);       // 0.4 s between them
+  CHECK(isNear(dB(partial(later,220) / partial(first,220)),-24.0,0.5));
+  CHECK(dB(partial(later,3520) / partial(first,3520)) < -70.0);
+  CHECK(largest(Sound(pluck.left.end() - 100,pluck.left.end())) < 0.0002f);
+
+  // steps: one at a time, in time. at 120 beats per minute a step of a quarter is 0.125 s
+
+  Sound steps = play("node x partials_steps 0 0\nset x.many 4\nset x.length 1\nset x.soft 0\nset p.freq 480\nwire p.out x.in\nwire x.out so.in\n",48000);
+  int seen = 0;
+  for (int i=0; i<7; i++) {
+    const Sound part(steps.begin() + i * 6000 + 1000,steps.begin() + i * 6000 + 5800);
+    int heard = 0;
+    for (int n=1; n<=4; n++) if (partial(part,480 * n) > 0.05) { heard++; seen |= 1 << n; }
+    CHECK(heard == 1);
+  }
+  CHECK(seen == 30);
+
+  // drops: something is heard, and in between it is silent
+
+  Player rain(begin + "node x partials_drops 0 0\nset x.often 4\nset x.fall 0.05\nwire p.out x.in\nwire x.out so.in\n");
+  int quiet = 0, loud = 0;
+  for (int i=0; i<200; i++) { rain.play(2400); const float x = largest(rain.left); quiet += x < 0.001f; loud += x > 0.05f; }
+  CHECK((quiet > 50) && (loud > 15));
+
+  // follows another sound: only the overtones that are close to it are heard, and as loud as it is
+
+  Player follow(begin + "node t to_spectrum 0 0\nnode x partials_follow 0 0\nset p.freq 110\nset p.tilt 0\nwire in.left t.in\nwire t.out x.sound\nwire p.out x.in\nwire x.out so.in\n");
+  follow.play(96000,sine(880,0.4));
+  const Sound end(follow.left.begin() + 48000,follow.left.end());
+  if (getenv("SHOW")) printf("follow: %.4f at 880, %.4f at 440, %.4f at 990\n",partial(end,880),partial(end,440),partial(end,990));
+  CHECK((partial(end,880) > 0.3) && (partial(end,880) < 0.42) && (partial(end,440) < 0.004));
+  follow.play(96000);
+  CHECK(largest(Sound(follow.left.end() - 1000,follow.left.end())) < 0.0001f);
+
+  // drawn: the bars that are down are silent
+
+  Player drawn(begin + "node b bars 0 0\nset b.free 0\nset b.steps 2\nvalues b made 1\nvalues b bar 0 0.5\nnode x partials_loud 0 0\nset x.by 1\nset p.count 33\nset p.freq 220\nwire b.row x.loud\nwire p.out x.in\nwire x.out so.in\n");
+  drawn.play(4800);
+  drawn.play(48000);
+  CHECK((partial(drawn.left,220) < 0.0001) && isNear(partial(drawn.left,220 * 33),partial(play(plain + "set p.count 33\n"),220 * 33),0.0005));
+
+  // nothing clicks when a knob jumps, and nothing is left when the wire is cut off by a container that is turned off
+
+  Player jump(begin + "node x partials_filter 0 0\nset p.freq 50\nset p.tilt 24\nwire p.out x.in\nwire x.out so.in\n");
+  float most = 0.0f;
+  for (int i=0; i<20; i++) { jump.set("x.freq",(i & 1) ? 30.0f : 5000.0f); jump.play(4800); most = fmaxf(most,largestStep(jump.left)); }
+  CHECK(most < 0.02f);
+}
+
 static void testAll() {
   srand(3);
   for (const auto& item : library.getModules()) {
@@ -3453,8 +4644,9 @@ static void printCost() {
 
 int main(int argc, char** argv) {
   if (argc < 2) return 1;
-  CHECK(library.loadDirectory(argv[1]).empty());
+  CHECK(library.loadPlaces({ argv[1] },{ std::string(argv[1]) + "/../units" }).empty());
   library.sound_folders = { std::string(argv[1]) + "/../sounds" };
+  library.picture_folders = { std::string(argv[1]) + "/../pictures" };
   if (argc > 2) { printCost(); return 0; }
   testWaves();
   testParts();
@@ -3484,6 +4676,7 @@ int main(int argc, char** argv) {
   testVoice();
   testMouth();
   testSpectrum();
+  testSpectral();
   testSignalValues();
   testOutputs();
   testSmall();
@@ -3497,11 +4690,22 @@ int main(int argc, char** argv) {
   testChanceFilter();
   testTerrain();
   testWidgets();
+  testMoreWidgets();
+  testFilterCurves();
+  testEffectOrder();
+  testSurface();
+  testNotTooLoud();
   testBuffers();
   testCrossover();
+  testPatternArp();
+  testPictures();
   testWavelets();
   testLoudness();
   testClicks();
+  testMoving();
+  testValues();
+  testWaveletWires();
+  testPartials();
   testAll();
   printf("modules: %i passed, %i failed\n",passed,failed);
   return failed ? 1 : 0;

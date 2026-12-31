@@ -1,0 +1,32 @@
+smie-graph 17
+
+# a string with a bow, like a violin or a cello
+
+plugin name        "Setup bowed string"
+plugin id          "audio.skei.smie.setup.bowed_string"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bowed string"
+plugin type        generator
+
+node notes notes 0 0
+node bowed_string bowed_string -10 260
+show bowed_string knobs
+node envelope envelope 40 100
+show envelope knobs
+set envelope.attack 0.3
+set envelope.sustain 0.7
+set envelope.release 0.2
+node gain gain -10 410
+node audio_out audio_out -10 510
+
+wire notes.freq bowed_string.freq
+wire notes.gate envelope.gate
+wire envelope.out bowed_string.bow
+wire bowed_string.out gain.in
+wire gain.out audio_out.left
+
+knob bowed_string.pressure "Pressure"
+knob bowed_string.place "Place"
+knob bowed_string.bright "Bright"
+knob bowed_string.body "Body"

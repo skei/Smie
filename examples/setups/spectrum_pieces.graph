@@ -1,0 +1,32 @@
+smie-graph 17
+
+# cuts the sound in pieces, in time with the song, and each octave for itself
+
+plugin name        "Setup spectrum pieces"
+plugin id          "audio.skei.smie.setup.spectrum_pieces"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum pieces"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node two to_spectrum 130 80
+node spectrum_pieces spectrum_pieces 50 180
+show spectrum_pieces
+node three from_spectrum 70 510
+node four from_spectrum 190 510
+node audio_out audio_out 110 610
+
+wire audio_in.left one.in
+wire audio_in.right two.in
+wire one.out spectrum_pieces.left
+wire two.out spectrum_pieces.right
+wire spectrum_pieces.left_out three.in
+wire spectrum_pieces.right_out four.in
+wire three.out audio_out.left
+wire four.out audio_out.right
+
+knob spectrum_pieces.steps "Steps"
+knob spectrum_pieces.beats "Beats"
+knob spectrum_pieces.mix "Mix"

@@ -1,0 +1,37 @@
+smie-graph 17
+
+# a gate that is open while the sound is louder than the line
+
+plugin name        "Setup level gate"
+plugin id          "audio.skei.smie.setup.level_gate"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: level gate"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node level_gate level_gate 10 80
+show level_gate
+set level_gate.threshold -20
+node envelope envelope 10 350
+show envelope knobs
+set envelope.attack 0.002
+set envelope.decay 0.15
+set envelope.sustain 0.2
+node noise noise 290 350
+node vca multiply 150 510
+node gain gain 150 610
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 50 760
+
+wire audio_in.left level_gate.in
+wire level_gate.gate envelope.gate
+wire noise.out vca.a
+wire envelope.out vca.b
+wire vca.out gain.in
+wire gain.out audio_out.left
+wire audio_in.left audio_out.right
+
+knob level_gate.threshold "Threshold"
+knob level_gate.hold "Hold"

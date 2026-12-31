@@ -98,6 +98,8 @@ It is one small idea with many uses:
 - After an `envelope`, a `knob` or a velocity, it is **how that feels**.
 - After a sound (with `scale`, so -1 to 1 becomes 0 to 1), it is a **waveshaper**.
 - After a `follower`, and multiplied with the sound, it is a **compressor**, or whatever happens when you draw one upside down.
+
+`curve` is all of the curve at once, in a yellow wire.
 @more waveshaper
 
 ## round
@@ -111,3 +113,20 @@ To the nearest step. 1 gives whole numbers. An lfo in semitones through this is 
 Makes steps and fast changes slower. Use it where something clicks: after a gate, a `steps`, a `button`. With a longer time it is a glide.
 
 `time` is in ms, and the way there is a curve: after that time about two thirds of the way is done.
+
+## surface
+@setup xy_pad.x_out > surface.x; xy_pad.y_out > surface.y; surface.out > filter.cutoff; audio_in.left > filter.in; filter.low > audio_out.left
+@set surface.low=100 surface.high=8000 surface.start=1 xy_pad.x=0.6 xy_pad.y=0.3 filter.resonance=0.5
+A piece of ground, seen from the front. `x` is how far to the right, `y` is how far in, and what comes out is how high it is there: `low` at the bottom and `high` at the top. Pull the points up and down to shape it. `points` is how many there are in each direction, and the shape stays when you change it.
+
+It is `curve_points` with one more direction. Connect the same pad to several surfaces, and one finger moves everything at once, each thing in its own way.
+
+**Try this**
+
+- A `random` with some `smooth` to each of the inputs: something that never repeats, but only goes where you have made a road.
+- `velocity` to `x` and the key, through a `scale`, to `y`: how hard and how high you play decide together how bright it is.
+- `start` on *stairs* and `soft` off: a finger that chooses between a few places.
+- Double-click beside the points, and it begins again.
+
+See `examples/instruments/finger`.
+@more bilinear vectorsynth

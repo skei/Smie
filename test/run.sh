@@ -7,7 +7,7 @@
 # needs SA_Toolkit2 (beside this project, or in SA_TOOLKIT).
 # tcc, clap-validator, validator (from the VST3 SDK, or in VST3_VALIDATOR), Xvfb, xdotool, xclip and jackd are used if they are there.
 
-PARTS="code modules live export plugin window files panels front play extension programs"
+PARTS="code modules live plugin window files panels front play extension export programs"
 
 cd "$(dirname "$0")/.."
 TOOLKIT="${SA_TOOLKIT:-$PWD/../SA_Toolkit2}"
@@ -22,7 +22,7 @@ function fail { echo "FAILED: $1"; FAILED=1; }
 
 if [ $# != 1 ]; then
   for part in ${@:-$PARTS}; do
-    [ $part = programs ] && wait                          # it types fast, and loses letters if the machine is busy
+    case $part in export|programs) wait;; esac            # export keeps the whole machine busy, and programs types fast: it loses letters then
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.2; done
     ( bash test/run.sh $part > "$TEMP/$part.txt" 2>&1; result=$?; sed "s/^/$part: /" "$TEMP/$part.txt"; [ $result = 0 ] || echo "$part" >> "$TEMP/failed" ) &
   done
@@ -46,8 +46,9 @@ function prepare_hosts {
   [ -n "$VST3_VALIDATOR" ] || echo "skipped: the vst3 validator was not found"
   function validate_vst3 {
     [ -n "$VST3_VALIDATOR" ] || return
-    "$VST3_VALIDATOR" "$1" > "$TEMP/validator.txt" 2>&1 || { fail "vst3 validator $1"; cat "$TEMP/validator.txt"; }
-    grep "tests passed" "$TEMP/validator.txt" | tail -n 1
+    local said="$TEMP/validator$BASHPID.txt"              # more than one can run at the same time
+    "$VST3_VALIDATOR" "$1" > "$said" 2>&1 || { fail "vst3 validator $1"; cat "$said"; }
+    grep "tests passed" "$said" | tail -n 1
   }
 }
 
@@ -79,7 +80,7 @@ Requires: smie_isnt_here" > "$TEMP/odd/lib/pkgconfig/smieneeds.pc"
 
 function prepare_home {
   # everything that is written goes to a copy
-  cp -r sounds pictures modules examples templates configs extensions themes licenses.txt "$TEMP/" && mkdir -p "$TEMP/home" "$TEMP/src" && cp -r src/vst3 src/front src/api src/core "$TEMP/src/" && mkdir "$TEMP/src/app" && cp src/app/smie_keyboard.h "$TEMP/src/app/"
+  cp -r sounds pictures modules units examples templates configs extensions themes licenses.txt "$TEMP/" && mkdir -p "$TEMP/home" "$TEMP/src" && cp -r src/vst3 src/front src/api src/core "$TEMP/src/" && mkdir "$TEMP/src/app" && cp src/app/smie_keyboard.h "$TEMP/src/app/"
   export SMIE_HOME="$TEMP" SA_TOOLKIT="$TOOLKIT" HOME="$TEMP/home"
   unset XDG_CONFIG_HOME XDG_STATE_HOME
 }
@@ -119,12 +120,21 @@ function part_code {
   [ "$(build/smie-cli --version)" = "smie $(grep "define SMIE_VERSION" src/core/smie_version.h | cut -d'"' -f2)" ] || fail "the version"
   bash -n install.sh && bash -n info.sh && bash -n build/release || fail "a script"
 
+  # a script from reaper, made into a module
+
+  if command -v python3 > /dev/null; then
+    mkdir -p "$TEMP/script"
+    python3 tools/jsfx_to_mod.py test/script.jsfx --out "$TEMP/script" --name old_script > /dev/null || fail "jsfx_to_mod.py"
+    printf 'smie-graph 17\nplugin name "Script"\nplugin type effect\nnode in audio_in 0 0\nnode old old_script 0 100\nnode out audio_out 0 200\nwire in.left old.left\nwire in.right old.right\nwire old.left_out out.left\nwire old.right_out out.right\n' > "$TEMP/script/script.graph"
+    build/smie-cli export "$TEMP/script/script.graph" --modules "$TEMP/script" --target c --out "$TEMP/script/c" > /dev/null && gcc -std=c99 -Wall -Werror -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -c "$TEMP/script/c/"*.c -o "$TEMP/script/script.o" || fail "a script from reaper"
+  fi
+
   # is docs/module-list.md as new as the modules? only a note, because you may have changed some of them
 
   build/smie-cli module-list > "$TEMP/module-list.md" && grep -q '^| `ladder` | a warm .*[*][*]cutoff[*][*] 1000 Hz (20 to 18000)' "$TEMP/module-list.md" || fail "module-list"
   cmp -s "$TEMP/module-list.md" docs/module-list.md || echo "note: docs/module-list.md is not the same as the modules. to make it again: build/smie-cli module-list > docs/module-list.md"
 
-  mkdir -p "$TEMP/newer/templates/clap" && cp -r modules src templates "$TEMP/newer/" && echo '#if @FROM_LATER@' > "$TEMP/newer/templates/clap/plugin.cpp"
+  mkdir -p "$TEMP/newer/templates/clap" && cp -r modules units src templates "$TEMP/newer/" && echo '#if @FROM_LATER@' > "$TEMP/newer/templates/clap/plugin.cpp"
   sed 's/^smie-graph .*/smie-graph 10/; s/^\(knob .*"Second saw"\)/\1 show whole/' examples/instruments/synth.graph > "$TEMP/whole.graph"
   build/smie-cli export "$TEMP/whole.graph" --target c --out "$TEMP/whole" >/dev/null && gcc -std=c99 -Wall -Werror -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -c "$TEMP/whole/"*.c -o "$TEMP/whole.o" || fail "a knob with whole numbers"
   grep -q '{ "Second saw".*, 96, 1, "" }' "$TEMP/whole/"*.c || fail "a knob with whole numbers, in c"
@@ -173,26 +183,44 @@ echo "patch.c:3:10: fatal error: math.h: No such file or directory" >&2; exit 1'
   HOME="$TEMP/home" "$TEMP/smie_document_test" "$TEMP" "$TOOLKIT" || FAILED=1
 }
 
+# exports one, and lets the validators try it. runs beside others, and says "done" when all is well
+
+function export_one {
+  FAILED=0
+  build/smie-cli export "$(ls examples/{instruments,effects,other}/$1.graph 2>/dev/null)" --toolkit "$TOOLKIT" --out "$TEMP/$1" >/dev/null || return
+  validate_vst3 "$TEMP/$1/"*.vst3
+  [ -z "$VALIDATOR" ] || "$VALIDATOR" validate "$TEMP/$1/"*.clap > "$TEMP/said/$1.clap.txt" 2>&1 || { cat "$TEMP/said/$1.clap.txt"; return; }
+  [ $FAILED = 1 ] || echo done
+}
+
 function part_export {
   prepare_hosts
+
+  # they all have to build and pass the validators. a few at a time, each one writes what it says to a file of its own
+
+  [ -n "$VALIDATOR" ] || echo "skipped: clap-validator was not found"
+  JOBS=$(( $(nproc) - 1 )); [ $JOBS -ge 1 ] || JOBS=1; [ $JOBS -le 6 ] || JOBS=6
+  NAMES="icicles smoke choir mael synth lead beat echo drone tabs paths talk mosaic blobs hello spiral blocks clang dream mirror tunnel flight orbit babble order draw life patchbay upside finger radio relief lava drawing stars window rain paint harp ghost pad space duck drums chords arp pattern tuned robot bells waves samples amp glitch octaves broken shadow hand dictator jump time scrub sweep multiband layers follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain"
+  mkdir -p "$TEMP/said"
+  for name in $NAMES; do
+    while [ $(jobs -rp | wc -l) -ge $JOBS ]; do wait -n; done
+    export_one "$name" > "$TEMP/said/$name.txt" 2>&1 &
+  done
+  wait
+  for name in $NAMES; do
+    grep -v "^done$" "$TEMP/said/$name.txt"
+    grep -h "tests run" "$TEMP/said/$name.clap.txt" 2>/dev/null
+    [ "$(tail -n 1 "$TEMP/said/$name.txt")" = done ] || fail "$name"
+  done
+
+  # what some of them sound like, and how they follow the host
+
   for name in drone echo synth lead beat mael; do
-    build/smie-cli export examples/*/$name.graph --toolkit "$TOOLKIT" --out "$TEMP/$name" >/dev/null || { fail "export $name"; continue; }
     "$TEMP/smie_host" "$TEMP/$name/"*.clap "$TEMP/$name.wav" || fail "$name"
     "$TEMP/smie_vst3_host" "$TEMP/$name/"*.vst3 sound "$TEMP/$name.wav" || fail "$name as vst3"
     [ "$name" != synth ] || "$TEMP/smie_host" "$TEMP/$name/"*.clap notes || fail "a knob for one note"
     [ "$name" != mael ] || "$TEMP/smie_host" "$TEMP/$name/"*.clap "$TEMP/$name.wav" | grep -q "latency: 96 of 48000" || fail "how late it is"
     [ "$name" != beat ] || "$TEMP/smie_host" "$TEMP/$name/"*.clap song || fail "following the tempo"
-    validate_vst3 "$TEMP/$name/"*.vst3
-    if [ -n "$VALIDATOR" ]; then
-      "$VALIDATOR" validate "$TEMP/$name/"*.clap > "$TEMP/validator.txt" 2>&1 || { fail "clap-validator $name"; cat "$TEMP/validator.txt"; }
-      grep "tests run" "$TEMP/validator.txt"
-    else echo "skipped: clap-validator was not found"; fi
-  done
-
-  for name in pad space duck drums chords arp tuned robot bells waves samples amp glitch octaves broken shadow hand dictator jump time scrub sweep multiband layers follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain; do
-    build/smie-cli export examples/*/$name.graph --toolkit "$TOOLKIT" --out "$TEMP/$name" >/dev/null || { fail "export $name"; continue; }
-    validate_vst3 "$TEMP/$name/"*.vst3
-    [ -z "$VALIDATOR" ] || "$VALIDATOR" validate "$TEMP/$name/"*.clap > "$TEMP/validator.txt" 2>&1 || { fail "clap-validator $name"; cat "$TEMP/validator.txt"; }
   done
 
   # how long they are heard after the sound has stopped, also as vst3. 2147483647 and 4294967295 are forever
@@ -317,7 +345,7 @@ function part_window {
     echo "show wait 1000"; sleep 2
     xdotool mousemove 60 125 click 1; sleep 0.3; xdotool mousemove 60 146 mousedown 1 mousemove 200 300 mousemove 600 420; sleep 0.2; xdotool mouseup 1; sleep 0.3   # audio_in
     xdotool mousemove 600 420 mousedown 1 mousemove 600 440 mousemove 600 850; sleep 1; xdotool mouseup 1; sleep 0.3
-    xdotool mousemove 60 125 click 1; sleep 0.3; xdotool mousemove 60 146 click 1; sleep 0.3; xdotool mousemove 60 314 click 1; sleep 0.5   # midi, notes
+    xdotool mousemove 60 125 click 1; sleep 0.3; xdotool mousemove 60 146 click 1; sleep 0.3; xdotool mousemove 60 356 click 1; sleep 0.5   # midi, notes
     echo "save $TEMP/drag_state quit"
   ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/drag.txt" || fail "smie_window_host"
   grep -aq "node audio_in1" "$TEMP/drag_state" || fail "dragging a module to the graph"
@@ -325,13 +353,38 @@ function part_window {
   grep -aq "node notes1" "$TEMP/drag_state" || fail "closing a group in the browser"
   grep -q '^groups = "\?midi"\?$' "$TEMP/home/.local/state/smie/audio.skei.smie.cfg" || { fail "remembering which groups are open"; cat "$TEMP/home/.local/state/smie/audio.skei.smie.cfg"; }
 
+  # drop modules from the search on a wire, on a module, and on a pin. see src/graph/smie_drop.h
+
+  (
+    find_module() { xdotool mousemove 60 97 click 1 key ctrl+a type --delay 50 "$1"; sleep 0.4; }
+    drag_first() { xdotool mousemove 40 125 mousedown 1 mousemove 200 200 mousemove $(($1 - 10)) $2; sleep 0.2; xdotool mousemove $1 $2; sleep 0.2; xdotool mouseup 1; sleep 0.5; }
+    echo "show wait 1000"; sleep 2
+    find_module drive;  drag_first 484 330
+    find_module gain;   drag_first 484 330
+    find_module noise;  drag_first 515 460
+    echo "save $TEMP/drop_state quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/drop.txt" || fail "smie_window_host"
+  for wire in "in.left gain1.in" "gain1.out out.left" "noise1.out out.right"; do grep -aq "^wire $wire" "$TEMP/drop_state" || { fail "dropping modules: $wire"; grep -a "^wire" "$TEMP/drop_state"; }; done
+
+  # all the modules small. see src/graph/smie_closer.h
+
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 200 570 click 1 key ctrl+a; sleep 0.3; xdotool key l; sleep 0.5; xdotool mousemove 170 570; sleep 0.3
+    echo "save $TEMP/small_state"; sleep 0.5
+    xdotool key l; sleep 0.5; echo "save $TEMP/large_state"
+    echo "wait 200 quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/small.txt" || fail "smie_window_host"
+  [ "$(grep -ac "^show .* small" "$TEMP/small_state")" = 2 ] || fail "making modules small"
+  grep -aq "^node out audio_out 40 300" "$TEMP/large_state" && ! grep -aq " small" "$TEMP/large_state" || { fail "making them large again"; grep -a "^node" "$TEMP/large_state"; }
+
   # close the graph with the middle button, and open it again from the menu. then drop a new wire on nothing, and choose the first
 
   (
     echo "show wait 1000"; sleep 2
-    xdotool mousemove 185 70 click 2; sleep 0.3; xdotool mousemove 95 12 click 1; sleep 0.3; xdotool mousemove 113 131 click 1; sleep 0.5
+    xdotool mousemove 185 70 click 2; sleep 0.3; xdotool mousemove 95 12 click 1; sleep 0.3; xdotool mousemove 113 159 click 1; sleep 0.5
     xdotool mousemove 484 213 mousedown 1 mousemove 600 250 mousemove 700 300; sleep 0.2; xdotool mouseup 1; sleep 0.3
-    xdotool mousemove 740 176 click 1; sleep 0.5
+    xdotool mousemove 740 101 click 1; sleep 0.5
     echo "save $TEMP/drop_state quit"
   ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/drop.txt" || fail "smie_window_host"
   grep -aq "wire in.left [a-z_]*1\.in" "$TEMP/drop_state" || { fail "dropping a wire on nothing"; grep -a "^node\|^wire" "$TEMP/drop_state"; }
@@ -374,6 +427,16 @@ function part_files {
   grep -aq 'file bell sound "kick.wav"' "$TEMP/files_state3" || { fail "choosing a sound on the front"; grep -a "^file" "$TEMP/files_state3"; }
   grep -aq '^set soft.cutoff 3000$' "$TEMP/files_state3" || { fail "typing a value on the front"; grep -a "soft.cutoff" "$TEMP/files_state3"; }
   grep -aq '^set growl.position 0.[78]' "$TEMP/files_state3" || { fail "dragging in the picture of a wavetable"; grep -a "growl.position" "$TEMP/files_state3"; }
+
+  # the right button on a picture that sound is made of: another picture
+
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 103 70 click 1; sleep 0.5; xdotool mousemove 60 97 click 1 type --delay 50 "drawing"; sleep 0.3; xdotool key Return; sleep 1.5
+    xdotool mousemove 450 250 click 3; sleep 0.6; xdotool mousemove 480 283 click 1; sleep 1
+    echo "save $TEMP/files_state4 quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/files.txt" || fail "smie_window_host"
+  grep -aq 'file tones image "coast.png"' "$TEMP/files_state4" || { fail "choosing a picture to make sound of"; grep -a "^file" "$TEMP/files_state4"; }
 }
 
 function part_panels {
@@ -419,7 +482,7 @@ function part_panels {
   grep -q 'graphs = "~/projects/old/"' "$LAYOUT" || { fail "remembering the folder with graphs"; cat "$LAYOUT"; }
   rm -f "$LAYOUT"
 
-  # save as: a new name, one that is regretted, and one that is already there. then delete a module. the test
+  # save as: a new name, one that is regretted, and one that is already there. then move a module to a new folder, and delete it. the test
   # has no folder of its own for modules, so they are together with those that come with smie
 
   sed "s/^module mix/module mix_2/" modules/mix.mod > "$TEMP/modules/mix_2.mod"
@@ -432,7 +495,9 @@ function part_panels {
       sleep 0.4
     done
     xdotool mousemove 60 97 click 1 type --delay 50 "mix_2"; sleep 0.3
-    xdotool mousemove 60 125; sleep 0.2; xdotool click 3; sleep 0.3; xdotool mousemove 100 163; sleep 0.3; xdotool mousemove 220 165; sleep 0.3; xdotool click 1; sleep 0.5
+    xdotool mousemove 60 125; sleep 0.2; xdotool click 3; sleep 0.3; xdotool mousemove 100 163; sleep 0.3; xdotool mousemove 220 165; sleep 0.3; xdotool click 1; sleep 0.3    # move to, new folder
+    xdotool type --delay 40 "old/mixers"; xdotool key Return; sleep 1.5; cp -r "$TEMP/modules/old" "$TEMP/moved"
+    xdotool mousemove 60 125; sleep 0.2; xdotool click 3; sleep 0.3; xdotool mousemove 100 186; sleep 0.3; xdotool mousemove 220 188; sleep 0.3; xdotool click 1; sleep 0.5    # delete
     echo "restarts"                                               # and open a graph that is a little late
     xdotool mousemove 103 70 click 1; sleep 0.5; xdotool mousemove 60 97 click 1 type --delay 50 "mael"; sleep 0.3; xdotool key Return; sleep 1
     echo "restarts quit"
@@ -440,7 +505,8 @@ function part_panels {
   grep -q "First one" "$TEMP/graphs/first_one.graph" || fail "save as should write a file"
   grep -q '"In a folder"' "$TEMP/home/other/new/in_a_folder.graph" && [ ! -e "$TEMP/graphs/in_a_folder.graph" ] || fail "save as in another folder"
   [ -e "$TEMP/graphs/second_one.graph" ] && fail "escape in save as should not write anything"
-  [ ! -e "$TEMP/modules/mix_2.mod" ] && [ -e "$TEMP/home/.local/state/smie/deleted/mix_2.mod" ] || fail "deleting a module"
+  [ -e "$TEMP/moved/mixers/mix_2.mod" ] || fail "moving a module to a new folder"
+  [ ! -e "$TEMP/modules/old/mixers/mix_2.mod" ] && [ -e "$TEMP/home/.local/state/smie/deleted/mix_2.mod" ] || fail "deleting a module"
   [ "$(grep restarts "$TEMP/save_as.txt" | tr '\n' ' ')" = "restarts 0 restarts 1 " ] || { fail "the host should be told about the latency"; cat "$TEMP/save_as.txt"; }
 }
 
@@ -486,6 +552,30 @@ function part_front {
   build/smie-cli export examples/effects/sweep.graph --toolkit "$TOOLKIT" --out "$TEMP/sweep" >/dev/null || fail "export sweep"
   ( echo "show wait 1000"; sleep 2; xdotool mousemove 70 237 click 1; sleep 0.5; echo "params 1"; xdotool mousemove 70 225 click 1; sleep 0.5; echo "params 1"; xdotool mousemove 70 238 click 5; sleep 0.5; echo "params 1 quit" ) | "$TEMP/smie_window_host" "$TEMP/sweep/smie_sweep.clap" > "$TEMP/front.txt" || fail "the window of sweep"
   [ "$(grep "Kind = " "$TEMP/front.txt" | sed 's/.*(\(.*\)).*/\1/' | tr '\n' ' ')" = "steep-low high steep-high " ] || { fail "a list in an exported plugin"; cat "$TEMP/front.txt"; }
+
+  # tabs: turn a knob on the second page. then scroll to the last knob in the box beside it, and turn that
+
+  build/smie-cli export examples/instruments/tabs.graph --toolkit "$TOOLKIT" --out "$TEMP/tabs" >/dev/null || fail "export tabs"
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 123 57 click 1; sleep 0.3; xdotool mousemove 50 110 mousedown 1 mousemove 50 120 mousemove 50 140 mouseup 1; sleep 0.3
+    xdotool mousemove 324 100 click --repeat 12 --delay 30 5; sleep 0.8; xdotool mousemove 363 192 mousedown 1 mousemove 363 170 mousemove 363 150 mouseup 1; sleep 0.5
+    echo "params 31 quit"
+  ) | "$TEMP/smie_window_host" "$TEMP/tabs/smie_tabs.clap" > "$TEMP/front.txt" || fail "the window of tabs"
+  ! grep -q "Ring 1 = 0.9500" "$TEMP/front.txt" && ! grep -q "Delay 2 = 0.6000" "$TEMP/front.txt" && grep -q "Delay 1 = 0.8000" "$TEMP/front.txt" && grep -q "Shape 1 = 0.6000" "$TEMP/front.txt" || { fail "tabs and scrolling in an exported plugin"; cat "$TEMP/front.txt"; }
+
+  # and in the front editor: the page Loudness, a knob from the other box onto it, one more page, and that before the last
+
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 103 70 click 1; sleep 0.5; xdotool mousemove 60 97 click 1 type --delay 50 "tabs"; sleep 0.3; xdotool key Return; sleep 1.5
+    xdotool mousemove 308 41 click 1; sleep 0.5; xdotool mousemove 181 98 click 1; sleep 0.3
+    xdotool mousemove 608 253 click 1; sleep 0.3; xdotool mousemove 762 475 mousedown 1 mousemove 700 480 mousemove 600 490; sleep 0.2; xdotool mouseup 1; sleep 0.3
+    xdotool mousemove 246 253 click 1; sleep 0.3; xdotool mousemove 439 126 click 1; sleep 0.3; xdotool mousemove 547 126 click 1; sleep 0.3
+    xdotool mousemove 185 70 click 1; sleep 0.3
+    echo "save $TEMP/tabs_state quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap audio.skei.smie.synth > "$TEMP/front.txt" || fail "tabs in the front editor"
+  grep -aq '^front pages 1 "Waves" "Delays" "Tone" "Page 5" "Loudness"' "$TEMP/tabs_state" && grep -aq "^front knob level2.gain 2[0-9]0 160 70 78 in 1 5" "$TEMP/tabs_state" || { fail "tabs in the front editor"; grep -a "^front" "$TEMP/tabs_state"; }
 
   # pictures: a slider with a handle, a switch with two frames, and a button. the background has a color that nothing else has
 
@@ -738,6 +828,7 @@ function part_programs {
   build/smie --config text_editor "$TEMP/tabs/number1.txt" > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
+  xdotool mousemove 300 300 click 1; sleep 0.2                    # there is no window manager here, so a new window has no keys until it is clicked
   for y in 131 154; do $K ctrl+o; sleep 0.5; xdotool mousemove 85 $y click 1; sleep 0.5; done
   xdotool mousemove 40 71 mousedown 1 mousemove 60 71; sleep 0.1; xdotool mousemove 130 71; sleep 0.2; xdotool mouseup 1; sleep 0.3
   xdotool mousemove 60 71; sleep 0.2; xdotool click 1; sleep 0.3                                            # number2

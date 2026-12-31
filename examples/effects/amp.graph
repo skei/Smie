@@ -26,7 +26,7 @@ show hall
 file hall room "hall.wav"
 set hall.mix 0.2
 node volume volume 60 920
-set volume.level -13
+set volume.level -16
 node out audio_out 80 1040
 
 wire in.left both.a

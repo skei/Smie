@@ -3,6 +3,7 @@
 
 module contour
 group modulation
+uses gfx widgets
 main attack release
 tail release * 1.5f
 in signal gate
@@ -13,6 +14,7 @@ in param release = 0.3 min 0.001 max 10 unit s scale log
 in param loop = 0 min 0 max 1 face switch                      # sustain is where it turns
 out signal out
 meter value
+size 240 90 new                                                # graphs from before it had a picture show only the knobs
 state:
     float value;
     float attack, decay, release;
@@ -38,3 +40,15 @@ sample:
     }
     out = s.value;
     if (s.stage != 0) voice_busy = 1;
+gfx:
+    const widget_envelope e = { attack, -1, decay, sustain, release, -0.1833f, -0.575f, -0.575f, 10.0f, 0 };
+    widget_envelope_draw(gfx,&e,s.stage,s.value,0,0,gfx_w,gfx_h);
+mouse:
+    const widget_envelope usual = { 0.01f, -1, 0.3f, 0.4f, 0.3f, 0, 0, 0, 10.0f, 0 };
+    widget_envelope e = { attack, -1, decay, sustain, release, -0.1833f, -0.575f, -0.575f, 10.0f, 0 };
+    if (widget_envelope_mouse(&e,&usual,mouse,0,0,gfx_w,gfx_h)) {
+      attack = e.attack;
+      decay = e.decay;
+      sustain = e.sustain;
+      release = e.release;
+    }

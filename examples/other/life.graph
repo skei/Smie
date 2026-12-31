@@ -1,0 +1,113 @@
+smie-graph 17
+
+# squares that live their own life, and pluck eight strings: the game of life, by john conway. it plays by itself, in time with the song. click to put new
+# squares there, and see what becomes of them. each row is a string, and the lowest is the deepest one
+
+plugin name        "Smie Life"
+plugin id          "audio.skei.smie.life"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node squares life 0 0
+set squares.every 32
+show squares picture
+node string1 string 0 260
+set string1.freq 110
+set string1.ring 4.0
+set string1.pluck 0.6
+node string2 string 190 260
+set string2.freq 130.813
+set string2.ring 3.7
+set string2.pluck 0.6
+node string3 string 380 260
+set string3.freq 164.814
+set string3.ring 3.4
+set string3.pluck 0.6
+node string4 string 570 260
+set string4.freq 195.998
+set string4.ring 3.1
+set string4.pluck 0.6
+node string5 string 760 260
+set string5.freq 220
+set string5.ring 2.8
+set string5.pluck 0.6
+node string6 string 950 260
+set string6.freq 261.626
+set string6.ring 2.5
+set string6.pluck 0.6
+node string7 string 1140 260
+set string7.freq 329.628
+set string7.ring 2.2
+set string7.pluck 0.6
+node string8 string 1330 260
+set string8.freq 391.995
+set string8.ring 1.9
+set string8.pluck 0.6
+node left1 mix 0 440
+node left2 mix 0 520
+node right1 mix 400 440
+node right2 mix 400 520
+node clean_left dc_blocker 0 600
+node clean_right dc_blocker 400 600
+node echo echoes 0 680
+set echo.beats 0.75
+set echo.loud 0.3
+node space reverb 0 780
+set space.size 0.8
+set space.time 4
+set space.mix 0.3
+node volume volume 0 900
+set volume.level -4
+node out audio_out 0 1010
+
+wire squares.gate1 string1.gate
+wire squares.gate2 string2.gate
+wire squares.gate3 string3.gate
+wire squares.gate4 string4.gate
+wire squares.gate5 string5.gate
+wire squares.gate6 string6.gate
+wire squares.gate7 string7.gate
+wire squares.gate8 string8.gate
+wire string1.out left1.a
+wire string3.out left1.b
+wire string5.out left1.c
+wire string7.out left1.d
+wire left1.out left2.a
+wire string2.out left2.b
+wire left2.out clean_left.in
+wire clean_left.out echo.left
+wire string2.out right1.a
+wire string4.out right1.b
+wire string6.out right1.c
+wire string8.out right1.d
+wire right1.out right2.a
+wire string1.out right2.b
+wire right2.out clean_right.in
+wire clean_right.out echo.right
+wire echo.left_out space.left
+wire echo.right_out space.right
+wire space.left_out volume.left
+wire space.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob squares.beats "Step"
+knob squares.every "Changes"
+knob squares.again "Again"
+knob echo.loud "Echo"
+knob space.mix "Room"
+knob volume.level "Volume"
+
+front size 520 420
+front text "Smie Life" 20 8 240 34 24
+front text "click to put new ones there. each row is a string" 21 43 480 18 12
+front view squares 20 70 480 230
+front knob squares.beats 20 334 80 50 number
+front knob squares.every 105 334 80 50 number
+front knob squares.again 190 334 80 50 switch
+front knob echo.loud 280 320 70 90
+front knob space.mix 355 320 70 90
+front knob volume.level 430 320 70 90

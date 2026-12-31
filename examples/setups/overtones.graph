@@ -1,0 +1,32 @@
+smie-graph 17
+
+# draw a sound
+
+plugin name        "Setup overtones"
+plugin id          "audio.skei.smie.setup.overtones"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: overtones"
+plugin type        generator
+
+node notes notes 0 0
+node overtones overtones 0 100
+show overtones
+node envelope envelope 370 100
+set envelope.release 0.3
+node multiply multiply 180 380
+node gain gain 180 480
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 180 630
+
+wire notes.freq overtones.freq
+wire notes.gate envelope.gate
+wire overtones.out multiply.a
+wire envelope.out multiply.b
+wire multiply.out gain.in
+wire gain.out audio_out.left
+
+knob overtones.bright "Bright"
+knob overtones.odd "Odd"
+knob overtones.stretch "Stretch"

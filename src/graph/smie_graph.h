@@ -39,6 +39,8 @@ struct SMIE_FrontPlace {
   float y     = 0.0f;
   float w     = 0.0f;
   float h     = 0.0f;
+  int   area  = 0;      // the box with pages it is in, or 0
+  int   page  = 0;      // which one, from 0
 };
 
 struct SMIE_FrontText {
@@ -47,6 +49,8 @@ struct SMIE_FrontText {
   SMIE_FrontPlace place   = {};
   float           size    = 14.0f;    // of the letters, if it isn't a box
   std::string     theme   = "";       // the colors of a box and what is in it, a file in themes/. empty = the same as around it
+  int             owns    = 0;        // its number, if it is a box that has pages or scrolls
+  SMIE_Strings    tabs    = {};       // the names of the pages. none = it only scrolls
 };
 
 // a picture from a file, behind everything else
@@ -86,6 +90,8 @@ struct SMIE_Node {
   bool                    show    = false; // its knobs and meters are shown in the graph
   bool                    show_main = false;     // but only the main ones, if the module says which they are
   bool                    show_picture = false;  // and what gfx: draws
+  bool                    picture_asked = false; // it was written "show <node> picture". see SMIE_Module.is_new_picture
+  bool                    is_small = false;      // only an icon in the graph
   SMIE_Module             box     = {};   // only for containers: the pins
   SMIE_FrontPlace         front   = {};   // the picture, if the module has one
   int                     fast    = 1;    // containers: what is inside runs this many times for each sample: 1, 2, 4 or 8
@@ -218,22 +224,16 @@ inline const SMIE_Module& SMIE_GetSwitchModule() {
 
 // and one of these for each signal that goes out of it
 
-inline const SMIE_Module& SMIE_GetSwitchedModule() {
-  static SMIE_Module module;
-  if (module.name.empty()) module.parse("",
-    "module switched\nin signal on_sound\nin signal off_sound\nin signal level\nout signal out\n"
-    "sample:\n    out = (level < 1.0f) ? off_sound + level * (on_sound - off_sound) : on_sound;\n");
-  return module;
-}
-
-// the same for a spectrum. they overlap, so it doesn't click
-
-inline const SMIE_Module& SMIE_GetSwitchedSpectrumModule() {
-  static SMIE_Module module;
-  if (module.name.empty()) module.parse("",
-    "module switched\nin spectrum on_sound\nin spectrum off_sound\nin signal level\nout spectrum out\n"
-    "sample:\n    out = (level < 0.5f) ? off_sound : on_sound;\n");
-  return module;
+inline const SMIE_Module& SMIE_GetSwitchedModule(SMIE_PinType AType) {
+  static SMIE_Module modules[SMIE_MAX_PIN_TYPES];
+  SMIE_Module* module = &modules[AType];
+  if (module->name.empty()) {
+    const std::string type = SMIE_GetPinTypeName(AType);
+    module->parse("","module switched\nin " + type + " on_sound\nin " + type + " off_sound\nin signal level\nout " + type + " out\nsample:\n" + (SMIE_IsPointer(AType)
+      ? "    out = (level < 0.5f) ? off_sound : on_sound;\n"                 // spectrums overlap, so it doesn't click
+      : "    out = (level < 1.0f) ? off_sound + level * (on_sound - off_sound) : on_sound;\n"));
+  }
+  return *module;
 }
 
 //----------------------------------------------------------------------
@@ -315,6 +315,22 @@ public: // nodes
     nodes.erase(nodes.begin() + index);
     for (size_t i=wires.size(); i-- > 0; ) if ((wires[i].from_node == AName) || (wires[i].to_node == AName)) wires.erase(wires.begin() + i);
     for (size_t i=knobs.size(); i-- > 0; ) if (knobs[i].node == AName) knobs.erase(knobs.begin() + i);
+  }
+
+  //----------
+
+  // everywhere it is used. the new name must be free
+
+  void renameNode(const std::string& AOld, const std::string& ANew) {
+    int index = findNode(AOld);
+    if (index < 0) return;
+    nodes[index].name = ANew;
+    for (SMIE_Node& node : nodes) if (node.parent == AOld) node.parent = ANew;
+    for (SMIE_Wire& wire : wires) {
+      if (wire.from_node == AOld) wire.from_node = ANew;
+      if (wire.to_node == AOld) wire.to_node = ANew;
+    }
+    for (SMIE_Knob& knob : knobs) if (knob.node == AOld) knob.node = ANew;
   }
 
 //------------------------------
@@ -504,14 +520,14 @@ public: // containers
 
     // a signal or spectrum out of a container that can be turned off goes through a node, that is outside of it. returns its name
 
-    auto addSwitched = [&](const SMIE_Node& AContainer, const std::string& APin, const SMIE_Wire* AFrom, int AInput, bool AIsSpectrum) {
+    auto addSwitched = [&](const SMIE_Node& AContainer, const std::string& APin, const SMIE_Wire* AFrom, int AInput, SMIE_PinType AType) {
       const std::string& name = AContainer.name;
       std::string result = makeName(name + "_" + APin + "_switched");
       if (!done.insert(result).second) return result;
       SMIE_Node made;
       made.name = result;
       made.module = "switched";
-      made.box = AIsSpectrum ? SMIE_GetSwitchedSpectrumModule() : SMIE_GetSwitchedModule();
+      made.box = SMIE_GetSwitchedModule(AType);
       made.is_param = true;
       setPlace(&made,AContainer.parent,switches,&fast);
       AResult->nodes.push_back(made);
@@ -529,7 +545,7 @@ public: // containers
         std::vector<int> around;
         for (int at = findNode(nodes[to].parent); at >= 0; at = findNode(nodes[at].parent)) if (hasSwitch(nodes[at])) around.insert(around.begin(),at);
         for (int at : around) {
-          std::string name = addSwitched(nodes[at],wire.to_node + "_" + wire.to_pin,nullptr,-1,false);
+          std::string name = addSwitched(nodes[at],wire.to_node + "_" + wire.to_pin,nullptr,-1,SMIE_PIN_SIGNAL);
           todo.push_back({ name, "out", last.to_node, last.to_pin });
           last.to_node = name;
           last.to_pin = "on_sound";
@@ -547,7 +563,7 @@ public: // containers
         const SMIE_Wire* next = findInputWire(direct.from_node,direct.from_pin);
         int output = SMIE_Module::findPin(nodes[from].box.outputs,direct.from_pin);
         if (next && hasSwitch(nodes[from]) && (output >= 0) && (nodes[from].box.outputs[output].type != SMIE_PIN_PARAM)) {
-          direct.from_node = addSwitched(nodes[from],direct.from_pin,next,findPassed(nodes[from],output),nodes[from].box.outputs[output].type == SMIE_PIN_SPECTRUM);
+          direct.from_node = addSwitched(nodes[from],direct.from_pin,next,findPassed(nodes[from],output),nodes[from].box.outputs[output].type);
           direct.from_pin = "out";
           break;
         }
@@ -918,7 +934,7 @@ public:
       if ((from < 0) || (to < 0) || !voice[from] || voice[to]) continue;
       const SMIE_Module* module = findModule(ALibrary,nodes[to]);
       int pin = SMIE_Module::findPin(module->inputs,wire.to_pin);
-      if ((pin >= 0) && (module->inputs[pin].type != SMIE_PIN_SIGNAL) && !isHeld(ALibrary,wire)) return wire.to_node + "." + wire.to_pin + ((module->inputs[pin].type == SMIE_PIN_SPECTRUM) ? ": each note has its own spectrum, and they can't be mixed. put a from_spectrum in between" : ": only signals can be mixed, not params");
+      if ((pin >= 0) && (module->inputs[pin].type != SMIE_PIN_SIGNAL) && !isHeld(ALibrary,wire)) return wire.to_node + "." + wire.to_pin + ": " + SMIE_GetPinType(module->inputs[pin].type).mix;
     }
     for (size_t i=0; i<nodes.size(); i++) {
       std::string first, second, place;
@@ -1139,7 +1155,7 @@ public: // file
         else {
           float number = 0.0f;
           if (!SMIE_ParseFloat(words[1],&number) || (number < 1.0f) || (number != floorf(number))) error = "this is not a smie graph";
-          else if (number > 18.0f) error = "made by a newer version";
+          else if (number > 23.0f) error = "made by a newer version";
         }
         has_header = true;
       }
@@ -1171,7 +1187,7 @@ public: // file
 
   //----------
 
-  // 16 = has pictures from files on the front. 15 = shows only the main knobs of a module. 14 = has modules with lists of values that are changed. 13 = has modules with another latency than usual. 12 = has presets. 11 = has boxes with a theme on the front. 10 = has knobs or containers with whole numbers, or names for the values. 9 = stops midi it doesn't use. 8 = has sound files. 7 = has containers with a spectrum in or out. 6 = has a theme. 5 = has containers that can be turned off. 4 = has containers that run faster. 3 = has a front. 2 = has containers, or shows knobs. without them, older versions can read it too
+  // 23 = has containers with wires in or out that come from a unit. 22 = has containers with values in or out. 21 = has boxes with pages on the front. 20 = has containers with a picture in or out. 19 = has modules that are shown small. 18 = has knobs that are lists. 17 = has knobs with a range. 16 = has pictures from files on the front. 15 = shows only the main knobs of a module. 14 = has modules with lists of values that are changed. 13 = has modules with another latency than usual. 12 = has presets. 11 = has boxes with a theme on the front. 10 = has knobs or containers with whole numbers, or names for the values. 9 = stops midi it doesn't use. 8 = has sound files. 7 = has containers with a spectrum in or out. 6 = has a theme. 5 = has containers that can be turned off. 4 = has containers that run faster. 3 = has a front. 2 = has containers, or shows knobs. without them, older versions can read it too
 
   std::string toText() const {
     bool is_new = hasContainers();
@@ -1180,9 +1196,14 @@ public: // file
     for (const SMIE_Node& node : nodes) if (node.fast > 1) is_fast = true;
     bool is_switched = false;
     for (const SMIE_Node& node : nodes) if (node.can_switch != SMIE_SWITCH_NONE) is_switched = true;
-    bool has_spectrum = false, has_files = false;
+    bool has_spectrum = false, has_moving = false, has_files = false;
     for (const SMIE_Node& node : nodes) if (!node.files.empty()) has_files = true;
     for (const SMIE_Node& node : nodes) if (node.isContainer() && node.box.hasSpectrum()) has_spectrum = true;
+    for (const SMIE_Node& node : nodes) if (node.isContainer() && node.box.hasType(SMIE_PIN_PICTURE)) has_moving = true;
+    bool has_tables = false;
+    for (const SMIE_Node& node : nodes) if (node.isContainer() && node.box.hasType(SMIE_PIN_VALUES)) has_tables = true;
+    bool has_own = false;
+    for (const SMIE_Node& node : nodes) for (const SMIE_Pins* pins : { &node.box.inputs, &node.box.outputs }) for (const SMIE_Pin& pin : *pins) if (pin.type >= SMIE_PIN_OWN) has_own = true;
     bool has_latency = false;
     for (const SMIE_Node& node : nodes) if (node.latency >= 0.0f) has_latency = true;
     bool has_lists = false;
@@ -1196,10 +1217,15 @@ public: // file
     bool has_list = false;                                            // the face. has_lists is for values
     for (const SMIE_Knob& k : knobs) if (k.face == "list") has_list = true;
     for (const SMIE_Node& node : nodes) for (const SMIE_Pin& pin : node.box.inputs) if ((pin.face == "list") && (pin.face != SMIE_GetUsualFace(pin))) has_list = true;
+    bool has_small = false;
+    for (const SMIE_Node& node : nodes) if (node.is_small) has_small = true;
+    bool has_areas = false;
+    for (const SMIE_FrontText& text : front_texts) if (text.owns > 0) has_areas = true;
+    if (front_width <= 0.0f) has_areas = false;
     bool has_show = false;
     for (const SMIE_Knob& k : knobs) if (!k.show.empty()) has_show = true;
     for (const SMIE_Node& node : nodes) for (const SMIE_Pin& pin : node.box.inputs) if (node.isContainer() && !pin.show.empty()) has_show = true;
-    std::string text = std::string("smie-graph ") + (has_list ? "18" : has_range ? "17" : (has_pictures && (front_width > 0.0f)) ? "16" : has_main ? "15" : has_lists ? "14" : has_latency ? "13" : (!presets.empty() || front_presets.used) ? "12" : !getBoxThemes().empty() ? "11" : has_show ? "10" : !info.pass ? "9" : has_files ? "8" : has_spectrum ? "7" : !info.theme.empty() ? "6" : is_switched ? "5" : is_fast ? "4" : (front_width > 0.0f) ? "3" : is_new ? "2" : "1") + "\n\n";
+    std::string text = std::string("smie-graph ") + (has_own ? "23" : has_tables ? "22" : has_areas ? "21" : has_moving ? "20" : has_small ? "19" : has_list ? "18" : has_range ? "17" : (has_pictures && (front_width > 0.0f)) ? "16" : has_main ? "15" : has_lists ? "14" : has_latency ? "13" : (!presets.empty() || front_presets.used) ? "12" : !getBoxThemes().empty() ? "11" : has_show ? "10" : !info.pass ? "9" : has_files ? "8" : has_spectrum ? "7" : !info.theme.empty() ? "6" : is_switched ? "5" : is_fast ? "4" : (front_width > 0.0f) ? "3" : is_new ? "2" : "1") + "\n\n";
     text += "plugin name        " + SMIE_Quote(info.name) + "\n";
     text += "plugin id          " + SMIE_Quote(info.id) + "\n";
     text += "plugin vendor      " + SMIE_Quote(info.vendor) + "\n";
@@ -1220,8 +1246,9 @@ public: // file
         if (n.fast > 1) text += "oversample " + n.name + " " + std::to_string(n.fast) + "\n";
         if (n.can_switch != SMIE_SWITCH_NONE) text += "switch " + n.name + ((n.can_switch == SMIE_SWITCH_PASS) ? " pass" : " silent") + "\n";
       }
-      if (n.show && n.show_main) text += "show " + n.name + " main\n" + (n.show_picture ? "show " + n.name + " picture\n" : "");
+      if (n.show && (n.show_main || (n.show_picture && n.picture_asked))) text += "show " + n.name + (n.show_main ? " main\n" : " knobs\n") + (n.show_picture ? "show " + n.name + " picture\n" : "");
       else if (n.show || n.show_picture) text += "show " + n.name + ((n.show && n.show_picture) ? "" : n.show ? " knobs" : " picture") + "\n";
+      if (n.is_small) text += "show " + n.name + " small\n";
       if (n.latency >= 0.0f) text += "latency " + n.name + " " + SMIE_FloatToText(n.latency) + "\n";
       for (const SMIE_File& f : n.files) text += "file " + n.name + " " + f.name + " " + SMIE_Quote(f.path) + "\n";
       for (const auto& list : n.lists) {
@@ -1243,14 +1270,20 @@ public: // file
     }
     if (front_width <= 0.0f) return text;
     text += "\nfront size " + SMIE_FloatToText(front_width) + " " + SMIE_FloatToText(front_height) + "\n";
-    for (const SMIE_FrontPicture& p : front_pictures) text += "front picture " + SMIE_Quote(p.file) + placeToText(p.place) + "\n";
-    for (const SMIE_FrontText& t : front_texts) text += std::string("front ") + (t.is_box ? "box " : "text ") + SMIE_Quote(t.text) + placeToText(t.place) + (!t.is_box ? " " + SMIE_FloatToText(t.size) : t.theme.empty() ? "" : " " + SMIE_Quote(t.theme)) + "\n";
-    for (const SMIE_Node& n : nodes) if (n.front.used) text += "front view " + n.name + placeToText(n.front) + "\n";
-    for (const SMIE_Knob& k : knobs) if (k.front.used) text += "front knob " + k.node + "." + k.pin + placeToText(k.front) + (k.face.empty() ? "" : " " + k.face) + "\n";
+    for (const SMIE_FrontPicture& p : front_pictures) text += "front picture " + SMIE_Quote(p.file) + placeToText(p.place) + areaToText(p.place) + "\n";
+    for (const SMIE_FrontText& t : front_texts) {
+      text += std::string("front ") + (t.is_box ? "box " : "text ") + SMIE_Quote(t.text) + placeToText(t.place) + (!t.is_box ? " " + SMIE_FloatToText(t.size) : t.theme.empty() ? "" : " " + SMIE_Quote(t.theme)) + areaToText(t.place) + "\n";
+      if (t.owns <= 0) continue;
+      text += "front pages " + std::to_string(t.owns);
+      for (const std::string& tab : t.tabs) text += " " + SMIE_Quote(tab);
+      text += "\n";
+    }
+    for (const SMIE_Node& n : nodes) if (n.front.used) text += "front view " + n.name + placeToText(n.front) + areaToText(n.front) + "\n";
+    for (const SMIE_Knob& k : knobs) if (k.front.used) text += "front knob " + k.node + "." + k.pin + placeToText(k.front) + (k.face.empty() ? "" : " " + k.face) + areaToText(k.front) + "\n";
     for (const SMIE_Knob& k : knobs) {
       if (k.front.used && !k.picture.empty()) text += "front knob_picture " + k.node + "." + k.pin + " " + SMIE_Quote(k.picture) + " " + std::to_string(k.frames) + (k.bare ? " bare" : "") + "\n";
     }
-    if (front_presets.used) text += "front presets" + placeToText(front_presets) + "\n";
+    if (front_presets.used) text += "front presets" + placeToText(front_presets) + areaToText(front_presets) + "\n";
     return text;
   }
 
@@ -1303,6 +1336,8 @@ private:
 
   //----------
 
+  static std::string areaToText(const SMIE_FrontPlace& APlace) { return (APlace.area > 0) ? " in " + std::to_string(APlace.area) + " " + std::to_string(APlace.page + 1) : ""; }
+
   static std::string placeToText(const SMIE_FrontPlace& APlace) {
     std::string text;
     for (float value : { APlace.x, APlace.y, APlace.w, APlace.h }) text += " " + SMIE_FloatToText(value);
@@ -1316,6 +1351,8 @@ private:
   // front text "text" <x> <y> <w> <h> [<size of the letters>]
   // front view <node> <x> <y> <w> <h>
   // front picture "file" <x> <y> <w> <h>
+  // front pages <number> ["name of the first" ..]      the box in the line above has pages, or only scrolls if there are no names
+  // and at the end of the others: in <number> <page>
   // preset "<name>" <node>.<pin> <value> ...
   // after the knobs
 
@@ -1347,7 +1384,30 @@ private:
 
   static float limitPlace(float APlace) { return fminf(fmaxf(APlace,-100000.0f),100000.0f); }
 
-  std::string parseFront(const SMIE_Strings& AWords) {
+  static bool parseCount(const std::string& AText, int AMost, int* ACount) {
+    float number = 0.0f;
+    if (!SMIE_ParseFloat(AText,&number) || !(number >= 1.0f) || !(number <= (float)AMost) || (number != floorf(number))) return false;
+    *ACount = (int)number;
+    return true;
+  }
+
+  std::string parsePages(const SMIE_Strings& AWords) {
+    int owns = 0;
+    if ((AWords.size() < 3) || (AWords.size() > 35) || !parseCount(AWords[2],10000,&owns)) return "expected: front pages <number> \"name\" \"name\", at most 32";
+    if (front_texts.empty() || !front_texts.back().is_box) return "'front pages' must come after the box";
+    for (const SMIE_FrontText& text : front_texts) if (text.owns == owns) return "there is already a box with the number " + AWords[2];
+    front_texts.back().owns = owns;
+    front_texts.back().tabs.assign(AWords.begin() + 3,AWords.end());
+    return "";
+  }
+
+  std::string parseFront(const SMIE_Strings& AAll) {
+    SMIE_Strings AWords = AAll;
+    int area = 0, page = 0;
+    if ((AAll.size() >= 9) && (AAll[AAll.size() - 3] == "in")) {
+      if (!parseCount(AAll[AAll.size() - 2],10000,&area) || !parseCount(AAll.back(),32,&page)) return "expected: in <number of the box> <page>";
+      AWords.resize(AAll.size() - 3);
+    }
     const std::string what = (AWords.size() > 1) ? AWords[1] : "";
     if (what == "size") {
       float w = 0.0f, h = 0.0f;
@@ -1357,15 +1417,18 @@ private:
       front_height = h;
       return "";
     }
-    if ((what != "box") && (what != "text") && (what != "view") && (what != "knob") && (what != "presets") && (what != "picture") && (what != "knob_picture")) return "expected: front size, box, text, view, knob, picture, knob_picture or presets";
+    if ((what != "box") && (what != "text") && (what != "view") && (what != "knob") && (what != "presets") && (what != "picture") && (what != "knob_picture") && (what != "pages")) return "expected: front size, box, text, view, knob, picture, knob_picture, presets or pages";
     if (front_width <= 0.0f) return "'front size' must come first";
     if (what == "knob_picture") return parseKnobPicture(AWords);
+    if (what == "pages") return parsePages(AWords);
     bool has_more = (what != "view") && (what != "picture");
     size_t first = (what == "presets") ? 2 : 3;                 // they have no name
     if ((what == "presets") && (AWords.size() != 6)) return "expected: front presets <x> <y> <width> <height>";
     if ((first == 3) && ((AWords.size() < 7) || (AWords.size() > (has_more ? 8 : 7)))) return "expected: front " + what + " <name> <x> <y> <width> <height>";
     SMIE_FrontPlace place;
     place.used = true;
+    place.area = area;
+    place.page = std::max(page - 1,0);
     float* values[] = { &place.x, &place.y, &place.w, &place.h };
     for (int i=0; i<4; i++) if (!SMIE_ParseFloat(AWords[first + i],values[i])) return "'" + AWords[first + i] + "' is not a number";
     if ((place.w <= 0.0f) || (place.h <= 0.0f)) return "the size must be more than 0";
@@ -1503,10 +1566,12 @@ private:
     if (key == "show") {
       int index = ((AWords.size() == 2) || (AWords.size() == 3)) ? findNode(AWords[1]) : -1;
       std::string what = (AWords.size() == 3) ? AWords[2] : "";
-      if ((index < 0) || ((what != "") && (what != "knobs") && (what != "main") && (what != "picture"))) return "expected: show <node>, and maybe knobs, main or picture after it";
+      if ((index < 0) || ((what != "") && (what != "knobs") && (what != "main") && (what != "picture") && (what != "small"))) return "expected: show <node>, and maybe knobs, main, picture or small after it";
+      if (what == "small") { nodes[index].is_small = true; return ""; }
       nodes[index].show         |= (what != "picture");
       nodes[index].show_main    |= (what == "main");
       nodes[index].show_picture |= ((what == "") || (what == "picture"));
+      nodes[index].picture_asked |= (what == "picture");
       return "";
     }
     if (key == "file") {
@@ -1582,8 +1647,12 @@ private:
     std::string from_scope = from_inside ? AWire.from_node : nodes[from].parent;
     std::string to_scope   = to_inside ? AWire.to_node : nodes[to].parent;
     if (from_scope != to_scope) return where + "they are not in the same container";
-    if ((outputs[output].type == SMIE_PIN_SPECTRUM) && (inputs[input].type != SMIE_PIN_SPECTRUM)) return where + "a spectrum has to go through from_spectrum first";
-    if ((outputs[output].type != SMIE_PIN_SPECTRUM) && (inputs[input].type == SMIE_PIN_SPECTRUM)) return where + "this wants a spectrum. put a to_spectrum in between";
+    if (!SMIE_CanConnect(outputs[output].type,inputs[input].type)) {
+      const SMIE_PinTypeInfo& from_type = SMIE_GetPinType(outputs[output].type);
+      const SMIE_PinTypeInfo& to_type = SMIE_GetPinType(inputs[input].type);
+      if (from_type.unit && to_type.unit) return where + "this wants " + to_type.one + ", and that is " + from_type.one;
+      return where + (from_type.unit ? from_type.other : to_type.wants);
+    }
     return "";
   }
 

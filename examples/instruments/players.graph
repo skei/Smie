@@ -57,7 +57,7 @@ set player.which 1
 node all voices 200 840
 node room reverb 200 940
 node volume volume 200 1060
-set volume.level -13
+set volume.level -15
 node out audio_out 200 1180
 
 wire keys.gate breath.gate

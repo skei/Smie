@@ -53,7 +53,7 @@ node smooth smooth_jumps 200 780
 node level multiply 200 900
 node all voices 200 1000
 node volume volume 200 1100
-set volume.level -14
+set volume.level -10.5
 node out audio_out 200 1220
 
 wire keys.freq expression.freq

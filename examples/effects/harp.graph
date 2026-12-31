@@ -1,0 +1,68 @@
+smie-graph 18
+
+# whatever comes in plays the strings of a harp. each tone goes to the closest key that is on, and rings on by itself.
+# with keys on played, it is the chord you hold on the keyboard
+
+plugin name        "Smie Harp"
+plugin id          "audio.skei.smie.harp"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_spectrum 0 90
+node split_right to_spectrum 220 90
+node strings spectrum_tune 0 210
+show strings picture
+values strings off 0 1 1 1 0 1 1 0 1 0 1 1
+node ring number 440 210
+set ring.value 4
+node soft number 440 300
+set soft.value 0.05
+node ring_left spectrum_slow 0 390
+node ring_right spectrum_slow 220 390
+node join_left from_spectrum 0 530
+node join_right from_spectrum 220 530
+node level_left gain 0 640
+node level_right gain 220 640
+node level number 440 530
+set level.value 0.7
+node out audio_out 0 760
+latency split_left 0.1
+latency split_right 0.1
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out strings.left
+wire split_right.out strings.right
+wire strings.left_out ring_left.in
+wire strings.right_out ring_right.in
+wire ring.out ring_left.fall
+wire ring.out ring_right.fall
+wire soft.out ring_left.rise
+wire soft.out ring_right.rise
+wire ring_left.out join_left.in
+wire ring_right.out join_right.in
+wire join_left.out level_left.in
+wire join_right.out level_right.in
+wire level.out level_left.gain
+wire level.out level_right.gain
+wire level_left.out out.left
+wire level_right.out out.right
+
+knob strings.keys "Keys"
+knob strings.amount "Tune"
+knob soft.value "Soft" range 0 2
+knob ring.value "Ring" range 0 15
+knob level.value "Volume" range 0 2
+
+front size 520 310
+front text "Smie Harp" 20 8 240 34 24
+front view strings 20 46 480 140
+front knob strings.keys 30 218 100 50 list
+front knob strings.amount 150 205 70 90
+front knob soft.value 240 205 70 90 knob
+front knob ring.value 330 205 70 90 knob
+front knob level.value 420 205 70 90 knob

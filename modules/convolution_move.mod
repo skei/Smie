@@ -23,6 +23,7 @@ out signal right_out
 state:
     convolve c;
     float size, start, length, fade, other, backwards;      // what it is on the way to
+    float loud_in, loud_out, less;
 sample:
     if (((size != s.size) || (start != s.start) || (length != s.length) || (fade != s.fade) || (to_other != s.other) || (backwards != s.backwards))
         && (s.c.pos % 32 == 0) && !convolve_is_changing(&s.c)) {                             // when the last change is done
@@ -55,8 +56,14 @@ sample:
         }
       }
     }
-    left_out = left + mix * (s.c.left - left);
-    right_out = right + mix * (s.c.right - right);
+    // a tone that the room has too gives very much of it, like a chord in a bell. so it is never much louder than what came in
+    const float in = left * left + right * right, out = s.c.left * s.c.left + s.c.right * s.c.right;
+    s.loud_in += (in - s.loud_in) / (((in > s.loud_in) ? 0.05f : 0.2f + fmaxf(length,0.0f)) * sr);
+    s.loud_out += (out - s.loud_out) / (((out > s.loud_out) ? 0.05f : 0.2f + fmaxf(length,0.0f)) * sr);
+    const float most = 2.0f * s.loud_in, less = (s.loud_out > most) ? 1.0f - sqrtf(most / (s.loud_out + 1e-12f)) : 0.0f;
+    s.less += (less - s.less) / (0.005f * sr);
+    left_out = left + mix * ((1.0f - s.less) * s.c.left - left);
+    right_out = right + mix * ((1.0f - s.less) * s.c.right - right);
 gfx:
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,gfx_w,gfx_h);

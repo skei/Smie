@@ -23,7 +23,7 @@ inline std::string SMIE_ListNumber(float AValue) {
 // "**cutoff** 1000 Hz (20 to 18000)"
 
 inline std::string SMIE_DescribePin(const SMIE_Pin& APin, bool AIsInput) {
-  if (APin.type == SMIE_PIN_SPECTRUM) return "*" + APin.name + "*";
+  if (SMIE_IsPointer(APin.type)) return "*" + APin.name + "*";
   if (APin.type != SMIE_PIN_PARAM) return APin.name;
   std::string text = "**" + APin.name + "**";
   if (!AIsInput) return text;

@@ -1,0 +1,38 @@
+smie-graph 17
+
+# the light in a picture as values
+
+plugin name        "Setup picture values"
+plugin id          "audio.skei.smie.setup.picture_values"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture values"
+plugin type        generator
+
+node picture_plasma picture_plasma 0 0
+show picture_plasma picture
+node picture_values picture_values 0 270
+show picture_values
+set picture_values.rows 1
+node overtones overtones 100 600
+show overtones picture
+node notes notes 410 0
+node envelope envelope 450 270
+node vca multiply 270 820
+node level gain 270 920
+set level.gain 0.3
+node audio_out audio_out 270 1020
+
+wire picture_plasma.out picture_values.in
+wire picture_values.out overtones.loud
+wire notes.freq overtones.freq
+wire notes.gate envelope.gate
+wire overtones.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob picture_values.color "Color"
+knob picture_values.rows "Rows"
+knob picture_values.size "Size"
+knob picture_values.y "Y"

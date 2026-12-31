@@ -1,0 +1,81 @@
+smie-graph 17
+
+# your sound through an old tube radio. drag the ends of the scale to choose how much of it comes through, and turn up the tubes and the noise
+
+plugin name        "Smie Radio"
+plugin id          "audio.skei.smie.radio"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node tuning range 420 0
+show tuning picture
+file tuning back scale.png
+file tuning dot pointer.png
+set tuning.from 0.42
+set tuning.to 0.74
+node bottom multi_filter 0 120
+set bottom.kind 4
+set bottom.resonance 0.35
+node top multi_filter 0 260
+set top.kind 1
+set top.resonance 0.35
+node hiss pink_noise 420 300
+node hum gain 420 400
+set hum.gain 0.02
+node left_mix mix 0 420
+node right_mix mix 220 420
+node left_tube drive 0 540
+node right_tube drive 220 540
+node tubes knob 420 500
+set tubes.value 0.2
+set tubes.low 1
+set tubes.high 20
+node volume volume 0 660
+set volume.level -4
+node eye film_meter 420 640
+show eye picture
+set eye.least -30
+node out audio_out 0 800
+
+wire in.left bottom.left
+wire in.right bottom.right
+wire tuning.low bottom.cutoff
+wire tuning.high top.cutoff
+wire bottom.left_out top.left
+wire bottom.right_out top.right
+wire top.left_out left_mix.a
+wire top.right_out right_mix.a
+wire hiss.out hum.in
+wire hum.out left_mix.b
+wire hum.out right_mix.b
+wire left_mix.out left_tube.in
+wire right_mix.out right_tube.in
+wire tubes.out left_tube.drive
+wire tubes.out right_tube.drive
+wire left_tube.out volume.left
+wire right_tube.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+wire volume.left_out eye.in
+
+knob tuning.from "Lowest"
+knob tuning.to "Highest"
+knob tubes.value "Tubes"
+knob hum.gain "Noise" range 0 0.3
+knob volume.level "Volume"
+
+front size 640 360
+front picture "panel_wood.jpg" 0 0 640 360
+front text "Smie Radio" 28 14 240 34 24
+front view tuning 28 62 584 100
+front view eye 262 190 116 116
+front knob tubes.value 50 196 90 104
+front knob hum.gain 150 196 90 104
+front knob volume.level 500 196 90 104
+front knob_picture tubes.value "knob_cream.png" 0
+front knob_picture hum.gain "knob_cream.png" 0
+front knob_picture volume.level "knob_cream.png" 0

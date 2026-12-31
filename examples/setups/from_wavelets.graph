@@ -1,0 +1,22 @@
+smie-graph 17
+
+# puts the octaves from to_wavelets together again
+
+plugin name        "Setup from wavelets"
+plugin id          "audio.skei.smie.setup.from_wavelets"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: from wavelets"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_wavelets to_wavelets 10 80
+node from_wavelets from_wavelets 10 180
+show from_wavelets knobs
+node audio_out audio_out -10 280
+
+wire audio_in.left to_wavelets.in
+wire to_wavelets.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+

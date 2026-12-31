@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include "core/smie_flac.h"
+#include "core/smie_image_file.h"
 #include "core/smie_read_file.h"
 
 //----------------------------------------------------------------------
@@ -58,13 +59,13 @@ public:
 
   //----------
 
-  // nullptr if it can't be read, and then AError says why
+  // nullptr if it can't be read, and then AError says why. AIsImage: it is a picture, see SMIE_ReadImage
 
-  static SMIE_SoundPtr load(const std::string& APath, std::string* AError) {
+  static SMIE_SoundPtr load(const std::string& APath, std::string* AError, bool AIsImage=false) {
     static std::mutex mutex;
     static std::map<std::string,std::weak_ptr<const SMIE_Sound>> sounds;
     std::error_code ec;
-    std::string key = APath + "\n" + std::to_string(std::filesystem::last_write_time(APath,ec).time_since_epoch().count());
+    std::string key = APath + (AIsImage ? "\nimage\n" : "\n") + std::to_string(std::filesystem::last_write_time(APath,ec).time_since_epoch().count());
     std::lock_guard<std::mutex> lock(mutex);
     SMIE_SoundPtr found = sounds[key].lock();
     if (found) return found;
@@ -72,7 +73,9 @@ public:
     std::string text;
     if (!std::filesystem::is_regular_file(APath,ec) || !SMIE_ReadFile(APath,&text)) { *AError = APath + ": can't read file"; return nullptr; }
     std::shared_ptr<SMIE_Sound> sound = std::make_shared<SMIE_Sound>();
-    std::string error = parse(text,sound.get());
+    int width = 0;
+    std::string error = AIsImage ? SMIE_ReadImage(text,&sound->left,&width) : parse(text,sound.get());
+    if (AIsImage) sound->rate = (float)width;
     if (!error.empty()) { *AError = APath + ": " + error; return nullptr; }
     sounds[key] = sound;
     return sound;

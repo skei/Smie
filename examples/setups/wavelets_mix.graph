@@ -1,0 +1,36 @@
+smie-graph 17
+
+# two sounds become one, small wave by small wave
+
+plugin name        "Setup wavelets mix"
+plugin id          "audio.skei.smie.setup.wavelets_mix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: wavelets mix"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_wavelets 10 150
+node saw saw 120 0
+show saw knobs
+set saw.freq 110
+node quiet gain 130 150
+show quiet knobs
+set quiet.gain 0.3
+node two to_wavelets 130 300
+node wavelets_mix wavelets_mix 70 400
+show wavelets_mix knobs
+node from_wavelets from_wavelets 70 550
+node audio_out audio_out 50 650
+
+wire audio_in.left one.in
+wire saw.out quiet.in
+wire quiet.out two.in
+wire one.out wavelets_mix.a
+wire two.out wavelets_mix.b
+wire wavelets_mix.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+
+knob wavelets_mix.mix "Mix"
+knob wavelets_mix.how "How"

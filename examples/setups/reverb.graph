@@ -1,0 +1,27 @@
+smie-graph 17
+
+# a room, from small to very large
+
+plugin name        "Setup reverb"
+plugin id          "audio.skei.smie.setup.reverb"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: reverb"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node reverb reverb 0 80
+show reverb knobs
+set reverb.time 4
+set reverb.mix 0.4
+node audio_out audio_out 30 230
+
+wire audio_in.left reverb.left
+wire audio_in.right reverb.right
+wire reverb.left_out audio_out.left
+wire reverb.right_out audio_out.right
+
+knob reverb.size "Size"
+knob reverb.time "Time"
+knob reverb.damping "Damping"
+knob reverb.mix "Mix"

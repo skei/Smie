@@ -3,6 +3,7 @@
 
 module sequencer
 group tempo
+uses gfx widgets
 main root steps
 values note 16 = 0 min 0 max 24                                # semitones above root
 values on 16 = 1 min 0 max 1
@@ -15,10 +16,16 @@ out signal freq
 out signal gate
 out signal pitch                                               # semitones above root
 out signal phase                                               # from 0 to 1 during each step
+out values melody like bars                                    # all of the notes that are used, 0 to 1, where 1 is two octaves up. -1 is off
 size 320 150
 state:
     int step;        // the one that plays, or -1
     float pitch;     // of the last one that was on
+    float list[16], room[2 * 16];
+    values_maker maker;
+block:
+    for (int i=0; i<16; i++) s.list[i] = (on[i] > 0.5f) ? note[i] / 24.0f : -1.0f;
+    values_give(&s.maker,s.room,s.list,1,(int)(steps + 0.5f));
 sample:
       const double place = song_beat / beats;
       const double whole = floor(place);
@@ -32,6 +39,7 @@ sample:
       gate = (plays && (on[step] > 0.5f) && ((phase < length) || (length > 0.999f))) ? 1.0f : 0.0f;
       pitch = s.pitch;
       freq = 440.0f * exp2f((floorf(root + 0.5f) + s.pitch - 69.0f) / 12.0f);
+      melody = values_end(&s.maker,s.room,sr);
 gfx:
     const float high = gfx_h - 20.0f;                          // the notes. on and off are below
     const float w = gfx_w / 16.0f;
@@ -60,20 +68,8 @@ gfx:
     }
 mouse:
     const float high = gfx_h - 20.0f;
-    const float w = gfx_w / 16.0f;
-    const int now = (int)(fminf(fmaxf(mouse_x / w,0.0f),15.0f));
-    int from = (int)(fminf(fmaxf((mouse_x - mouse_move_x) / w,0.0f),15.0f));     // a fast mouse jumps over some of them
-    if (mouse_begin) mouse_keep[0] = (on[now] > 0.5f) ? 0.0f : 1.0f;
-    if (mouse_down && (mouse_begin || (mouse_move_x != 0.0f) || (mouse_move_y != 0.0f))) {
-      for (;;) {
-        if (mouse_start_y > high) on[from] = mouse_keep[0];
-        else {                                                                   // on the line from where it was
-          const float part = (from == now) ? 1.0f : (w * ((float)from + 0.5f) - (mouse_x - mouse_move_x)) / mouse_move_x;
-          const float y = mouse_y - mouse_move_y * (1.0f - fminf(fmaxf(part,0.0f),1.0f));
-          note[from] = floorf(fminf(fmaxf((high - y) / high,0.0f),0.999f) * 25.0f);
-        }
-        if (from == now) break;
-        from += (from < now) ? 1 : -1;
-      }
+    if (mouse_start_y > high) widget_cells_mouse(on,16,1,16,2,mouse,0,high,gfx_w,20);
+    else {
+      widget_bars_mouse(note,16,0,0,24,1,0,mouse,0,0,gfx_w,high);
+      if (mouse_twice) note[widget_bars_at(16,mouse_x,0,gfx_w)] = 0.0f;
     }
-    if (mouse_twice && (mouse_start_y <= high)) note[now] = 0.0f;

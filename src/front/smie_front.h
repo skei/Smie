@@ -17,6 +17,7 @@
 #include "sat.h"
 #include "gui/sat_painter.h"
 #include "front/smie_canvas.h"
+#include "front/smie_front_areas.h"
 #include "front/smie_front_item.h"
 #include "front/smie_knob_sign.h"
 #include "front/smie_pictures.h"
@@ -432,7 +433,9 @@ protected:
 
   SMIE_FrontTheme             MTheme      = {};
   std::vector<SMIE_FrontTheme> MBoxThemes = {};         // for boxes with their own colors, and what is in them
-  std::vector<SMIE_FrontItem> MItems      = {};
+  std::vector<SMIE_FrontItem> MAllItems   = {};
+  std::vector<SMIE_FrontItem> MItems      = {};         // the ones that can be seen now, where they are now
+  SMIE_FrontAreas             MFrontAreas      = {};         // boxes with pages, or that scroll
   std::vector<SMIE_PicturePtr> MPictures  = {};         // the files. nullptr if one can't be read
   double                      MFrontWidth = 0.0;    // in units
   double                      MFrontHeight = 0.0;
@@ -505,6 +508,7 @@ public: // from the window. in pixels
   void drawFront(SAT_Painter* APainter, SAT_Rect ARect, double AMaxZoom=10.0) {
     if ((MFrontWidth <= 0.0) || (MFrontHeight <= 0.0) || (ARect.w < 1.0) || (ARect.h < 1.0)) return;
     MFrontPainter = APainter;
+    findSeen();
     MPictureDrawing.begin(APainter);
     MZoom = fmin(fmin(ARect.w / MFrontWidth,ARect.h / MFrontHeight),AMaxZoom);
     MLeft = floor(ARect.x + (ARect.w - MFrontWidth * MZoom) * 0.5);
@@ -516,6 +520,7 @@ public: // from the window. in pixels
     fillPart(0,0,MFrontWidth,MFrontHeight,MNow[0].panel);
     for (const SMIE_FrontItem& item : MItems) {
       MColors = getColors(item);
+      if (item.is_clipped) MFrontPainter->pushOverlappingClip(getFrontRect(item.clip_x,item.clip_y,item.clip_w,item.clip_h));
       switch (item.kind) {
         case SMIE_FRONT_BOX:  drawBox(item); break;
         case SMIE_FRONT_VIEW: drawPicture(item); break;
@@ -524,7 +529,9 @@ public: // from the window. in pixels
         case SMIE_FRONT_PRESETS: drawPresets(item); break;
         case SMIE_FRONT_PICTURE: drawPictureFile(item); break;
       }
+      if (item.is_clipped) MFrontPainter->popClip();
     }
+    for (const SMIE_FrontItem& item : MItems) if (item.owns > 0) drawBar(item);
     drawList();
     MColors = &MNow[0];
     drawOver(MNow[0]);
@@ -537,6 +544,10 @@ public: // from the window. in pixels
     MFrontX = (AX - MLeft) / MZoom;
     MFrontY = (AY - MTop) / MZoom;
   }
+
+  // after MAllItems is changed, or another page is shown
+
+  void findSeen() { MItems = MFrontAreas.getSeen(MAllItems); }
 
   // before pressFront and the others
 
@@ -570,7 +581,7 @@ public: // from the window. in pixels
   bool wantsHand() const {
     if (isTurning()) return getPicture() != nullptr;
     int index = findItem();
-    return (index >= 0) && hasMouse(MItems[index]);
+    return (index >= 0) && hasMouse(MItems[index]) && !MFrontAreas.isDragging();
   }
 
   //----------
@@ -579,6 +590,7 @@ public: // from the window. in pixels
 
   bool pressFront() {
     if (pressList()) return true;
+    if (MFrontAreas.press(MItems,MFrontX,MFrontY) >= 0) { findSeen(); return true; }
     int index = findItem(true);
     if (index < 0) return false;
     const SMIE_FrontItem& item = MItems[index];
@@ -612,6 +624,7 @@ public: // from the window. in pixels
   }
 
   void moveFront(double ADeltaX, double ADeltaY, bool ASlowly) {
+    if (MFrontAreas.isDragging()) { MFrontAreas.move(MItems,MFrontY); findSeen(); return; }
     if (const SMIE_FrontItem* item = getPicture()) {
       MPicture.moveTo((float)(MFrontX - item->x),(float)(MFrontY - item->y),MShift,MCtrl);
       mouseView(*item,&MPicture);
@@ -624,6 +637,7 @@ public: // from the window. in pixels
   }
 
   void releaseFront() {
+    MFrontAreas.release();
     if (const SMIE_FrontItem* item = getPicture()) {
       MPicture.release();
       mouseView(*item,&MPicture);
@@ -658,6 +672,7 @@ public: // from the window. in pixels
       return true;
     }
     int index = findItem(true);
+    if (!isTurning() && MFrontAreas.turn(MItems,MFrontX,MFrontY,ASteps,index < 0)) { findSeen(); return true; }
     if ((index < 0) || (MTurning >= 0) || (MItems[index].face == "button")) return false;
     if (hasMouse(MItems[index])) {
       if (MPictureItem >= 0) return true;
@@ -674,7 +689,7 @@ public: // from the window. in pixels
     return true;
   }
 
-  bool isTurning() const { return (MTurning >= 0) || (MPushed >= 0) || (MPictureItem >= 0); }
+  bool isTurning() const { return (MTurning >= 0) || (MPushed >= 0) || (MPictureItem >= 0) || MFrontAreas.isDragging(); }
 
   static bool hasMouse(const SMIE_FrontItem& AItem) { return (AItem.kind == SMIE_FRONT_VIEW) && (AItem.face == "mouse"); }
 
@@ -793,7 +808,7 @@ protected: // drawing. in units
   SAT_Painter* getFrontPainter() const { return MFrontPainter; }        // only while drawing
 
   bool isOver(const SMIE_FrontItem& AItem) const {
-    return (MFrontX >= AItem.x) && (MFrontY >= AItem.y) && (MFrontX < AItem.x + AItem.w) && (MFrontY < AItem.y + AItem.h);
+    return (MFrontX >= AItem.x) && (MFrontY >= AItem.y) && (MFrontX < AItem.x + AItem.w) && (MFrontY < AItem.y + AItem.h) && AItem.isInClip(MFrontX,MFrontY);
   }
 
   bool isBright(const SMIE_FrontItem& AItem) const {
@@ -848,7 +863,32 @@ protected: // drawing. in units
   void drawBox(const SMIE_FrontItem& AItem) {
     fillPart(AItem.x,AItem.y,AItem.w,AItem.h,MColors->box,6.0);
     framePart(AItem.x,AItem.y,AItem.w,AItem.h,MColors->line,6.0);
-    drawLabel(AItem.x + 10.0,AItem.y + 3.0,AItem.w - 20.0,18.0,AItem.text,12.0,MColors->colors[SMIE_THEME_DIM],-1);
+    if (AItem.tabs.empty()) drawLabel(AItem.x + 10.0,AItem.y + 3.0,AItem.w - 20.0,18.0,AItem.text,12.0,MColors->colors[SMIE_THEME_DIM],-1);
+    else drawTabs(AItem);
+  }
+
+  void drawTabs(const SMIE_FrontItem& AItem) {
+    double width = SMIE_FrontAreas::getTabWidth(AItem), height = SMIE_FrontAreas::getTabHeight();
+    int now = MFrontAreas.getPage(AItem.owns);
+    int over = (MListOpen || isTurning()) ? -1 : SMIE_FrontAreas::findTab(AItem,MFrontX,MFrontY);
+    fillPart(AItem.x + 1.0,AItem.y + height - 2.0,AItem.w - 2.0,1.0,MColors->line);
+    for (int i=0; i<(int)AItem.tabs.size(); i++) {
+      double x = AItem.x + 4.0 + i * width;
+      if (i == now) fillPart(x + 6.0,AItem.y + height - 3.0,width - 12.0,2.0,MColors->colors[SMIE_THEME_ACCENT],1.0);
+      drawLabel(x + 4.0,AItem.y + 2.0,width - 8.0,height - 5.0,AItem.tabs[i],12.0,MColors->colors[((i == now) || (i == over)) ? SMIE_THEME_BRIGHT : SMIE_THEME_DIM],0);
+    }
+  }
+
+  // a scroll bar, if there is more than there is room for
+
+  void drawBar(const SMIE_FrontItem& AItem) {
+    double x, y, w, h;
+    if (!MFrontAreas.getBar(AItem,&x,&y,&w,&h)) return;
+    MColors = getColors(AItem);
+    if (AItem.is_clipped) MFrontPainter->pushOverlappingClip(getFrontRect(AItem.clip_x,AItem.clip_y,AItem.clip_w,AItem.clip_h));
+    bool is_over = !MListOpen && isOver(AItem) && (MFrontX > x - 4.0);
+    fillPart(x,y,w,h,is_over ? MColors->colors[SMIE_THEME_DIM] : MColors->line,2.5);
+    if (AItem.is_clipped) MFrontPainter->popClip();
   }
 
   //----------

@@ -581,10 +581,12 @@ private:
     for (const Item* item = (const Item*)getSymbol("patch_files"); item->name; item++) {
       std::string name = item->name;
       size_t dot = name.find('.');
-      std::string path = AGraph.nodes[AGraph.findNode(name.substr(0,dot))].getFile(name.substr(dot + 1));
+      const SMIE_Node& node = AGraph.nodes[AGraph.findNode(name.substr(0,dot))];
+      const SMIE_Module& module = *SMIE_Graph::findModule(ALibrary,node);
+      std::string path = node.getFile(name.substr(dot + 1));
       if (path.empty()) continue;
       std::string error;
-      SMIE_SoundPtr sound = SMIE_SoundFile::load(ALibrary.findSound(path),&error);
+      SMIE_SoundPtr sound = SMIE_SoundFile::load(ALibrary.findModuleFile(module,name.substr(dot + 1),path),&error,module.isImageFile(name.substr(dot + 1)));
       if (!sound) { MWarnings.push_back(error); continue; }
       MSounds.push_back(sound);
       File file = { sound->left.data(), sound->right.empty() ? sound->left.data() : sound->right.data(), (int)sound->left.size(), sound->rate };
@@ -608,7 +610,7 @@ private:
         text += "\n" + node.module + "\n" + module->state.code;
         if (!module->latencies.empty()) text += "\nlatency " + SMIE_FloatToText(SMIE_Graph::getLatency(node,*module));     // begin again with another one
         for (const std::string& file : module->files) text += "\nfile " + node.getFile(file);
-        for (const std::string& name : module->uses) text += ALibrary.findShared(name)->code;      // the types can be there
+        for (const std::string& name : ALibrary.getUnits(*module)) text += ALibrary.findShared(name)->code;      // the types can be there
         if (item->step > 0) text += "\nvoice";
       }
       state.id = hash(text);

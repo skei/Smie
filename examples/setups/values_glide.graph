@@ -1,0 +1,37 @@
+smie-graph 17
+
+# makes values on a wire follow slowly
+
+plugin name        "Setup values glide"
+plugin id          "audio.skei.smie.setup.values_glide"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values glide"
+plugin type        generator
+
+node bars bars 0 0
+show bars picture
+node values_glide values_glide 110 230
+show values_glide
+set values_glide.up 600
+set values_glide.down 2000
+node overtones overtones 180 500
+show overtones picture
+node notes notes 450 0
+node envelope envelope 490 230
+node vca multiply 330 720
+node level gain 330 820
+set level.gain 0.3
+node audio_out audio_out 330 920
+
+wire bars.row values_glide.in
+wire values_glide.out overtones.loud
+wire notes.freq overtones.freq
+wire notes.gate envelope.gate
+wire overtones.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob values_glide.up "Up"
+knob values_glide.down "Down"

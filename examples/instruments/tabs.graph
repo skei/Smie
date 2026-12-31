@@ -1,0 +1,234 @@
+smie-graph 21
+
+# a small relative of the example mael, in a small window: the knobs are on four pages, and the levels at the right scroll.
+# with + Tabs or + Box over the front you make such a box, and what you drop on it is in it, on the page that is shown
+
+plugin name        "Smie Tabs"
+plugin id          "audio.skei.smie.tabs"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Many knobs in a small window"
+plugin type        generator
+plugin voices      8
+
+node keys notes 528 -150
+
+node expression container 298 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node tune2 transpose 96 90
+set tune2.semitones 12
+node wave2 morph 96 200
+set wave2.shape 3
+node bend gain 96 350
+set bend.gain 0.15
+node wave1 morph 320 200
+set wave1.shape 0.6
+
+node burst envelope 672 90
+set burst.attack 0.001
+set burst.decay 0.03
+set burst.sustain 0
+set burst.release 0.03
+node hiss noise 896 90
+node hit multiply 768 230
+node wave_in gain 544 350
+set wave_in.gain 0.05
+
+node in1 mix 672 470
+node delay1 tuned_delay 672 560
+set delay1.ring 0.95
+node tune3 transpose 992 380
+set tune3.semitones 12
+node from1 gain 992 560
+set from1.gain 0.12
+node in2 mix 992 660
+node delay2 tuned_delay 992 750
+set delay2.ring 0.7
+set delay2.damping 0.5
+node from2 gain 672 750
+set from2.gain 0.04
+
+node level1 gain 320 850
+set level1.gain 0.12
+node level2 gain 96 850
+set level2.gain 0
+node level3 gain 672 850
+set level3.gain 0.8
+node level4 gain 992 850
+set level4.gain 0.6
+node all_four mix 528 960
+node sweep envelope 1280 660
+set sweep.attack 0.001
+set sweep.decay 0.8
+set sweep.sustain 0.1
+set sweep.release 0.4
+node how_much amount 1280 800
+set how_much.amount 5000
+node tone filter 528 1050
+set tone.cutoff 1500
+set tone.resonance 0.2
+node loudness envelope 1536 660
+set loudness.attack 0.002
+set loudness.decay 4
+set loudness.sustain 0.6
+set loudness.release 0.8
+node vca multiply 528 1180
+node sum voices 528 1270
+node room reverb 528 1360
+set room.mix 0.15
+node volume volume 528 1500
+set volume.level -17
+node limit limiter 528 1610
+node out audio_out 528 1720
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out tune2.freq
+wire expression.out tune3.freq
+wire expression.out wave1.freq
+wire expression.out delay1.freq
+wire tune2.out wave2.freq
+wire tune3.out delay2.freq
+wire wave2.out bend.in
+wire bend.out wave1.pm
+wire keys.gate burst.gate
+wire keys.gate sweep.gate
+wire keys.gate loudness.gate
+wire burst.out hit.a
+wire hiss.out hit.b
+wire wave1.out wave_in.in
+wire hit.out in1.a
+wire wave_in.out in1.b
+wire from2.out in1.c
+wire in1.out delay1.in
+wire delay1.out from1.in
+wire from1.out in2.a
+wire hit.out in2.b
+wire in2.out delay2.in
+wire delay2.out from2.in
+wire wave1.out level1.in
+wire wave2.out level2.in
+wire delay1.out level3.in
+wire delay2.out level4.in
+wire level1.out all_four.a
+wire level2.out all_four.b
+wire level3.out all_four.c
+wire level4.out all_four.d
+wire all_four.out tone.in
+wire sweep.out how_much.in
+wire how_much.out tone.mod
+wire tone.low vca.a
+wire loudness.out vca.b
+wire vca.out expression.left
+wire expression.left_out sum.left
+wire sum.left_out room.left
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out limit.left
+wire volume.right_out limit.right
+wire limit.left_out out.left
+wire limit.right_out out.right
+
+knob wave1.shape "Shape 1"
+knob wave1.width "Width 1"
+knob wave2.shape "Shape 2"
+knob tune2.semitones "Tune 2"
+knob bend.gain "2 bends 1"
+knob burst.decay "Noise"
+knob wave_in.gain "Wave in"
+knob delay1.ring "Ring 1"
+knob delay1.damping "Damping 1"
+knob delay1.push "Push 1"
+knob delay1.drum "Drum 1"
+knob tune3.semitones "Tune"
+knob delay2.ring "Ring 2"
+knob delay2.damping "Damping 2"
+knob delay2.push "Push 2"
+knob from1.gain "1 to 2"
+knob from2.gain "2 to 1"
+knob level1.gain "Wave 1"
+knob level2.gain "Wave 2"
+knob level3.gain "Delay 1"
+knob level4.gain "Delay 2"
+knob tone.cutoff "Cutoff"
+knob tone.resonance "Resonance"
+knob how_much.amount "Sweep" range 0 8000
+knob sweep.decay "Sweep time"
+knob loudness.attack "Attack"
+knob loudness.decay "Decay"
+knob loudness.sustain "Sustain"
+knob loudness.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 420 250
+front text "Tabs" 20 8 200 30 24
+front box "Pages" 10 44 300 196
+front pages 1 "Waves" "Delays" "Tone" "Loudness"
+front box "Levels" 320 44 90 196
+front pages 2
+front knob wave1.shape 15 74 70 78 in 1 1
+front knob wave1.width 86 74 70 78 in 1 1
+front knob wave2.shape 157 74 70 78 in 1 1
+front knob tune2.semitones 228 74 70 78 in 1 1
+front knob bend.gain 15 156 70 78 in 1 1
+front knob burst.decay 86 156 70 78 in 1 1
+front knob wave_in.gain 157 156 70 78 in 1 1
+front knob delay1.ring 15 74 70 78 in 1 2
+front knob delay1.damping 86 74 70 78 in 1 2
+front knob delay1.push 157 74 70 78 in 1 2
+front knob delay1.drum 228 74 70 78 in 1 2
+front knob tune3.semitones 15 156 70 78 in 1 2
+front knob delay2.ring 86 156 70 78 in 1 2
+front knob delay2.damping 157 156 70 78 in 1 2
+front knob delay2.push 228 156 70 78 in 1 2
+front knob from1.gain 15 238 70 78 in 1 2
+front knob from2.gain 86 238 70 78 in 1 2
+front knob tone.cutoff 15 74 70 78 in 1 3
+front knob tone.resonance 86 74 70 78 in 1 3
+front knob how_much.amount 157 74 70 78 in 1 3
+front knob sweep.decay 228 74 70 78 in 1 3
+front knob loudness.attack 15 74 70 78 in 1 4
+front knob loudness.decay 86 74 70 78 in 1 4
+front knob loudness.sustain 157 74 70 78 in 1 4
+front knob loudness.release 228 74 70 78 in 1 4
+front knob room.mix 15 156 70 78 in 1 4
+front knob volume.level 86 156 70 78 in 1 4
+front knob level1.gain 328 70 70 78 in 2 1
+front knob level2.gain 328 152 70 78 in 2 1
+front knob level3.gain 328 234 70 78 in 2 1
+front knob level4.gain 328 316 70 78 in 2 1

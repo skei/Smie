@@ -22,6 +22,8 @@
 #include "export/smie_export.h"
 #include "front/smie_knob_sign.h"
 #include "graph/smie_container.h"
+#include "graph/smie_closer.h"
+#include "graph/smie_drop.h"
 #include "live/smie_engine.h"
 
 #define SMIE_MAX_UNDO   200
@@ -76,6 +78,7 @@ public:
   uint32_t            num_checks    = 0;        // changes when getProblems() may do
   uint32_t            num_loads     = 0;        // how many times the modules have been loaded
   uint32_t            revision      = 0;        // changes when something should be redrawn
+  bool                toggle_small  = false;    // the window should call toggleSmall, because it knows how high the modules are
   bool                show_all      = true;     // the window should show the whole graph
   std::string         show_node     = "";       // the window should move the graph, so this one is in the middle
   float               center_x      = 0.0f;     // what is in the middle of the graph panel. new modules go there
@@ -162,20 +165,11 @@ public: // modules
   // returns true if the files have changed since last time
 
   bool loadModules() {
-    std::string signature = getSignature("modules",".mod") + getSignature("modules",".h");
+    std::string signature = getSignature("modules",{ ".mod", ".h" }) + getSignature("units",{ ".h" });
     if (signature == MSignature) return false;
     MSignature = signature;
     SMIE_Library fresh;
-    SMIE_Strings errors;
-    SMIE_Strings folders = MFolders.getAll("modules");
-    for (size_t i=folders.size(); i-- > 0; ) {              // yours last, so they replace the others
-      std::error_code ec;
-      if ((i + 1 < folders.size()) && !std::filesystem::exists(folders[i],ec)) continue;    // nothing is saved there yet
-      SMIE_Library part;
-      SMIE_Strings more = part.loadDirectory(folders[i]);
-      errors.insert(errors.end(),more.begin(),more.end());
-      fresh.replaceWith(part);
-    }
+    SMIE_Strings errors = fresh.loadPlaces(MFolders.getAll("modules"),MFolders.getAll("units"));
     library = fresh;
     library.sound_folders = MFolders.getAll("sounds");
     library.picture_folders = MFolders.getAll("pictures");
@@ -189,10 +183,22 @@ public: // modules
 
   //----------
 
+  // a .mod or .h that is in use, from its name without the folder. or empty
+
+  std::string findModuleFile(const std::string& AFile) const {
+    std::filesystem::path path = AFile;
+    const SMIE_Module* module = (path.extension() == ".mod") ? library.find(path.stem().string()) : nullptr;
+    const SMIE_Shared* shared = (path.extension() == ".h") ? library.findShared(path.stem().string()) : nullptr;
+    std::string found = module ? module->file : shared ? shared->file : "";
+    return (std::filesystem::path(found).filename() == path) ? found : "";
+  }
+
+  //----------
+
   // called now and then. so any text editor can be used to write modules
 
   void checkModules() {
-    std::string themes = getSignature("themes",".cfg");
+    std::string themes = getSignature("themes",{ ".cfg" });
     if (themes != MThemeSignature) {
       MThemeSignature = themes;
       MThemes.clear();
@@ -232,7 +238,7 @@ public: // modules
     std::string name = std::filesystem::path(AFile).stem().string();
     SMIE_Graph small;
     for (const auto& module : library.getModules()) {
-      for (const std::string& used : module.second.uses) if (used == name) small.addNode("test_" + module.first,module.first,0,0);
+      for (const std::string& used : library.getUnits(module.second)) if (used == name) small.addNode("test_" + module.first,module.first,0,0);
     }
     if (small.nodes.empty()) { say("saved " + AFile + ". write 'uses " + name + "' in the modules that want it"); return; }
     SMIE_SharedValues values;
@@ -244,7 +250,7 @@ public: // modules
 
   //----------
 
-  // smie's own editor has written a file in a folder with modules. tries the module even if it isn't in the graph
+  // smie's own editor has written a file in a folder with modules or units. tries the module even if it isn't in the graph
 
   void moduleSaved(const std::string& APath) {
     std::string file = std::filesystem::path(APath).filename().string();
@@ -428,6 +434,11 @@ public: // copying
   //----------
 
   void insert(const SMIE_Graph& APart, float AMoveX, float AMoveY) {
+    insertPart(APart,AMoveX,AMoveY);
+    changed();
+  }
+
+  void insertPart(const SMIE_Graph& APart, float AMoveX, float AMoveY) {
     const SMIE_Graph part = APart;
     std::map<std::string,std::string> names;
     selection.clear();
@@ -449,7 +460,6 @@ public: // copying
     for (const SMIE_Wire& wire : part.wires) {
       graph.wires.push_back({ names[wire.from_node], wire.from_pin, names[wire.to_node], wire.to_pin });
     }
-    changed();
   }
 
 //------------------------------
@@ -468,7 +478,7 @@ public: // nodes
     std::string error = graph.addNode(name,AModule,AXpos,AYpos);
     if (!error.empty()) { fail(error); return; }
     graph.nodes.back().parent = scope;
-    graph.nodes.back().show = graph.nodes.back().show_picture = true;
+    showAll(&graph.nodes.back());
     select(name);
     changed();
   }
@@ -485,7 +495,7 @@ public: // nodes
     std::string error = graph.addNode(name,AModule,AXpos,AYpos);
     if (error.empty()) {
       graph.nodes.back().parent = scope;
-      graph.nodes.back().show = graph.nodes.back().show_picture = true;
+      showAll(&graph.nodes.back());
       graph.nodes.back().values = AValues;
       if (AWire.from_node.empty()) AWire.from_node = name;
       else AWire.to_node = name;
@@ -581,14 +591,8 @@ public: // nodes
     if ((node < 0) || (AOld == ANew)) return;
     if (!SMIE_IsName(ANew)) { fail("'" + ANew + "' can't be used as a name"); return; }
     if (graph.findNode(ANew) >= 0) { fail("there is already something called '" + ANew + "'"); return; }
-    graph.nodes[node].name = ANew;
-    for (SMIE_Node& other : graph.nodes) if (other.parent == AOld) other.parent = ANew;
+    graph.renameNode(AOld,ANew);
     if (scope == AOld) scope = ANew;
-    for (SMIE_Wire& wire : graph.wires) {
-      if (wire.from_node == AOld) wire.from_node = ANew;
-      if (wire.to_node == AOld) wire.to_node = ANew;
-    }
-    for (SMIE_Knob& knob : graph.knobs) if (knob.node == AOld) knob.node = ANew;
     for (std::string& name : selection) if (name == AOld) name = ANew;
     changed();
   }
@@ -647,7 +651,7 @@ public: // containers
     if (selection.empty()) return;
     std::string name = findFreeName("container1");
     SMIE_Containers::pack(&graph,library,selection,name);
-    graph.nodes.back().show = graph.nodes.back().show_picture = true;
+    showAll(&graph.nodes.back());
     select(name);
     changed();
   }
@@ -879,15 +883,112 @@ public: // containers
   // puts a copy in the graph. it doesn't change if the file does
 
   void addContainer(const std::string& AName, float AXpos, float AYpos) {
-    std::string path = MFolders.find("containers",AName + ".graph");
-    std::string text;
     SMIE_Graph part;
-    if (!SMIE_ReadFile(path,&text)) { fail(path + ": can't read file"); return; }
-    std::string error = part.parse(path,text);
+    std::string error = readContainer(AName,&part);
     if (!error.empty()) { fail(error); return; }
-    part.knobs.clear();
     findFreePlace(&AXpos,&AYpos);
     insert(part,AXpos,AYpos);
+  }
+
+  std::string readContainer(const std::string& AName, SMIE_Graph* APart) const {
+    std::string path = MFolders.find("containers",AName + ".graph");
+    std::string text;
+    if (!SMIE_ReadFile(path,&text)) return path + ": can't read file";
+    std::string error = APart->parse(path,text);
+    APart->knobs.clear();
+    return error;
+  }
+
+//------------------------------
+public: // dropping a module on something. see graph/smie_drop.h
+//------------------------------
+
+  // AName: a module or a container from the list, or a module that is in the graph already.
+  // AArrange: finds a place for it, with the size it has on the screen. all of it is one step to undo
+
+  enum SMIE_DropKind { DROP_MODULE, DROP_CONTAINER, DROP_NODE };
+
+  SMIE_DropResult drop(SMIE_DropKind AKind, const std::string& AName, const SMIE_DropPlace& APlace, const std::function<void(const std::string&)>& AArrange) {
+    SMIE_Graph before = graph;
+    SMIE_Strings selected = selection;
+    SMIE_DropResult result = changeGraphForDrop(AKind,AName,APlace);
+    if (!result.error.empty()) {
+      graph = before;
+      selection = selected;
+      fail(result.error);
+      return result;
+    }
+    select(result.name);
+    AArrange(result.name);
+    MKnobsChanged = true;
+    changed();
+    if (!result.lost.empty()) say("no place for " + listNames(result.lost) + ". undo brings the old module back");
+    return result;
+  }
+
+  // what would happen. AAfter: the graph as it would be
+
+  SMIE_DropResult tryDrop(SMIE_DropKind AKind, const std::string& AName, const SMIE_DropPlace& APlace, SMIE_Graph* AAfter=nullptr) {
+    SMIE_Graph before = graph;
+    SMIE_Strings selected = selection;
+    SMIE_DropResult result = changeGraphForDrop(AKind,AName,APlace);
+    if (AAfter) *AAfter = graph;
+    graph = before;
+    selection = selected;
+    return result;
+  }
+
+  static std::string listNames(const SMIE_Strings& ANames) {
+    std::string result;
+    for (size_t i=0; i<ANames.size(); i++) result += ((i == 0) ? "" : ", ") + ANames[i];
+    return result;
+  }
+
+private:
+
+  SMIE_DropResult changeGraphForDrop(SMIE_DropKind AKind, const std::string& AName, const SMIE_DropPlace& APlace) {
+    SMIE_DropResult result;
+    std::string name = AName;
+    if (AKind == DROP_CONTAINER) {
+      SMIE_Graph part;
+      result.error = readContainer(AName,&part);
+      if (result.error.empty()) insertPart(part,0,0);
+      if (result.error.empty() && (selection.size() != 1)) result.error = AName + " is more than one module";
+      if (result.error.empty()) name = selection[0];
+    }
+    if (AKind == DROP_MODULE) {
+      name = findFreeName(AName + "1");
+      result.error = graph.addNode(name,AName,0,0);
+      if (result.error.empty()) {
+        graph.nodes.back().parent = scope;
+        showAll(&graph.nodes.back());
+      }
+    }
+    if (!result.error.empty()) return result;
+    result = SMIE_Drop::use(&graph,library,name,APlace);
+    int node = graph.findNode(result.name);
+    if (result.error.empty() && (AKind == DROP_MODULE) && (APlace.type == SMIE_DROP_PIN) && APlace.is_input && !result.between) setRange(node,APlace);
+    return result;
+  }
+
+  // a knob or a slider that is dropped on a param gets the range of it, and the value it has now
+
+  void setRange(int ANode, const SMIE_DropPlace& APlace) {
+    int target = graph.findNode(APlace.node);
+    const SMIE_Module* module = findModule(graph.nodes[target]);
+    int index = module ? SMIE_Module::findPin(module->inputs,APlace.pin) : -1;
+    if ((index < 0) || (module->inputs[index].type != SMIE_PIN_PARAM)) return;
+    const SMIE_Pin pin = module->inputs[index];
+    graph.nodes[ANode].values = getRangeValues(graph.nodes[ANode].module,pin,SMIE_Graph::getValue(graph.nodes[target],pin));
+  }
+
+public:
+
+  static std::vector<SMIE_Value> getRangeValues(const std::string& AModule, const SMIE_Pin& APin, float AValue) {
+    if ((AModule == "knob") || (AModule == "slider")) return { { "value", (AValue - APin.min_value) / (APin.max_value - APin.min_value) }, { "low", APin.min_value }, { "high", APin.max_value } };
+    if (AModule == "number") return { { "value", AValue } };
+    if (AModule == "onoff") return { { "on", (AValue > 0.5f) ? 1.0f : 0.0f } };
+    return {};
   }
 
 //------------------------------
@@ -1180,13 +1281,47 @@ public: // values and knobs
     return module && !module->main_params.empty();
   }
 
+  // an icon, or as large as it is
+
+  // for the selected ones. AHeights: how high the modules are when they are large, for all of them in the container that is open.
+  // what is below comes closer, and makes room again. see SMIE_Closer
+
+  void toggleSmall(const std::map<std::string,float>& AHeights) {
+    bool small = false;
+    for (const SMIE_Node& node : graph.nodes) if (isSelected(node.name) && !node.is_small) small = true;
+    SMIE_Closer closer;
+    for (SMIE_Node& node : graph.nodes) {
+      std::map<std::string,float>::const_iterator height = AHeights.find(node.name);
+      if ((node.parent != scope) || (height == AHeights.end())) continue;
+      bool changes = isSelected(node.name) && (node.is_small != small);
+      closer.add(node.ypos,(node.is_small && !changes) ? SMIE_ICON_SIZE : height->second,changes);
+      if (changes) node.is_small = small;
+    }
+    const float steps = small ? 100.0f : 1.0f;              // not in whole numbers now, so it can come back to exactly where it was
+    for (SMIE_Node& node : graph.nodes) if (node.parent == scope) node.ypos = roundf(closer.move(node.ypos,small) * steps) / steps;
+    changed("",false);
+  }
+
   // what gfx: draws
 
   void togglePicture() {
     bool show = false;
-    for (const SMIE_Node& node : graph.nodes) if (isSelected(node.name) && hasPicture(node) && !node.show_picture) show = true;
-    for (SMIE_Node& node : graph.nodes) if (isSelected(node.name) && hasPicture(node)) node.show_picture = show;
+    for (const SMIE_Node& node : graph.nodes) if (isSelected(node.name) && hasPicture(node) && !showsPicture(node)) show = true;
+    for (SMIE_Node& node : graph.nodes) if (isSelected(node.name) && hasPicture(node)) { node.show_picture = show; node.picture_asked = show && findModule(node)->is_new_picture; }
     changed("",false);
+  }
+
+  // an older graph with a module that didn't have a picture then: there may be something below it, so it only shows the knobs
+
+  bool showsPicture(const SMIE_Node& ANode) const {
+    const SMIE_Module* module = findModule(ANode);
+    return ANode.show_picture && (ANode.picture_asked || !module || !module->is_new_picture);
+  }
+
+  void showAll(SMIE_Node* ANode) const {
+    const SMIE_Module* module = findModule(*ANode);
+    ANode->show = ANode->show_picture = true;
+    ANode->picture_asked = module && module->is_new_picture;
   }
 
   bool hasPicture(const SMIE_Node& ANode) const {
@@ -1431,15 +1566,33 @@ public: // files
   SMIE_Strings listGraphs() const {
     SMIE_Strings result;
     for (const std::string directory : { "graphs", "examples" }) {
-      for (const std::string& name : listFiles(directory)) result.push_back(directory + "/" + name);
-      for (const std::string& folder : MFolders.listFolders(directory)) {
-        for (const std::string& name : listFiles(directory,".graph",folder)) result.push_back(directory + "/" + folder + "/" + name);
+      std::set<std::pair<std::string,std::string>> found;         // the folder and the name. the ones that aren't in a folder are first
+      for (const std::string& root : MFolders.getAll(directory)) {
+        for (const SMIE_TreeFile& file : SMIE_GetTree(root)) {
+          std::filesystem::path path = file.path;
+          if (path.extension() == ".graph") found.insert({ file.folder, path.stem().string() });
+        }
       }
+      for (const auto& file : found) result.push_back(directory + "/" + (file.first.empty() ? "" : file.first + "/") + file.second);
     }
     return result;
   }
 
   //----------
+
+  // the small graphs that the manual uses: one for each module, and the ones in "things to build"
+
+  static bool isFromManual(const std::string& AName) {
+    return (AName.compare(0,16,"examples/setups/") == 0) || (AName.compare(0,17,"examples/recipes/") == 0);
+  }
+
+  // the name of the small graph that shows AModule, or empty
+
+  std::string findSetup(const std::string& AModule) const {
+    std::error_code ec;
+    std::string name = "setups/" + AModule;
+    return (!AModule.empty() && std::filesystem::exists(MFolders.find("examples",name + ".graph"),ec)) ? "examples/" + name : "";
+  }
 
   // about the graphs in the list. a file is only read again when it has changed
 
@@ -1476,6 +1629,15 @@ public: // files
     return -1;
   }
 
+  bool isOpenFile(const std::string& APath) const {
+    std::error_code ec;
+    return hasFile() && std::filesystem::equivalent(MPath,APath,ec) && !ec;
+  }
+
+  // the open graph is still that file, when it is in another folder
+
+  void setMoved(const std::string& ATo) { MPath = ATo; }
+
   // AError: what is wrong with the file, or empty
 
   static std::string readFileAbout(const std::string& APath, std::string* AError=nullptr) {
@@ -1501,9 +1663,9 @@ public: // files
     std::string path = MFolders.find(folder,file);
     std::error_code ec;
     if (std::filesystem::exists(path,ec)) return path;
-    for (const std::string& inside : MFolders.listFolders(folder)) {
-      std::string other = MFolders.find(folder,inside + "/" + file);
-      if (std::filesystem::exists(other,ec)) return other;
+    std::string name = std::filesystem::path(file).filename().string();
+    for (const std::string& root : MFolders.getAll(folder)) {
+      for (const SMIE_TreeFile& other : SMIE_GetTree(root)) if (std::filesystem::path(other.path).filename() == name) return other.path;
     }
     return path;
   }
@@ -1805,7 +1967,7 @@ private:
     std::string error = AGraph->addNode(name,AModule,AXpos,AYpos);
     if (!error.empty()) return error;
     AGraph->nodes.back().parent = scope;
-    AGraph->nodes.back().show = AGraph->nodes.back().show_picture = true;
+    showAll(&AGraph->nodes.back());
     error = AGraph->connect(library,{ AWire.from_node, AWire.from_pin, name, module->inputs[0].name });
     return error.empty() ? AGraph->connect(library,{ name, module->outputs[0].name, AWire.to_node, AWire.to_pin }) : error;
   }
@@ -1826,18 +1988,16 @@ private:
 
   //----------
 
-  // which files there are, and when they were changed
+  // which files there are, in folders too, and when they were changed
 
-  std::string getSignature(const char* AFolder, const char* AType) const {
+  std::string getSignature(const char* AFolder, const std::set<std::string>& ATypes) const {
     std::set<std::string> files;
     for (const std::string& folder : MFolders.getAll(AFolder)) {
-      std::error_code ec;
-      std::filesystem::directory_iterator it(folder,ec);
-      if (ec) continue;
-      for (; it != std::filesystem::directory_iterator(); it.increment(ec)) {
-        if (it->path().extension() != AType) continue;
-        std::filesystem::file_time_type time = std::filesystem::last_write_time(it->path(),ec);
-        files.insert(it->path().string() + " " + std::to_string(time.time_since_epoch().count()));
+      for (const SMIE_TreeFile& file : SMIE_GetTree(folder)) {
+        if (!ATypes.count(std::filesystem::path(file.path).extension().string())) continue;
+        std::error_code ec;
+        std::filesystem::file_time_type time = std::filesystem::last_write_time(file.path,ec);
+        files.insert(file.path + " " + std::to_string(time.time_since_epoch().count()));
       }
     }
     std::string result = "files";

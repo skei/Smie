@@ -1,0 +1,47 @@
+smie-graph 17
+
+# waves that roll through partials, and turn them up and down on the way
+
+plugin name        "Setup partials wave"
+plugin id          "audio.skei.smie.setup.partials_wave"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials wave"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.count 128
+node partials_wave partials_wave 0 360
+show partials_wave
+set partials_wave.speed 0.4
+set partials_wave.apart 1.5
+node partials_sound partials_sound 0 610
+node envelope envelope 500 100
+node vca multiply 250 710
+node vca2 multiply 370 710
+node level gain 250 810
+set level.gain 0.3
+node audio_out audio_out 290 910
+node level2 gain 370 810
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_wave.in
+wire partials_wave.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_wave.depth "Depth"
+knob partials_wave.apart "Apart"
+knob partials_wave.by "By"
+knob partials_wave.speed "Speed"
+knob partials_wave.sharp "Sharp"

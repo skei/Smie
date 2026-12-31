@@ -1,0 +1,43 @@
+smie-graph 17
+
+# changes values on a wire
+
+plugin name        "Setup values turn"
+plugin id          "audio.skei.smie.setup.values_turn"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values turn"
+plugin type        effect
+
+node xy_pad xy_pad 0 0
+show xy_pad
+set xy_pad.play 1
+node values_turn values_turn 420 380
+show values_turn
+node lfo lfo 730 0
+show lfo knobs
+set lfo.rate 0.1
+node values_at values_at 420 650
+show values_at picture
+node scale scale 420 860
+show scale knobs
+set scale.to_low 200
+set scale.to_high 5000
+node filter filter 560 1010
+node audio_in audio_in 720 860
+node audio_out audio_out 540 1110
+
+wire xy_pad.path values_turn.in
+wire lfo.out values_turn.turn
+wire values_turn.out values_at.in
+wire values_at.out scale.in
+wire scale.out filter.cutoff
+wire audio_in.left filter.in
+wire filter.low audio_out.left
+wire filter.low audio_out.right
+
+knob values_turn.turn_rows "Turn rows"
+knob values_turn.mirror "Mirror"
+knob values_turn.bend "Bend"
+knob values_turn.gain "Gain"
+knob values_turn.add "Add"

@@ -71,10 +71,8 @@ gfx:
     const float left = gate_split(w,h);
     const float line = dynamics_y(threshold,0,h,-80,6);
     const float top = dynamics_y(0,0,h,-80,6), bottom = dynamics_y(closed,0,h,-80,6) - 6.0f;      // there is room for the dots
+    const int at = drag_hot(gfx,gate_at(gfx->mouse_x,gfx->mouse_y,w,h,attack,hold,release,closed));
     float corner[4];
-    int at = 0;
-    if (mouse_down) at = (int)mouse_keep[0];
-    else if (mouse_over) at = gate_at(mouse_x,mouse_y,w,h,attack,hold,release,closed);
     gate_corners(corner,w,h,attack,hold,release);
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,w,h);
@@ -103,32 +101,12 @@ gfx:
     if (at == 4) dynamics_text(gfx,w - 4.0f,top + 20.0f,w,release,0,"ms release");
     if (at == 5) dynamics_text(gfx,w - 4.0f,top + 20.0f,w,closed,1,"dB when closed");
 mouse:
-    /* keep[0] is what is dragged, and keep[1] is where it would be without any limits. the times are cube roots, as in the picture */
-    const float much = mouse_shift ? 0.2f : 1.0f;
-    const float db = -mouse_move_y * 86.0f / gfx_h * much;
-    const float part = mouse_move_x / ((gfx_w - gate_split(gfx_w,gfx_h)) * 0.28f) * much;
-    if (mouse_begin) {
-      mouse_keep[0] = (float)gate_at(mouse_x,mouse_y,gfx_w,gfx_h,attack,hold,release,closed);
-      if (mouse_keep[0] == 1.0f) mouse_keep[1] = threshold;
-      if (mouse_keep[0] == 2.0f) mouse_keep[1] = cbrtf(attack / 50.0f);
-      if (mouse_keep[0] == 3.0f) mouse_keep[1] = cbrtf(hold / 500.0f);
-      if (mouse_keep[0] == 4.0f) mouse_keep[1] = cbrtf(release / 2000.0f);
-      if (mouse_keep[0] == 5.0f) mouse_keep[1] = closed;
-    }
-    if (mouse_twice) {
-      if (mouse_keep[0] == 1.0f) threshold = -40.0f;
-      if (mouse_keep[0] == 2.0f) attack = 1.0f;
-      if (mouse_keep[0] == 3.0f) hold = 50.0f;
-      if (mouse_keep[0] == 4.0f) release = 100.0f;
-      if (mouse_keep[0] == 5.0f) closed = -80.0f;
-      mouse_keep[0] = 0.0f;
-    }
-    else if (mouse_down && !mouse_begin) {
-      mouse_keep[1] += ((mouse_keep[0] == 1.0f) || (mouse_keep[0] == 5.0f)) ? db : part;
-      const float time = powf(fmaxf(mouse_keep[1],0.0f),3.0f);
-      if (mouse_keep[0] == 1.0f) threshold = mouse_keep[1];
-      if (mouse_keep[0] == 2.0f) attack = time * 50.0f;
-      if (mouse_keep[0] == 3.0f) hold = time * 500.0f;
-      if (mouse_keep[0] == 4.0f) release = time * 2000.0f;
-      if (mouse_keep[0] == 5.0f) closed = mouse_keep[1];
-    }
+    /* the times are cube roots, as in the picture */
+    const float db = -mouse_move_y * 86.0f / gfx_h, part = mouse_move_x / ((gfx_w - gate_split(gfx_w,gfx_h)) * 0.28f);
+    float up = cbrtf(attack / 50.0f), wait = cbrtf(hold / 500.0f), down = cbrtf(release / 2000.0f);
+    drag_begin(mouse,gate_at(mouse_x,mouse_y,gfx_w,gfx_h,attack,hold,release,closed));
+    drag_value(mouse,1,&threshold,-40.0f,db);
+    if (drag_value(mouse,2,&up,cbrtf(1.0f / 50.0f),part)) attack = 50.0f * powf(fmaxf(up,0.0f),3.0f);
+    if (drag_value(mouse,3,&wait,cbrtf(50.0f / 500.0f),part)) hold = 500.0f * powf(fmaxf(wait,0.0f),3.0f);
+    if (drag_value(mouse,4,&down,cbrtf(100.0f / 2000.0f),part)) release = 2000.0f * powf(fmaxf(down,0.0f),3.0f);
+    drag_value(mouse,5,&closed,-80.0f,db);

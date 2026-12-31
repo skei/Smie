@@ -11,9 +11,8 @@ In the DAW it is **Smie Synth**, on an instrument track. Turn the volume down a 
 
 1. Click **New** in the toolbar, and then *New instrument*. You get a small synth.
 2. Click a key on the piano at the bottom. After that the letters work too: Z to M is one octave, and Q to P the next.
-3. Write `ladder` in the search field on the left. It is a filter. Drag it into the graph, and drop it beside *volume*.
-4. Drag a wire from *out* on `vca` to *in* on `ladder1`, and one from *out* on `ladder1` to *in* on `volume`. An input has only one wire, so the old one goes away.
-5. Play, and drag the knob *cutoff* on the filter up and down.
+3. Write `ladder` in the search field on the left. It is a filter. Drag it to the wire between `vca` and *volume*, and let go when the wire lights up. The filter goes in between.
+4. Play, and drag the knob *cutoff* on the filter up and down.
 
 What you have now:
 
@@ -89,6 +88,12 @@ The filter `ladder` has one sound in and one out, and so has `ring`. For stereo,
 In the DAW, use **Smie** for this, on a track with sound. In `build/smie` the inputs are not connected to anything, so a microphone doesn't begin to howl.
 Choose one with *Sound in...* in the menu *Sound*.
 
+## When the graph gets large
+
+Select everything with Ctrl+A, and press **L**. All the modules become small icons, in the colors of their groups, and they move closer together. Rest the mouse on one, and it opens for as long as the mouse is there. L again makes them large.
+
+![an instrument with its modules large, and then small](pictures/small.png)
+
 ## If something is wrong
 
 | | |
@@ -117,12 +122,27 @@ Open an example with **Open** (Ctrl+O), and see how it is made:
 | `multiband`, `layers` | the sound in parts, from low to high, with lines to drag between them: a compressor for each, or an effect for each |
 | `sweep` | one filter of seven kinds, chosen from a list, and moved by the song |
 | `jump`, `time` | the last beats, to jump around in, or with time drawn as a curve |
+| `bells`, `ghost` | sound taken apart in frequencies, changed, and put together again. In `ghost` the tones and the noise go different ways |
+| `rain` | echoes where each frequency has its own time, along a line that you draw |
+| `paint` | a filter that you paint |
+| `harp` | anything that comes in is tuned to a chord: the keys you click on, or hold on the keyboard |
 | `echo`, `space`, `duck`, `amp`, `glitch` | more effects |
 | `drums`, `beat`, `arp`, `chords` | drums, and things that play by themselves or make notes |
 | `samples`, `waves` | sound files and wavetables |
 | `scrub` | a sound file that you drag through |
+| `pattern` | an arpeggio that you draw, with the keys you hold upwards. Put it before an instrument |
+| `relief`, `drawing`, `window` | pictures that are sound: as a landscape, as notes from left to right, and as a filter. Choose your own with the right button |
+| `lava` | a landscape that never stands still |
+| `stars` | dots that turn in space, and each is a tone |
 | `terrain` | a landscape that is the sound, and a loop in it to drag |
 | `hand` | a pad to drag in, or a dot that walks along a path you draw, and curves to bend. The modules `xy_pad`, `range`, `bend` and `curve_points` can be used for anything |
+| `finger` | one pad that moves three surfaces, and you shape them by pulling points up and down: how bright, how wide and how far away |
+| `draw` | a melody, a sound and an envelope that you draw, and keys that decide which notes the melody may use |
+| `life` | squares that live their own life, and pluck strings |
+| `order` | an equalizer, a compressor and a drive. Drag the blocks to change which comes first |
+| `patchbay` | squares to click in, for what moves what in an effect |
+| `upside` | octaves that play backwards or again, each for itself, and that change places when you drag them |
+| `radio` | an old tube radio, with a scale to drag on and a green eye. All of it is pictures that you can change |
 | `octaves`, `broken` | nine octaves to drag in, the hits apart from the rest, and a sound that falls apart |
 | `follow` | listens to a drum loop, plays along, and finds the beat |
 | `robot`, `tuned`, `bells` | effects that are played from the keyboard, or work on frequencies |

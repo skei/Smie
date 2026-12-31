@@ -1,0 +1,21 @@
+smie-graph 17
+
+# audio going out of the plugin
+
+plugin name        "Setup audio out"
+plugin id          "audio.skei.smie.setup.audio_out"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: audio out"
+plugin type        generator
+
+node sine sine 0 0
+node gain gain 0 100
+show gain knobs
+set gain.gain 0.2
+node audio_out audio_out 0 250
+show audio_out knobs
+
+wire sine.out gain.in
+wire gain.out audio_out.left
+

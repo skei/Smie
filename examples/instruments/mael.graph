@@ -96,7 +96,7 @@ node sum voices 528 1270
 node room reverb 528 1360
 set room.mix 0.15
 node volume volume 528 1500
-set volume.level -6
+set volume.level -16
 node limit limiter 528 1610
 node out audio_out 528 1720
 

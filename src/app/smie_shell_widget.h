@@ -830,8 +830,7 @@ public: // from the window. all of these are called from the gui thread
     MAction = NOTHING;
     if (action == PANEL) MActivePanel->release(AXpos,AYpos,AButton);
     if (!MApp->drag.title.empty()) {
-      SMIE_Panel* panel = over.shell ? over.shell->findPanelAt(over.x,over.y) : nullptr;
-      if (panel) panel->dropAt(over.x,over.y);
+      if (over.panel) over.panel->dropAt(over.x,over.y);
       MApp->drag = {};
     }
     if (action == TAB) dropTab(over);
@@ -1032,6 +1031,7 @@ private:
     MApp->over.shell    = (found >= 0) ? MApp->shells[found] : nullptr;
     MApp->over.x        = point[0];
     MApp->over.y        = point[1];
+    MApp->over.panel    = MApp->over.shell ? MApp->over.shell->findPanelAt(point[0],point[1]) : nullptr;
     MApp->over.screen_x = screen[0];
     MApp->over.screen_y = screen[1];
   }

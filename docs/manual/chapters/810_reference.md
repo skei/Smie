@@ -89,7 +89,9 @@ You can change the shortcuts yourself in *View, Shortcuts*: click one, and press
 | **oversampling** | runs a part of the graph 2, 4 or 8 times as fast, against aliasing |
 | **panel** | one of the parts of the window: Graph, Editor, Knobs, Messages |
 | **param** | an input with a knob on it. Changes about a thousand times each second |
+| **partial** | one sine in a sound. A tone has many. Also a kind of wire, with a list of them |
 | **phase** | where in its round a wave is, from 0 to 1 |
+| **picture** | something to look at. Also a kind of wire, with a picture that moves |
 | **pin** | where a wire begins or ends |
 | **plugin** | a sound program that lives in a DAW |
 | **poly, mono** | several notes at once, or one |
@@ -106,9 +108,11 @@ You can change the shortcuts yourself in *View, Shortcuts*: click one, and press
 | **theme** | a file with colors |
 | **unit** | C code that several modules share |
 | **unison** | many of the same voice, a little out of tune |
+| **values** | many numbers in one wire: bars, a curve, a path |
 | **velocity** | how hard a key was hit |
 | **voice** | all the modules for one note |
 | **VST3** | a format for plugins, from Steinberg. Nearly all DAWs have it |
+| **wavelets** | the sound in pieces, quick ones for what is high and slow ones for what is low. Also a kind of wire |
 | **wavetable** | many waves in a row, that you can move through |
 
 @links

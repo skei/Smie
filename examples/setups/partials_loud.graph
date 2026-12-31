@@ -1,0 +1,46 @@
+smie-graph 17
+
+# draws how loud partials are
+
+plugin name        "Setup partials loud"
+plugin id          "audio.skei.smie.setup.partials_loud"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials loud"
+plugin type        generator
+
+node curve_points curve_points 780 100
+show curve_points picture
+node partials_loud partials_loud 400 360
+show partials_loud
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.count 128
+node partials_sound partials_sound 400 610
+node envelope envelope 500 100
+node vca multiply 450 710
+node vca2 multiply 570 710
+node level gain 450 810
+set level.gain 0.3
+node audio_out audio_out 490 910
+node level2 gain 570 810
+set level2.gain 0.3
+
+wire curve_points.curve partials_loud.loud
+wire notes.freq partials.freq
+wire partials.out partials_loud.in
+wire partials_loud.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_loud.amount "Amount"
+knob partials_loud.by "By"
+knob partials_loud.top "Top"

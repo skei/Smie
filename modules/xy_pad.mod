@@ -5,6 +5,8 @@
 module xy_pad
 group controls
 uses gfx widgets
+picture back                                                   # your own pictures, if you like: behind it, and the dot
+picture dot
 main x y play beats
 values path_x 32 = 0 min 0 max 1
 values path_y 32 = 0 min 0 max 1
@@ -25,6 +27,7 @@ in param free = 1 min 0 max 1 show off/on                      # goes on when th
 out signal x_out
 out signal y_out
 out signal gate                                                # 1 while you hold it, or while the path is moving
+out values path like path                                      # all of the path, once around, also when it isn't the one that moves the dot. for terrain
 size 240 220
 state:
     float tx[WIDGET_TABLE], ty[WIDGET_TABLE];                  // the path
@@ -35,6 +38,8 @@ state:
     float count;
     uint32_t pos;
     int started;
+    float list[2 * 128], room[4 * 128];
+    values_maker maker;
 block:
     const int is_closed = (way < 0.5f), is_even = (pace < 0.5f);
     if (!s.started || memcmp(s.path_x,path_x,sizeof(s.path_x)) || memcmp(s.path_y,path_y,sizeof(s.path_y)) || (s.points != points[0]) || (s.round != round) || (s.way != way) || (s.pace != pace)) {
@@ -45,6 +50,12 @@ block:
       s.way = way;
       s.pace = pace;
       widget_path_table(path_x,path_y,points[0],is_closed,round,is_even,s.tx,s.ty);
+      for (int i=0; i<128; i++) {
+        const float place = is_closed ? (float)i / 128.0f : 1.0f - fabsf((float)i / 64.0f - 1.0f);
+        s.list[i] = widget_table_read(s.tx,place);
+        s.list[128 + i] = widget_table_read(s.ty,place);
+      }
+      values_give(&s.maker,s.room,s.list,2,128);
     }
 sample:
     float to_x = x, to_y = y;
@@ -74,6 +85,7 @@ sample:
     s.now_y += speed * (to_y - s.now_y);
     x_out = s.now_x;
     y_out = s.now_y;
+    path = values_end(&s.maker,s.room,sr);
     s.count += 1.0f;
     if (s.count > 0.016f * sr) {
       s.count = 0.0f;
@@ -84,7 +96,7 @@ sample:
 gfx:
     const float w = gfx_w, h = gfx_h;
     const int is_path = (play > 0.5f);
-    widget_grid(gfx,0,0,w,h,8,8);
+    if (!widget_back(gfx,back,0,0,w,h)) widget_grid(gfx,0,0,w,h,8,8);
     if (is_path) {
       const int hot = mouse_down ? (int)mouse_keep[0] : mouse_over ? widget_path_at(path_x,path_y,points[0],mouse_x,mouse_y,0,0,w,h) : 0;
       widget_path_draw(gfx,path_x,path_y,points[0],s.tx,s.ty,hot,0,0,w,h);
@@ -95,7 +107,8 @@ gfx:
       gfx_theme(gfx_second,0.8f * (float)i / 48.0f);
       gfx_line(w * s.trail_x[a],h * (1.0f - s.trail_y[a]),w * s.trail_x[b],h * (1.0f - s.trail_y[b]));
     }
-    widget_pad_draw(gfx,s.now_x,s.now_y,is_path ? 1 : (touch[0] > 0.5f) || mouse_down,0,0,w,h);
+    const int is_hot = is_path || (touch[0] > 0.5f) || mouse_down;
+    if (!widget_dot(gfx,dot,w * widget_limit(s.now_x),h * (1.0f - widget_limit(s.now_y)),30,is_hot)) widget_pad_draw(gfx,s.now_x,s.now_y,is_hot,0,0,w,h);
 mouse:
     if (play > 0.5f) {
       float count = points[0];

@@ -1,0 +1,47 @@
+smie-graph 17
+
+# an envelope that you draw
+
+plugin name        "Setup bent envelope"
+plugin id          "audio.skei.smie.setup.bent_envelope"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: bent envelope"
+plugin type        generator
+
+node notes notes 0 0
+node bent_envelope bent_envelope 120 100
+show bent_envelope
+set bent_envelope.attack 0.3
+set bent_envelope.hold 0.1
+set bent_envelope.decay 0.6
+set bent_envelope.sustain 0.4
+set bent_envelope.release 0.8
+set bent_envelope.bend_attack 0.5
+node saw saw 0 100
+node multiply multiply 60 380
+node chart chart 180 380
+show chart
+set chart.time 2
+node gain gain 60 640
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 60 790
+
+wire notes.gate bent_envelope.gate
+wire notes.freq saw.freq
+wire saw.out multiply.a
+wire bent_envelope.out multiply.b
+wire bent_envelope.out chart.in
+wire multiply.out gain.in
+wire gain.out audio_out.left
+
+knob bent_envelope.attack "Attack"
+knob bent_envelope.hold "Hold"
+knob bent_envelope.decay "Decay"
+knob bent_envelope.sustain "Sustain"
+knob bent_envelope.release "Release"
+knob bent_envelope.bend_attack "Bend attack"
+knob bent_envelope.bend_decay "Bend decay"
+knob bent_envelope.bend_release "Bend release"
+knob bent_envelope.high "High"

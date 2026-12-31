@@ -1,0 +1,146 @@
+smie-graph 17
+
+# balls that melt together, from the old demos: when you go around the middle, once for each wave, a ball that is near is loud and bright. to the left you
+# hear them from the front, and to the right from the side. each note makes them swell, and when two of them meet, a bell rings. one note at a time.
+# drag in the picture to turn them, and use the wheel to make them larger. connect a picture to the module, and they are like a mirror
+
+plugin name        "Smie Blobs"
+plugin id          "audio.skei.smie.blobs"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        legato
+
+node keys last_note 0 -330
+set keys.again 0
+node modwheel control -330 -330
+node deep amount -330 -240
+set deep.amount 40
+node waves lfo -330 -150
+set waves.rate 5.5
+node glide smooth 0 -240
+set glide.time 40
+node pitch transpose 0 -130
+
+node run phasor 0 130
+node swell envelope 480 130
+set swell.attack 0.02
+set swell.decay 1.2
+set swell.sustain 0.25
+set swell.release 0.6
+node how_much amount 480 250
+set how_much.amount 0.5
+node blobs picture_metaballs 160 370
+show blobs picture
+set blobs.speed 0.15
+set blobs.spread 0.8
+set blobs.melt 0.4
+node open amount 700 720
+set open.amount 4
+node tone multi_filter 160 720
+show tone knobs
+set tone.kind 0
+set tone.cutoff 300
+set tone.resonance 0.35
+node loudness envelope 940 720
+set loudness.attack 0.01
+set loudness.sustain 0.8
+set loudness.release 0.6
+node vca_left multiply 160 1050
+node vca_right multiply 320 1050
+node higher transpose 700 830
+set higher.semitones 24
+node bell sine 700 930
+node ringing envelope 940 930
+set ringing.attack 0.002
+set ringing.decay 1.5
+set ringing.sustain 0
+set ringing.release 1.5
+node hit multiply 700 1000
+node bells amount 700 1080
+set bells.amount 0.12
+node sum_left add 160 930
+node sum_right add 320 930
+node echo reverb 160 1170
+set echo.mix 0.3
+set echo.time 3
+node volume volume 160 1280
+set volume.level 2
+node out audio_out 160 1390
+
+wire keys.freq glide.in
+wire glide.out pitch.freq
+wire modwheel.out deep.in
+wire deep.out waves.depth
+wire waves.out pitch.cents
+wire pitch.out run.freq
+wire tone.left_out sum_left.a
+wire tone.right_out sum_right.a
+wire run.phase blobs.phase
+wire keys.gate swell.gate
+wire swell.out how_much.in
+wire how_much.out blobs.grow
+wire blobs.ring tone.left
+wire blobs.ring_side tone.right
+wire blobs.apart open.in
+wire open.out tone.mod
+wire keys.gate loudness.gate
+wire sum_left.out vca_left.a
+wire sum_right.out vca_right.a
+wire loudness.out vca_left.b
+wire loudness.out vca_right.b
+wire keys.freq higher.freq
+wire higher.out bell.freq
+wire blobs.touch ringing.gate
+wire bell.out hit.a
+wire ringing.out hit.b
+wire hit.out bells.in
+wire bells.out sum_left.b
+wire bells.out sum_right.b
+wire vca_left.out echo.left
+wire vca_right.out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob blobs.balls "Balls"
+knob blobs.size "Size"
+knob blobs.melt "Melt"
+knob blobs.speed "Speed" range -1 1
+knob blobs.spread "Spread"
+knob blobs.cubes "Cubes"
+knob blobs.flat "Triangles"
+knob blobs.hue "Color"
+knob tone.cutoff "Cutoff"
+knob tone.resonance "Resonance"
+knob open.amount "Apart" range 0 8
+knob how_much.amount "Swell" range 0 1.5
+knob bells.amount "Bells" range 0 0.5
+knob loudness.release "Release"
+knob echo.mix "Room"
+knob volume.level "Volume"
+knob blobs.turn "Turn"
+knob blobs.tilt "Tilt"
+
+front size 760 520
+front text "Smie Blobs" 20 8 240 34 24
+front text "how near the balls are, all the way around, is the sound. two that meet ring a bell. drag to turn" 21 43 700 18 12
+front view blobs 230 70 300 260
+front knob blobs.balls 28 342 80 82
+front knob blobs.size 117 342 80 82
+front knob blobs.melt 206 342 80 82
+front knob blobs.speed 295 342 80 82
+front knob blobs.spread 384 342 80 82
+front knob blobs.cubes 473 342 80 82
+front knob blobs.flat 562 342 80 82
+front knob blobs.hue 651 342 80 82
+front knob tone.cutoff 28 430 80 82
+front knob tone.resonance 117 430 80 82
+front knob open.amount 206 430 80 82
+front knob how_much.amount 295 430 80 82
+front knob bells.amount 384 430 80 82
+front knob loudness.release 473 430 80 82
+front knob echo.mix 562 430 80 82
+front knob volume.level 651 430 80 82

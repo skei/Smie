@@ -1,6 +1,7 @@
 smie-graph 18
 
-# one filter of seven kinds, chosen from a list. slow waves in time with the song move it, and so can the loudness of the sound itself
+# one filter of seven kinds, chosen from a list. slow waves in time with the song move it, and so can the loudness of the sound itself.
+# drag the dot in the picture: sideways is the cutoff, and up is the resonance. the weak line is where the waves have moved it
 
 plugin name        "Smie Sweep"
 plugin id          "audio.skei.smie.sweep"
@@ -18,11 +19,10 @@ node loud follower 190 90
 set loud.amount 0
 node both add 100 200
 node filter multi_filter 0 290
+show filter picture
 set filter.kind 1
 set filter.cutoff 1200
 set filter.resonance 0.5
-node look spectrum 280 290
-show look picture
 node out audio_out 0 440
 
 wire in.left loud.in
@@ -31,7 +31,6 @@ wire in.right filter.right
 wire wave.out both.a
 wire loud.out both.b
 wire both.out filter.mod
-wire filter.left_out look.in
 wire filter.left_out out.left
 wire filter.right_out out.right
 
@@ -44,7 +43,7 @@ knob loud.amount "Follow" range 0 8
 
 front size 520 300
 front text "Smie Sweep" 20 8 240 34 24
-front view look 20 46 480 130
+front view filter 20 46 480 130
 front knob filter.kind 20 200 110 50 list
 front knob filter.cutoff 145 185 70 90
 front knob filter.resonance 220 185 70 90

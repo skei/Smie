@@ -1,0 +1,76 @@
+smie-graph 16
+
+# three effects after each other, in the order you like. drag the blocks: is it best to take away the bass before the compressor, or after it?
+# the dot on a block turns the effect off. try the drive first, and then last
+
+plugin name        "Smie Order"
+plugin id          "audio.skei.smie.order"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node order effect_order 0 110
+show order picture
+node equalizer equalizer 0 330
+show equalizer picture
+set equalizer.low_cut 60
+set equalizer.middle -4
+set equalizer.middle_freq 450
+set equalizer.high 4
+node compressor compressor 860 330
+show compressor picture
+set compressor.threshold -26
+set compressor.gain 7
+node drive shaper 1300 330
+show drive picture
+set drive.drive 9
+set drive.mix 0.7
+node volume volume 800 110
+node out audio_out 800 230
+
+wire in.left order.left
+wire in.right order.right
+wire order.send1_left equalizer.left
+wire order.send1_right equalizer.right
+wire equalizer.left_out order.back1_left
+wire equalizer.right_out order.back1_right
+wire order.send2_left compressor.left
+wire order.send2_right compressor.right
+wire compressor.left_out order.back2_left
+wire compressor.right_out order.back2_right
+wire order.send3_left drive.left
+wire order.send3_right drive.right
+wire drive.left_out order.back3_left
+wire drive.right_out order.back3_right
+wire order.left_out volume.left
+wire order.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob equalizer.low_cut "Low cut"
+knob equalizer.high "High"
+knob compressor.threshold "Threshold"
+knob compressor.ratio "Ratio"
+knob compressor.gain "Louder"
+knob drive.drive "Drive"
+knob drive.mix "Mix"
+knob volume.level "Volume"
+
+front size 760 520
+front text "Smie Order" 20 8 240 34 24
+front text "drag the blocks to another place. the dot turns one of them off" 21 43 480 18 12
+front view order 20 68 720 56
+front view equalizer 20 136 350 160
+front view compressor 390 136 350 160
+front view drive 20 308 350 160
+front knob equalizer.low_cut 390 312 80 90
+front knob equalizer.high 478 312 80 90
+front knob compressor.threshold 566 312 80 90
+front knob compressor.ratio 654 312 80 90
+front knob compressor.gain 390 412 80 90
+front knob drive.drive 478 412 80 90
+front knob drive.mix 566 412 80 90
+front knob volume.level 654 412 80 90

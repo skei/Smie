@@ -1,0 +1,33 @@
+smie-graph 17
+
+# moves each tone in the sound to the closest note that is on
+
+plugin name        "Setup spectrum tune"
+plugin id          "audio.skei.smie.setup.spectrum_tune"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum tune"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node one to_spectrum 10 80
+node two to_spectrum 130 80
+node spectrum_tune spectrum_tune 50 180
+show spectrum_tune
+node three from_spectrum 70 450
+node four from_spectrum 190 450
+node audio_out audio_out 110 550
+
+wire audio_in.left one.in
+wire audio_in.right two.in
+wire one.out spectrum_tune.left
+wire two.out spectrum_tune.right
+wire spectrum_tune.left_out three.in
+wire spectrum_tune.right_out four.in
+wire three.out audio_out.left
+wire four.out audio_out.right
+
+knob spectrum_tune.amount "Amount"
+knob spectrum_tune.keys "Keys"
+knob spectrum_tune.octave "Octave"
+knob spectrum_tune.fine "Fine"

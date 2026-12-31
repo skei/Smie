@@ -87,6 +87,8 @@ def main():
             subprocess.run(["import", "-window", "root", raw], env=env)
             subprocess.run(["convert", raw, "-crop", "%ix%i+24+%i" % (W - 48, H - 130, 74 if PANEL == "front" else 24), "+repage", "-trim", "+repage", "-bordercolor", BACK[theme], "-border", "24",
                             os.path.join(out, name + os.environ.get("ENDING", "") + ".png")], env=env)
+            made = os.path.join(out, name + os.environ.get("ENDING", "") + ".png")       # once more: the first time sometimes leaves empty space below
+            subprocess.run(["convert", made, "-trim", "+repage", "-bordercolor", BACK[theme], "-border", "24", made], env=env)
     finally:
         for p in reversed(started):
             p.terminate()

@@ -89,13 +89,13 @@ They build plugins from the examples and play them, compare samples, click aroun
     RELEASE=1 bash build/compile
     bash build/release
 
-This makes `build/smie-0.1.0-linux-x86_64.zip`, with the programs, the plugins, the documents for users, everything Smie reads, and the part of SA_Toolkit2 that exported plugins need. Your own graphs are not in it, but all modules in `modules/` are, also your own. Try the zip on another machine before others get it.
+This makes `build/smie-0.1.1-linux-x86_64.zip`, with the programs, the plugins, the documents for users, everything Smie reads, and the part of SA_Toolkit2 that exported plugins need. Your own graphs are not in it, but all modules in `modules/` are, also your own, except what is in `modules/own/` and `units/own/`. Try the zip on another machine before others get it.
 
 And only the examples, as plugins for those who don't need Smie itself:
 
     RELEASE=1 bash build/plugins
 
-{^build/plugins}This makes `build/smie-plugins-0.1.0-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports.
+{^build/plugins}This makes `build/smie-plugins-0.1.1-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports.
 
 What is worth knowing about giving away programs for Linux:
 

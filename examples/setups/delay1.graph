@@ -1,0 +1,30 @@
+smie-graph 17
+
+# one sample of delay
+
+plugin name        "Setup delay1"
+plugin id          "audio.skei.smie.setup.delay1"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: delay1"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node soft gain 10 80
+show soft knobs
+set soft.gain 0.1
+node add add 20 230
+node delay1 delay1 140 330
+show delay1 knobs
+node gain gain 140 430
+show gain knobs
+set gain.gain 0.9
+node audio_out audio_out 20 330
+
+wire audio_in.left soft.in
+wire soft.out add.a
+wire add.out delay1.in
+wire delay1.out gain.in
+wire gain.out add.b
+wire add.out audio_out.left
+

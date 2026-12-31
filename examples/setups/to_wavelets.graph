@@ -1,0 +1,28 @@
+smie-graph 17
+
+# splits a sound into octaves of small waves, for the modules called wavelets_ and something
+
+plugin name        "Setup to wavelets"
+plugin id          "audio.skei.smie.setup.to_wavelets"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: to wavelets"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_wavelets to_wavelets 10 80
+show to_wavelets knobs
+node wavelets_loud wavelets_loud 120 370
+node bars bars 150 80
+show bars
+set bars.steps 9
+node from_wavelets from_wavelets 120 470
+node audio_out audio_out 100 570
+
+wire audio_in.left to_wavelets.in
+wire to_wavelets.out wavelets_loud.in
+wire bars.row wavelets_loud.loud
+wire wavelets_loud.out from_wavelets.in
+wire from_wavelets.out audio_out.left
+wire from_wavelets.out audio_out.right
+

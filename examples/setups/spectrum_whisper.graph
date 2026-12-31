@@ -1,0 +1,25 @@
+smie-graph 17
+
+# whispers
+
+plugin name        "Setup spectrum whisper"
+plugin id          "audio.skei.smie.setup.spectrum_whisper"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum whisper"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_whisper spectrum_whisper 10 180
+show spectrum_whisper knobs
+node from_spectrum from_spectrum 10 330
+node audio_out audio_out 10 430
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_whisper.in
+wire spectrum_whisper.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_whisper.amount "Amount"
+knob spectrum_whisper.from "From"

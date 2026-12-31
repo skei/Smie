@@ -5,6 +5,8 @@
 module range
 group controls
 uses gfx widgets
+picture back                                                   # your own pictures, if you like: behind it, and the two ends
+picture dot
 main from to
 in signal in                                                   # 0 is low, and 1 is high
 in param from = 0.25 min 0 max 1                               # where the bar begins and ends, from 0 to 1
@@ -43,7 +45,19 @@ gfx:
     char text[32];
     gfx_theme(gfx_back,1.0f);
     gfx_rect(0,0,gfx_w,gfx_h);
-    widget_range_draw(gfx,a,b,hot,4,4,wide,gfx_h - 24.0f);
+    const int has_back = widget_back(gfx,back,4,4,wide,gfx_h - 24.0f), has_dot = (gfx_picture_w(dot) > 0.0f);
+    if (!has_back && !has_dot) widget_range_draw(gfx,a,b,hot,4,4,wide,gfx_h - 24.0f);
+    else {
+      if (!has_back) { gfx_theme(gfx_dim,0.25f); gfx_box(4,4,wide,gfx_h - 24.0f,3); }
+      gfx_theme(gfx_accent,(hot == 3) ? 0.45f : 0.28f);
+      gfx_rect(4.0f + wide * a,4,wide * (b - a),gfx_h - 24.0f);
+      for (int i=0; i<2; i++) {
+        const float at = 4.0f + wide * (i ? b : a);
+        if (widget_dot(gfx,dot,at,4.0f + (gfx_h - 24.0f) * 0.5f,gfx_h - 24.0f,hot == i + 1)) continue;
+        gfx_theme((hot == i + 1) ? gfx_bright : gfx_accent,1.0f);
+        gfx_rect(at - 1.5f,4,3,gfx_h - 24.0f);
+      }
+    }
     if (s.last > 0.0f) {
       gfx_theme(gfx_second,1.0f);
       gfx_rect(4.0f + wide * (a + s.last * (b - a)) - 1.0f,4,2,gfx_h - 24.0f);

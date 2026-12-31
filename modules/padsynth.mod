@@ -18,7 +18,9 @@ out signal left
 out signal right
 state:
     clouds c;
-    float hz, bins, fall, spread, curve, every, volume;            // the same for a whole cloud
+    float hz, bins, fall, spread, curve, every;                    // the same for a whole cloud
+    float power;
+    int counted, first;                                    // overtones
     int was_open;
 init:
     s.c.is_made = 1;
@@ -36,23 +38,26 @@ sample:
       s.spread = powf(2.0f,width / 1200.0f) - 1.0f;
       s.curve = grow;
       s.every = even;
-      float power = 0.0f;                                   // as loud, whatever the overtones are
-      for (int n=1; (n < 2000) && (s.hz * (float)n < 0.45f * sr); n++) {
-        float level = powf((float)n,-s.fall) * ((n & 1) ? 1.0f : s.every);
-        power += level * level;
-      }
-      s.volume = 0.5f / sqrtf(power + 1e-9f);
+      s.power = 0.0f;
+      s.counted = s.first = 1;
     }
     if (what == clouds_fill) {                              // the overtones that reach into this part
       float from = (float)s.c.from, until = (float)s.c.until;
-      for (int n=1; n<2000; n++) {
+      int last = (until > 0.5f * (float)s.c.size);
+      int most = 4000 * (s.c.until - s.c.from) / s.c.size + 1;
+      for (int i=0; (last || (i < most)) && (s.counted < 2000) && (s.hz * (float)s.counted < 0.45f * sr); i++, s.counted++) {
+        float level = powf((float)s.counted,-s.fall) * ((s.counted & 1) ? 1.0f : s.every);
+        s.power += level * level;                           // as loud, whatever the overtones are. some of them each time
+      }
+      if (last) s.c.volume = 0.5f / sqrtf(s.power + 1e-9f);
+      for (int n=s.first; n<2000; n++) {
         float tone = (float)n * sqrtf(1.0f + fmaxf(bell,0.0f) * 0.01f * (float)(n * n - 1));
         float at = s.hz * tone * s.bins;
         float size = fmaxf(0.5f * s.spread * s.hz * powf(tone,s.curve) * s.bins,0.6f);
         if (at > 0.45f * (float)s.c.size) break;
-        if (at + 3.0f * size < from) continue;
+        if (at + 3.0f * size < from) { s.first = n + 1; continue; }     // and not in the next parts either
         if (at - 3.0f * size > until) { if (size * 3.0f < at * 0.5f) break; continue; }
-        float level = powf((float)n,-s.fall) * ((n & 1) ? 1.0f : s.every) * s.volume;
+        float level = powf((float)n,-s.fall) * ((n & 1) ? 1.0f : s.every);
         int a = (int)fmaxf(at - 3.0f * size,from), b = (int)fminf(at + 3.0f * size + 1.0f,until);
         float d = 1.0f / size, x = ((float)a - at) * d;     // a bell curve, where each step is only multiplied with the one before
         float power = level * level * d / 1.7724539f * expf(-x * x);

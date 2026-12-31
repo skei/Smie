@@ -1,0 +1,38 @@
+smie-graph 17
+
+# a whistle with a pea in it, like the ones judges have
+
+plugin name        "Setup whistle"
+plugin id          "audio.skei.smie.setup.whistle"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: whistle"
+plugin type        generator
+
+node notes notes 0 0
+node transpose transpose 0 100
+show transpose knobs
+set transpose.semitones 24
+node whistle whistle 70 260
+show whistle knobs
+node envelope envelope 210 100
+show envelope knobs
+set envelope.attack 0.03
+set envelope.sustain 0.9
+set envelope.release 0.1
+node gain gain 70 410
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 70 560
+
+wire notes.freq transpose.freq
+wire transpose.out whistle.freq
+wire notes.gate envelope.gate
+wire envelope.out whistle.breath
+wire whistle.out gain.in
+wire gain.out audio_out.left
+
+knob whistle.pea "Pea"
+knob whistle.weight "Weight"
+knob whistle.noise "Noise"
+knob whistle.bend "Bend"

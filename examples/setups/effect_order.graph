@@ -1,0 +1,30 @@
+smie-graph 17
+
+# up to four effects after each other, in the order you like
+
+plugin name        "Setup effect order"
+plugin id          "audio.skei.smie.setup.effect_order"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: effect order"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node effect_order effect_order 0 80
+show effect_order
+node eq eq 160 240
+node drive drive 580 240
+node chorus chorus 700 240
+node audio_out audio_out 30 240
+
+wire audio_in.left effect_order.left
+wire audio_in.right effect_order.right
+wire effect_order.send1_left eq.in
+wire eq.out effect_order.back1_left
+wire effect_order.send2_left drive.in
+wire drive.out effect_order.back2_left
+wire effect_order.send3_left chorus.left
+wire chorus.left_out effect_order.back3_left
+wire effect_order.left_out audio_out.left
+wire effect_order.right_out audio_out.right
+

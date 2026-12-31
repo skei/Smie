@@ -8,6 +8,7 @@
 */
 
 #include "app/smie_app.h"
+#include "extensions/smie_ext_sounds.h"
 
 //----------------------------------------------------------------------
 
@@ -73,6 +74,18 @@ inline SMIE_MenuItems SMIE_MakeModulePictureMenu(SMIE_App* AApp, const std::stri
   return SMIE_MakePictureMenu(AApp,document->graph.nodes[node].getFile(name),APicture.path.empty() ? "None" : "The module's own",[document,ANode,name](const std::string& AFile) {
     document->setFile(ANode,name,AFile);
   });
+}
+
+//----------
+
+// what is in "file" in a module: a sound, or a picture that sound is made of
+
+inline SMIE_MenuItems SMIE_MakeFileMenu(SMIE_App* AApp, const std::string& ANode, const SMIE_Module& AModule, const std::string& AFile) {
+  if (!AModule.isImageFile(AFile)) return SMIE_MakeSoundMenu(AApp,ANode,AFile);
+  SMIE_Document* document = &AApp->document;
+  int node = document->graph.findNode(ANode);
+  if (node < 0) return {};
+  return SMIE_MakePictureMenu(AApp,document->graph.nodes[node].getFile(AFile),"None",[document,ANode,AFile](const std::string& APath) { document->setFile(ANode,AFile,APath); });
 }
 
 //----------------------------------------------------------------------

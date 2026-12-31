@@ -1,0 +1,40 @@
+smie-graph 17
+
+# up from 0 to 1 and down again, as soft as it can be
+
+plugin name        "Setup shape window"
+plugin id          "audio.skei.smie.setup.shape_window"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: shape window"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node shape_window shape_window 0 210
+show shape_window knobs
+node phase_sync phase_sync 140 210
+show phase_sync
+set phase_sync.times 4.5
+node shape_sine shape_sine 130 420
+node ring multiply 60 520
+node envelope envelope 150 100
+node vca multiply 100 620
+node level gain 100 720
+set level.gain 0.3
+node audio_out audio_out 100 820
+
+wire notes.freq phasor.freq
+wire phasor.phase shape_window.phase
+wire phasor.phase phase_sync.phase
+wire phasor.step phase_sync.step
+wire phasor.wrap phase_sync.wrap
+wire phase_sync.out shape_sine.phase
+wire shape_sine.out ring.a
+wire shape_window.out ring.b
+wire notes.gate envelope.gate
+wire ring.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

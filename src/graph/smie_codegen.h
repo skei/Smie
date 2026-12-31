@@ -102,7 +102,7 @@ public:
     for (const SMIE_Node& node : MGraph.nodes) {
       const SMIE_Module& module = getModule(node);
       addLinks(module.links,&result);
-      for (const std::string& name : module.uses) {
+      for (const std::string& name : MLibrary.getUnits(module)) {
         const SMIE_Shared* shared = MLibrary.findShared(name);
         if (shared) addLinks(shared->links,&result);
       }
@@ -333,7 +333,7 @@ private:
     for (const SMIE_Node& node : MGraph.nodes) {
       const SMIE_Module& module = getModule(node);
       if (!done.insert(module.name).second) continue;
-      for (const std::string& name : module.uses) {
+      for (const std::string& name : MLibrary.getUnits(module)) {
         const SMIE_Shared* shared = MLibrary.findShared(name);
         if (!shared) errors.push_back(SMIE_Error(module.file,module.uses_line,"there is no unit called " + name + ": no " + name + ".h in the folder with modules"));
         else if (!shared->error.empty() && (std::find(errors.begin(),errors.end(),shared->error) == errors.end())) errors.push_back(shared->error);
@@ -372,9 +372,15 @@ private:
 
   SMIE_Strings getSenders(bool AVoices) const {
     SMIE_Strings result;
-    for (const SMIE_Node& node : MGraph.nodes) if ((isVoice(node) == AVoices) && isIn(getModule(node),"note_send")) result.push_back(node.name);
+    for (const SMIE_Node& node : MGraph.nodes) {
+      if ((isVoice(node) == AVoices) && isIn(getModule(node),"note_send")) result.insert(result.end(),countSent(getModule(node)),node.name);
+    }
     return result;
   }
+
+  // how many notes a module can have at the same time
+
+  int countSent(const SMIE_Module& AModule) const { return isIn(AModule,"note_send_part") ? 16 : 1; }
 
   std::string getSenderPlace(const SMIE_Node& ANode) const {
     SMIE_Strings names = getSenders(isVoice(ANode));
@@ -567,7 +573,7 @@ private:
 
   std::string getInputCode(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
     const SMIE_Wire* wire = MGraph.findInputWire(ANode.name,APin.name);
-    if (!wire && (APin.type == SMIE_PIN_SPECTRUM)) return "0";
+    if (!wire && SMIE_IsPointer(APin.type)) return "0";
     if (wire && isHeld(*wire)) return MOptions.prefix + "_limit(" + getHeldName(*wire) + "," + SMIE_FloatToCode(APin.min_value) + "," + SMIE_FloatToCode(APin.max_value) + ")";
     if (wire) return isMixed(*wire) ? "voice_sum." + wire->to_node + "_" + wire->to_pin : getOutputName(*wire);
     if (getNoteKnob(ANode,APin) >= 0) return "voice->knob_values." + ANode.name + "_" + APin.name;
@@ -644,6 +650,7 @@ private: // header
       h += "typedef struct {\n  const float* left;\n  const float* right;  /* the same as left if there is one channel */\n  int length;          /* 0 if there is no sound */\n  float rate;\n} " + p + "_file;\n\n";
       h += "enum { " + p + "_num_files = " + std::to_string(countFiles()) + " };\n";
       h += "const char* " + p + "_get_file_name(int index);\n";
+      h += "int    " + p + "_file_is_picture(int index);  /* 1 = a .png or .jpg. then left is light, red, green and blue after each other, and rate is how wide it is */\n";
       h += "void   " + p + "_init_with_files(" + p + "* self, float sample_rate, const " + p + "_file* files);\n\n";
     }
     h += "typedef struct " + p + "_knob {\n  const char* name;\n  const char* unit;\n  float min_value;\n  float max_value;\n  float default_value;\n  int is_log;     /* 1 = turning it multiplies the value */\n  int per_note;   /* 1 = it can be different for each note */\n  int steps;      /* it can only be at so many places after the first. 0 = anywhere */\n  int is_whole;   /* 1 = show it without decimals */\n  const char* names;  /* \"off/on\": what the places are called, or empty */\n} " + p + "_knob;\n\n";
@@ -717,7 +724,7 @@ private: // source
 
   // the type of the variable, for a pin
 
-  static std::string getPinCode(const SMIE_Pin& APin) { return (APin.type == SMIE_PIN_SPECTRUM) ? "const fft_spectrum* " : "float "; }
+  static std::string getPinCode(const SMIE_Pin& APin) { return SMIE_GetPinType(APin.type).code; }
 
   //----------
 
@@ -738,11 +745,12 @@ private: // source
     if (scanCode(ASection.code,"last_note_held"))     MSource += inner + "const int last_note_held = self->last_note_state.num_held;\n";
     if (scanCode(ASection.code,"last_note_keys"))     MSource += inner + "const int* const last_note_keys = self->last_note_state.held_keys;\n";
     if (scanCode(ASection.code,"last_note_velocities")) MSource += inner + "const float* const last_note_velocities = self->last_note_state.held_velocities;\n";
-    if (scanCode(ASection.code,"note_send")) MSource += inner + "int* const send_note = &" + getSenderPlace(ANode) + ";\n";
+    if (scanCode(ASection.code,"note_send")) MSource += inner + (scanCode(ASection.code,"note_send_part") ? "int* const send_first = &" + getSenderPlace(ANode) + ";\n" + inner + "int* send_note = send_first;\n" : "int* const send_note = &" + getSenderPlace(ANode) + ";\n");
     if (scanCode(ASection.code,"note_send") || scanCode(ASection.code,"midi_send")) MSource += inner + "const int send_time = " + ((&ASection == &module.block) ? "0" : "frame") + ";\n";
     if (scanCode(ASection.code,"midi_controls")) MSource += inner + "const float* const midi_controls = self->note_controls;\n";
     writeFastRate(ANode,ASection,inner);
     writeListNames(ANode,ASection,inner);
+    writeWired(ANode,ASection,inner);
     if (!isVoice(ANode) && scanCode(ASection.code,"voice_busy")) MSource += inner + "int voice_busy = 0;\n";
     for (const SMIE_Pin& pin : module.inputs) {
       if ((pin.type != SMIE_PIN_PARAM) && !ASignals) continue;
@@ -750,9 +758,9 @@ private: // source
       MSource += inner + getPinCode(pin) + pin.name + " = " + getInputCode(ANode,pin) + ";\n";
     }
     for (const SMIE_Pin& pin : module.outputs) {
-      if ((pin.type != AOutputs) && !((pin.type == SMIE_PIN_SPECTRUM) && (AOutputs == SMIE_PIN_SIGNAL))) continue;
+      if ((pin.type != AOutputs) && !(SMIE_IsPointer(pin.type) && (AOutputs == SMIE_PIN_SIGNAL))) continue;
       if (!scanCode(ASection.code,pin.name)) continue;
-      MSource += inner + getPinCode(pin) + pin.name + ((pin.type == SMIE_PIN_SPECTRUM) ? " = 0;\n" : " = 0.0f;\n");
+      MSource += inner + getPinCode(pin) + pin.name + (SMIE_IsPointer(pin.type) ? " = 0;\n" : " = 0.0f;\n");
       copy += inner + getOutputName(ANode.name,pin) + " = " + pin.name + ";\n";
     }
     writeSnippet(module,ASection,getStateName(ANode),&ANode);
@@ -767,6 +775,23 @@ private: // source
   void writeListNames(const SMIE_Node& ANode, const SMIE_Section& ASection, const std::string& AIndent) {
     for (const SMIE_List& list : getModule(ANode).lists) {
       if (scanCode(ASection.code,list.name)) MSource += AIndent + "const float* const " + list.name + " = self->value_lists." + ANode.name + "_" + list.name + ";\n";
+    }
+  }
+
+  // wired_<pin> is 1 when something is connected, and at_<pin> is the name of what it is, or an empty text. for an output it is the first one
+
+  void writeWired(const SMIE_Node& ANode, const SMIE_Section& ASection, const std::string& AIndent) {
+    if ((ASection.code.find("wired_") == std::string::npos) && (ASection.code.find("at_") == std::string::npos)) return;
+    for (int out=0; out<2; out++) {
+      for (const SMIE_Pin& pin : out ? getModule(ANode).outputs : getModule(ANode).inputs) {
+        std::string other;
+        for (const SMIE_Wire& wire : MGraph.wires) {
+          if (!other.empty()) break;
+          if (out ? ((wire.from_node == ANode.name) && (wire.from_pin == pin.name)) : ((wire.to_node == ANode.name) && (wire.to_pin == pin.name))) other = out ? wire.to_node : wire.from_node;
+        }
+        if (scanCode(ASection.code,"wired_" + pin.name)) MSource += AIndent + "const int wired_" + pin.name + " = " + (other.empty() ? "0" : "1") + ";\n";
+        if (scanCode(ASection.code,"at_" + pin.name)) MSource += AIndent + "const char* const at_" + pin.name + " = " + SMIE_Quote(other) + ";\n";
+      }
     }
   }
 
@@ -878,7 +903,7 @@ private:
       const SMIE_Node& node = MGraph.nodes[index];
       for (const SMIE_Pin& pin : getModule(node).outputs) {
         if (pin.type == AType) MSource += AIndent + "float " + getLocalName(node.name,pin.name) + " = 0.0f;\n";
-        if ((pin.type == SMIE_PIN_SPECTRUM) && (AType == SMIE_PIN_SIGNAL)) MSource += AIndent + getPinCode(pin) + getLocalName(node.name,pin.name) + " = 0;\n";
+        if (SMIE_IsPointer(pin.type) && (AType == SMIE_PIN_SIGNAL)) MSource += AIndent + getPinCode(pin) + getLocalName(node.name,pin.name) + " = 0;\n";
       }
     }
   }
@@ -908,7 +933,7 @@ private:
 
     std::set<std::string> done;
     for (const SMIE_Node& node : MGraph.nodes) {
-      for (const std::string& name : getModule(node).uses) {
+      for (const std::string& name : MLibrary.getUnits(getModule(node))) {
         if (!done.insert(name).second) continue;
         const SMIE_Shared* shared = MLibrary.findShared(name);
         if (!hasViews() && scanCode(shared->code,"gfx_canvas")) continue;     // it only draws, and nobody looks
@@ -1273,6 +1298,9 @@ private:
       c += "const char* " + p + "_get_file_name(int index) {\n  static const char* const names[] = {";
       for (const SMIE_Node& node : MGraph.nodes) for (const std::string& file : getModule(node).files) c += " \"" + node.name + "." + file + "\",";
       c += " };\n  return ((index >= 0) && (index < " + p + "_num_files)) ? names[index] : \"\";\n}\n\n";
+      c += "int " + p + "_file_is_picture(int index) {\n  static const char is_picture[] = {";
+      for (const SMIE_Node& node : MGraph.nodes) for (const std::string& file : getModule(node).files) c += getModule(node).isImageFile(file) ? " 1," : " 0,";
+      c += " };\n  return ((index >= 0) && (index < " + p + "_num_files)) ? is_picture[index] : 0;\n}\n\n";
       c += "void " + p + "_init(" + p + "* self, float sample_rate) {\n  " + p + "_init_with_files(self,sample_rate,0);\n}\n\n";
     }
     c += "void " + p + (can_change ? "_init_with_files(" : "_init(") + p + "* self, float sample_rate" + (can_change ? ", const " + p + "_file* files" : "") + ") {\n  self->sr = sample_rate;\n";
@@ -1343,7 +1371,9 @@ private:
       if (!hasState(node) || (isVoice(node) != AVoices)) continue;
       if (!ASwitch.empty() && !MGraph.isSwitchedBy(MLibrary,index,ASwitch)) continue;
       std::string state = getStateName(node);
-      if (!ASwitch.empty() && isIn(module,"note_send")) MSource += AIndent + MOptions.prefix + "_end_sent(self,&" + getSenderPlace(node) + ",0);\n";
+      if (!ASwitch.empty() && isIn(module,"note_send")) {
+        for (int i=0; i<countSent(module); i++) MSource += AIndent + MOptions.prefix + "_end_sent(self,&" + getSenderPlace(node) + " + " + std::to_string(i) + ",0);\n";
+      }
       if (!AVoices) MSource += AIndent + "memset(&" + state + ",0,sizeof(" + state + "));\n";
       if (module.init.code.empty()) continue;
       MSource += AIndent + "{ /* " + node.name + ": " + module.name + " */\n";
@@ -1689,7 +1719,7 @@ private: // containers that run faster
       const SMIE_Module& module = getModule(MGraph.nodes[from]);
       const SMIE_PinType type = module.outputs[SMIE_Module::findPin(module.outputs,wire.from_pin)].type;
       if ((part_of[from] == part_of[to]) || (type == SMIE_PIN_PARAM)) continue;
-      if (type == SMIE_PIN_SPECTRUM) return wire.to_node + "." + wire.to_pin + ": a spectrum can't go in or out of a container that runs faster";
+      if (SMIE_IsPointer(type)) return wire.to_node + "." + wire.to_pin + ": " + SMIE_GetPinType(type).one + " can't go in or out of a container that runs faster";
       if ((part_of[to] >= 0) && !isHeld(wire)) addName(&MFastParts[part_of[to]].in,getOutputName(wire));
       if (part_of[from] >= 0) addName(&MFastParts[part_of[from]].out,getOutputName(wire));
     }
@@ -1842,7 +1872,7 @@ private:
       const SMIE_Module& module = getModule(node);
       if (!done.insert("." + module.name).second) continue;
       if (scanCode(module.gfx.code,AName) || scanCode(module.include.code,AName)) return true;
-      for (const std::string& name : module.uses) if (done.insert(name).second && scanCode(MLibrary.findShared(name)->code,AName)) return true;
+      for (const std::string& name : MLibrary.getUnits(module)) if (done.insert(name).second && scanCode(MLibrary.findShared(name)->code,AName)) return true;
     }
     return false;
   }
@@ -1854,11 +1884,23 @@ private:
     return false;
   }
 
+  // gfx_mouse, for the units that need it. they are compiled also when nothing in the graph can be clicked
+
+  std::string getMouseType() const {
+    bool used = false;
+    for (const SMIE_Node& node : MGraph.nodes) for (const std::string& name : MLibrary.getUnits(getModule(node))) used |= scanCode(MLibrary.findShared(name)->code,"gfx_mouse");
+    if (!used) return "";
+    if (hasMouse()) return "typedef " + MOptions.prefix + "_mouse gfx_mouse;\n\n";
+    const std::string text = SMIE_MOUSE_HEADER, end = "} PATCH_mouse;";
+    const size_t from = text.find("  void* user;"), until = text.find(end);
+    return "typedef struct {\n" + replacePrefix(text.substr(from,until - from)) + "} gfx_mouse;\n\n";
+  }
+
   // before the units, so they can use them
 
   void writeGfxFunctions() {
     if (!hasViews()) return;
-    MSource += "/* for drawing */\n\ntypedef " + MOptions.prefix + "_canvas gfx_canvas;\n\n";
+    MSource += "/* for drawing */\n\ntypedef " + MOptions.prefix + "_canvas gfx_canvas;\n\n" + getMouseType();
     for (const SMIE_GfxFunction& function : SMIE_GFX_FUNCTIONS) {
       bool used = isDrawnWithAny(function.name);
       for (const SMIE_GfxFunction& other : SMIE_GFX_FUNCTIONS) if ((std::string(other.needs) == function.name) && isDrawnWith(other.name)) used = true;
@@ -1918,6 +1960,7 @@ private:
     if (isVoice(ANode)) c += "  const " + p + "_voice* voice = " + p + "_last_voice(self);\n";
     writeWindowParams(ANode,AModule.gfx);
     writeListNames(ANode,AModule.gfx,"  ");
+    writeWired(ANode,AModule.gfx,"  ");
     for (const char* name : { "x", "y", "over", "down" }) {
       if (scanCode(AModule.gfx.code,std::string("mouse_") + name)) c += std::string("  const ") + ((name[1] == 0) ? "float" : "int") + " mouse_" + name + " = gfx->mouse_" + name + ";\n";
     }
@@ -1962,6 +2005,7 @@ private:
     c += "  const float sr = self->sr" + (isFast(ANode) ? " * " + std::to_string(ANode.fast) + ".0f" : "") + ";\n";
     if (isVoice(ANode)) c += "  const " + p + "_voice* voice = " + p + "_last_voice(self);\n";
     writeWindowParams(ANode,AModule.mouse);
+    writeWired(ANode,AModule.mouse,"  ");
     std::string before, after;
     for (const SMIE_Pin& pin : AModule.inputs) {
       if ((pin.type != SMIE_PIN_PARAM) || !scanCode(code,pin.name) || isShown(ANode,pin,isVoice(ANode))) continue;    // a wire decides

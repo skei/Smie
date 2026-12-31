@@ -211,6 +211,37 @@ One sound goes through another that is played now: drums through a voice, a voic
 - Two sounds that have nothing in common give nearly nothing. Two that share a key give a lot.
 @more convolutionlink
 
+## band_compressor
+@setup !fx band_compressor
+@values band_compressor bands 4
+@values band_compressor edges 0.25 0.5 0.8
+@values band_compressor threshold -30 -24 -20 -26
+A `compressor` for each part of the sound, from low to high. So a loud bass drum doesn't turn down the voice, which is what an ordinary one does.
+
+Drag the lines to the side, and drag up and down between them for the threshold. The dim box is how loud that part is now, and what hangs from the top is how much is taken away. The wheel over a part makes it louder or quieter, and ctrl with a drag does too. A double-click makes a new part, or takes one away, and there is mute and solo.
+
+- `down` is how much of what is above the threshold is taken away. 1 is all of it, and then it is a limiter.
+- `up` makes what is *below* it louder. A little brings out all the small sounds, and a lot is the over-the-top sound of so much electronic music.
+- `time` is all the attacks and releases at once. The low parts are slower than the high ones by themselves.
+- `automatic` makes it about as loud as before, so you hear what it does, and not only that it is louder.
+
+**Good to know:** solo one part at a time while you set it. And if everything moves all the time, turn `mix` down to a half.
+
+See `examples/effects/multiband`.
+@more compressorlink linkwitz
+
+## buffer
+@setup !fx buffer
+The last beats of the sound, in a row of slices. Hold the mouse on one of them, and it is played again and again, in time with the song. Drag, and it is more of them. Let go, and the sound goes on where it would have been.
+
+- `gate` does the same as the mouse, for a button, a key or a `sequencer`, with the slices you held the last time.
+- `chance` jumps by itself, now and then, and `backwards` is how many of the jumps are played in reverse.
+- `speed` 0.5 is an octave down, and half as fast.
+- `hold` stops the recording. Then it is a small sampler.
+
+Made after sa_botage. See `examples/effects/jump`. `stutter` does it by chance and with patterns, and `time_curve` with a drawing.
+@more glitch
+
 ## grains
 @setup !fx grains
 @set grains.pitch=12 grains.spray=0.3 grains.density=6
@@ -319,6 +350,21 @@ Breaks the sound like a file with something wrong in it. It is split into octave
 See `examples/effects/broken`.
 @more wavelets glitch
 
+## wavelet_morph
+@setup audio_in.left > wavelet_morph.a; saws.left > gain.in; gain.out > wavelet_morph.b; wavelet_morph.out > audio_out.left
+@set wavelet_morph.keep=0.15 saws.freq=110 gain.gain=0.3
+Two sounds become one. Both are split into small square pieces, and for each piece the strongest of the two wins. So a drum loop and a chord become a chord that is played by the drums, and it sounds like a file that is far too small.
+
+- `morph` at 0 is only `a`, and at 1 only `b`. In the middle it is a fair fight.
+- `keep` is how many of the pieces are left. With few of them you hear only the most important ones, and it gets rough and empty.
+- `square` makes the pieces that are left in an octave equally loud.
+- `how` on *shape* takes how loud each piece is from one sound, and which way it goes from the other. It is close to a vocoder with bad manners.
+- With nothing in `b` and `morph` at 0, it is an effect for one sound.
+- The shortest *Latency* in the inspector, 0.01 s, is square. The longer ones are rounder.
+
+See `examples/effects/blocks`.
+@more wavelets
+
 ## timeline
 @setup !fx timeline
 @like timeline examples/effects/timeline.graph
@@ -336,3 +382,21 @@ If you want other effects than these ten, `lanes` has the same picture, and give
 
 See `examples/effects/timeline`.
 @more glitch
+
+## split_hits
+@setup audio_in.left > split_hits.left; audio_in.right > split_hits.right; split_hits.left_hits > hits:mix.a; split_hits.left_rest > quiet:gain.in; quiet.out > hits.b; hits.out > audio_out.left; split_hits.right_hits > hits2:mix.a; split_hits.right_rest > quiet2:gain.in; quiet2.out > hits2.b; hits2.out > audio_out.right
+@set quiet.gain=0.3 quiet2.gain=0.3
+Splits a sound in two: the hits, like drums and fingers on strings, and the rest, like tones and rooms. Added together again, they are the sound as it was.
+
+It listens in each octave for what is suddenly louder than it just was, and it doesn't care *how* loud. So it works the same on a soft passage and on a loud one, where a compressor or a gate would need a new threshold.
+
+**Try this**
+
+- The rest at 0.3, as in the picture: a loop gets dry and close. The other way around, and it is only the room.
+- A `reverb` on the hits only. Or on the rest only, so the drums stay clear.
+- `drive` on the rest: the drums stay clean, and the band is on fire.
+
+`sense` is how little it takes to be a hit, and `length` about how long a hit is.
+
+See `examples/effects/octaves`.
+@more wavelets transient

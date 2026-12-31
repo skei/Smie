@@ -1,0 +1,47 @@
+smie-graph 17
+
+# values on a wire as a picture
+
+plugin name        "Setup values picture"
+plugin id          "audio.skei.smie.setup.values_picture"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: values picture"
+plugin type        generator
+
+node xy_pad xy_pad 0 0
+show xy_pad picture
+node values_picture values_picture 130 320
+show values_picture
+node picture_echo picture_echo 130 650
+show picture_echo picture
+node picture_land picture_land 80 920
+show picture_land picture
+node notes notes 500 0
+node envelope envelope 540 320
+node vca multiply 320 1190
+node vca2 multiply 440 1190
+node level gain 320 1290
+set level.gain 0.3
+node audio_out audio_out 360 1390
+node level2 gain 440 1290
+set level2.gain 0.3
+
+wire xy_pad.path values_picture.in
+wire values_picture.out picture_echo.in
+wire picture_echo.out picture_land.look
+wire notes.freq picture_land.freq
+wire notes.gate envelope.gate
+wire picture_land.left_out vca.a
+wire envelope.out vca.b
+wire picture_land.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob values_picture.hue "Hue"
+knob values_picture.spread "Spread"
+knob values_picture.strong "Strong"
+knob values_picture.wide "Wide"

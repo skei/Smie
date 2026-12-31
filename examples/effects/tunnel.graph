@@ -1,0 +1,85 @@
+smie-graph 17
+
+# a tunnel of stones, as in the demos from the nineties. what you play pushes you forward, and the walls that go by are a filter for the sound: high tones at
+# the top, and low ones at the bottom. drag in the tunnel to look another way
+
+plugin name        "Smie Tunnel"
+plugin id          "audio.skei.smie.tunnel"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node follow follower 300 100
+set follow.release 250
+node push amount 300 210
+set push.amount 2
+node fly picture_tunnel 300 310
+show fly picture
+set fly.speed 0.15
+set fly.color 0.35
+node split_left to_spectrum 0 100
+node split_right to_spectrum 150 100
+node glass picture_filter 0 620
+show glass picture
+set glass.seconds 4
+set glass.depth 0.7
+node join_left from_spectrum 0 910
+node join_right from_spectrum 220 910
+node volume volume 0 1030
+set volume.level 6
+node out audio_out 0 1150
+
+wire in.left follow.in
+wire follow.out push.in
+wire push.out fly.push
+wire fly.out glass.look
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out glass.left
+wire split_right.out glass.right
+wire glass.left_out join_left.in
+wire glass.right_out join_right.in
+wire join_left.out volume.left
+wire join_right.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob fly.speed "Speed"
+knob push.amount "Pushed" range 0 10
+knob fly.spin "Turns" range -0.5 0.5
+knob fly.twist "Twist"
+knob fly.square "Square"
+knob fly.around "Stones"
+knob fly.length "Length"
+knob fly.dark "Darkness"
+knob fly.hue "Color"
+knob fly.color "Colors"
+knob glass.seconds "Seconds"
+knob glass.beats "Beats"
+knob glass.depth "Depth"
+knob volume.level "Volume"
+knob fly.x "From the side"
+knob fly.y "From the top"
+
+front size 760 520
+front text "Smie Tunnel" 20 8 300 34 24
+front text "what you play pushes you forward, and the walls to the left are the filter to the right" 21 43 700 18 12
+front view fly 20 70 260 260
+front view glass 290 70 450 260
+front knob fly.speed 34 342 86 82
+front knob push.amount 135 342 86 82
+front knob fly.spin 236 342 86 82
+front knob fly.twist 337 342 86 82
+front knob fly.square 438 342 86 82
+front knob fly.around 539 342 86 82
+front knob fly.length 640 342 86 82
+front knob fly.dark 34 430 86 82
+front knob fly.hue 135 430 86 82
+front knob fly.color 236 430 86 82
+front knob glass.seconds 337 430 86 82
+front knob glass.beats 438 430 86 82
+front knob glass.depth 539 430 86 82
+front knob volume.level 640 430 86 82

@@ -1,0 +1,39 @@
+smie-graph 17
+
+# the air from the mouth, that goes in and out of the hole in a flute
+
+plugin name        "Setup jet"
+plugin id          "audio.skei.smie.setup.jet"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: jet"
+plugin type        generator
+
+node notes notes 0 0
+node sine sine 0 100
+node jet jet 50 410
+show jet knobs
+node env2 envelope 120 100
+show env2 knobs
+set env2.decay 0.8
+set env2.sustain 0.3
+node scale scale 120 260
+show scale knobs
+set scale.to_high 3
+node envelope envelope 400 100
+node vca multiply 220 560
+node level gain 220 660
+set level.gain 0.3
+node audio_out audio_out 220 760
+
+wire notes.freq sine.freq
+wire sine.out jet.in
+wire notes.gate env2.gate
+wire env2.out scale.in
+wire scale.out jet.push
+wire notes.gate envelope.gate
+wire jet.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+

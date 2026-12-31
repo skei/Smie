@@ -1,0 +1,44 @@
+smie-graph 17
+
+# soft balls that float around, and melt together when they meet
+
+plugin name        "Setup picture metaballs"
+plugin id          "audio.skei.smie.setup.picture_metaballs"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture metaballs"
+plugin type        generator
+
+node phasor phasor 0 0
+show phasor knobs
+set phasor.freq 110
+node picture_metaballs picture_metaballs -600 150
+show picture_metaballs
+node filter filter -500 630
+node scale scale -410 480
+show scale knobs
+set scale.to_low 300
+set scale.to_high 6000
+node level gain -500 730
+set level.gain 0.3
+node audio_out audio_out -500 830
+
+wire phasor.phase picture_metaballs.phase
+wire picture_metaballs.ring filter.in
+wire picture_metaballs.apart scale.in
+wire scale.out filter.cutoff
+wire filter.low level.in
+wire level.out audio_out.left
+
+knob picture_metaballs.balls "Balls"
+knob picture_metaballs.size "Size"
+knob picture_metaballs.melt "Melt"
+knob picture_metaballs.speed "Speed"
+knob picture_metaballs.spread "Spread"
+knob picture_metaballs.turn "Turn"
+knob picture_metaballs.tilt "Tilt"
+knob picture_metaballs.cubes "Cubes"
+knob picture_metaballs.flat "Flat"
+knob picture_metaballs.hue "Hue"
+knob picture_metaballs.colors "Colors"
+knob picture_metaballs.behind "Behind"

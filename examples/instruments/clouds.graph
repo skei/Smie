@@ -45,7 +45,7 @@ node level multiply 60 460
 node level2 multiply 260 460
 node all voices 160 580
 node volume volume 160 680
-set volume.level -11
+set volume.level -13
 node out audio_out 160 800
 
 wire keys.gate cloud.gate

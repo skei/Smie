@@ -1,0 +1,47 @@
+smie-graph 17
+
+# a filter that you paint, and a slow wave in time with the song that slides the whole painting up and down
+
+plugin name        "Smie Paint"
+plugin id          "audio.skei.smie.paint"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_spectrum 0 90
+node split_right to_spectrum 220 90
+node wave beat_lfo 440 90
+set wave.beats 8
+set wave.depth 0.8
+node filter spectrum_paint 0 260
+show filter picture
+values filter paint 0.78 0.75 0.669 0.555 0.434 0 0 0 0.003 0.457 0.579 0.689 0.761 0.779 0.738 0.648 0.53 0.412 0 0 0 0.021 0.481 0.603 0.707 0.769 0.775 0.723 0.626 0.505 0.391 0 0 0 0.391 0.505 0.626 0.723 0.775 0.769 0.707 0.603 0.481 0.021 0 0 0 0.412 0.53 0.648 0.738 0.779 0.761 0.689 0.579 0.457 0.003 0 0 0 0.434 0.555 0.669 0.75
+node join_left from_spectrum 0 480
+node join_right from_spectrum 220 480
+node out audio_out 0 580
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out filter.left
+wire split_right.out filter.right
+wire wave.out filter.move
+wire filter.left_out join_left.in
+wire filter.right_out join_right.in
+wire join_left.out out.left
+wire join_right.out out.right
+
+knob filter.shift "Slide" range -5 5
+knob filter.depth "Depth"
+knob wave.beats "Beats"
+knob wave.depth "Wave" range 0 4
+
+front size 520 320
+front text "Smie Paint" 20 8 240 34 24
+front view filter 20 46 480 160
+front knob filter.shift 60 218 70 90
+front knob filter.depth 170 218 70 90
+front knob wave.beats 275 232 90 50 number
+front knob wave.depth 390 218 70 90

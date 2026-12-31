@@ -1,0 +1,60 @@
+smie-graph 17
+
+# a drawing that plays: high up is high, light is loud, red is left and blue is right. click in it, turn it, or choose a drawing of your own
+# with the right button. it plays by itself, and follows the song when Beats is more than 0
+
+plugin name        "Smie Drawing"
+plugin id          "audio.skei.smie.drawing"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node tones picture_tones 0 0
+show tones picture
+file tones image drawing.png
+set tones.octaves 5.5
+set tones.seconds 12
+node echo reverb 0 260
+set echo.mix 0.3
+node volume volume 0 380
+set volume.level 2
+node out audio_out 0 500
+
+wire tones.left_out echo.left
+wire tones.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob tones.tune "Tones"
+knob tones.freq "Lowest"
+knob tones.octaves "Octaves"
+knob tones.seconds "Seconds"
+knob tones.beats "Beats"
+knob tones.clean "Clean"
+knob tones.turn "Turn"
+knob tones.zoom "Zoom"
+knob tones.bright "Bright"
+knob tones.wide "Wide"
+knob echo.mix "Room"
+knob volume.level "Volume"
+
+front size 640 574
+front text "Smie Drawing" 20 8 300 34 24
+front text "click to go there. the right button is for a picture of your own" 21 43 600 18 12
+front view tones 20 70 600 300
+front knob tones.tune 30 382 80 82
+front knob tones.freq 130 382 80 82
+front knob tones.octaves 230 382 80 82
+front knob tones.seconds 330 382 80 82
+front knob tones.beats 430 382 80 82
+front knob tones.clean 530 382 80 82
+front knob tones.turn 30 474 80 82
+front knob tones.zoom 130 474 80 82
+front knob tones.bright 230 474 80 82
+front knob tones.wide 330 474 80 82
+front knob echo.mix 430 474 80 82
+front knob volume.level 530 474 80 82

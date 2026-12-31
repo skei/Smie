@@ -1,0 +1,38 @@
+smie-graph 17
+
+# a small speech synth
+
+plugin name        "Setup phonemes"
+plugin id          "audio.skei.smie.setup.phonemes"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phonemes"
+plugin type        generator
+
+node notes notes 0 0
+node phonemes phonemes 320 150
+show phonemes
+set phonemes.phoneme 9
+node wander random 280 0
+show wander knobs
+set wander.rate 6
+set wander.depth 8
+node envelope envelope 40 150
+node vca multiply 180 460
+node level gain 180 560
+set level.gain 0.3
+node audio_out audio_out 180 660
+
+wire notes.freq phonemes.freq
+wire wander.out phonemes.pick
+wire notes.gate envelope.gate
+wire phonemes.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phonemes.phoneme "Phoneme"
+knob phonemes.speed "Speed"
+knob phonemes.size "Size"
+knob phonemes.breath "Breath"
+knob phonemes.sharp "Sharp"

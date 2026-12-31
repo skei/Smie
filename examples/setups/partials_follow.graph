@@ -1,0 +1,51 @@
+smie-graph 17
+
+# each partial becomes as loud as another sound is at that frequency
+
+plugin name        "Setup partials follow"
+plugin id          "audio.skei.smie.setup.partials_follow"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials follow"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 100
+node partials_follow partials_follow 70 360
+show partials_follow
+set partials_follow.gain 6
+node notes notes 120 0
+node partials partials 150 100
+show partials
+set partials.count 100
+node partials_sound partials_sound 70 610
+node envelope envelope 650 100
+node vca multiply 360 710
+node vca2 multiply 480 710
+node level gain 360 810
+set level.gain 0.3
+node audio_out audio_out 400 910
+node level2 gain 480 810
+set level2.gain 0.3
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out partials_follow.sound
+wire notes.freq partials.freq
+wire partials.out partials_follow.in
+wire partials_follow.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_follow.amount "Amount"
+knob partials_follow.shift "Shift"
+knob partials_follow.contrast "Contrast"
+knob partials_follow.gain "Gain"
+knob partials_follow.fall "Fall"
+knob partials_follow.freeze "Freeze"

@@ -45,7 +45,7 @@ static void printModules(const SMIE_Library& ALibrary) {
     printf("%s\n",module.name.c_str());
     for (const SMIE_Pin& pin : module.inputs) {
       std::string text = pin.same_as.empty() ? SMIE_FloatToText(pin.value) : pin.same_as + (pin.or_same_as.empty() ? "" : " or " + pin.or_same_as);
-      if (pin.type == SMIE_PIN_SPECTRUM) { printf("  in  spectrum %s\n",pin.name.c_str()); continue; }
+      if (SMIE_IsPointer(pin.type)) { printf("  in  %s %s\n",SMIE_GetPinTypeName(pin.type),pin.name.c_str()); continue; }
       printf("  in  %-6s %s = %s",SMIE_GetPinTypeName(pin.type),pin.name.c_str(),text.c_str());
       if (SMIE_HasNames(pin)) printf(" (%s)",SMIE_GetShow(pin));
       else if (pin.type == SMIE_PIN_PARAM) printf(" (%s to %s%s%s)",SMIE_FloatToText(pin.min_value).c_str(),SMIE_FloatToText(pin.max_value).c_str(),pin.unit.empty() ? "" : " ",pin.unit.c_str());
@@ -93,14 +93,7 @@ int main(int argc, char** argv) {
   SMIE_Library library;
   SMIE_Folders folders(home);
   printErrors(folders.readSettings());
-  SMIE_Strings all = folders.getAll("modules");
-  for (size_t i=all.size(); i-- > 0; ) {                    // yours replace the ones with the same names
-    std::error_code ec;
-    if ((i + 1 < all.size()) && !std::filesystem::exists(all[i],ec)) continue;
-    SMIE_Library part;
-    printErrors(part.loadDirectory(all[i]));
-    library.replaceWith(part);
-  }
+  printErrors(library.loadPlaces(folders.getAll("modules"),folders.getAll("units")));
   for (const std::string& dir : module_dirs) printErrors(library.loadDirectory(dir));
 
   library.sound_folders = folders.getAll("sounds");

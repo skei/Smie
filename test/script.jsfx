@@ -1,0 +1,34 @@
+desc:a script like the ones for Reaper, for testing tools/jsfx_to_mod.py
+slider1:0.25<0,1,0.01>time
+slider2:0.5<0,1,0.01>mix
+slider3:0<0,1,1{echo,ring}>what it does
+@init
+  size = 48000;
+  at = 0;
+@slider
+  length = max(1,floor(slider1*size));
+  wet = slider2;
+@block
+  while(
+    midirecv(when,msg1,msg23) ? (
+      (msg1 & $xf0) == $x90 ? pitch = msg23 & 127;
+      midisend(when,msg1,msg23);
+    );
+  );
+@sample
+  slider3 == 0 ? (
+    old = at[];
+    at[] = (spl0+spl1)*0.5 + old*0.5;
+    at += 1;
+    at >= length ? at = 0;
+  ) : (
+    old = spl0 * sin(angle += 2*$pi*(100+pitch)/srate);
+  );
+  spl0 += old*wet;
+  spl1 += old*wet;
+@gfx 200 100
+  gfx_r = 1; gfx_g = 0.5; gfx_b = 0; gfx_a = 1;
+  gfx_x = 0; gfx_y = gfx_h;
+  loop(gfx_w,
+    gfx_lineto(gfx_x+1,gfx_h*0.5*(1-gfx_x[]),1);
+  );

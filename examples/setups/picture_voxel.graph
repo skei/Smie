@@ -1,0 +1,42 @@
+smie-graph 17
+
+# you fly over a landscape, made as in the old demos
+
+plugin name        "Setup picture voxel"
+plugin id          "audio.skei.smie.setup.picture_voxel"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture voxel"
+plugin type        generator
+
+node phasor phasor 0 0
+show phasor knobs
+set phasor.freq 110
+node picture_voxel picture_voxel -460 150
+show picture_voxel
+set picture_voxel.high 0.7
+node filter filter -400 630
+node scale scale -360 480
+show scale knobs
+set scale.to_low 300
+set scale.to_high 6000
+node level gain -400 730
+set level.gain 0.3
+node audio_out audio_out -400 830
+
+wire phasor.phase picture_voxel.phase
+wire picture_voxel.skyline filter.in
+wire picture_voxel.ground scale.in
+wire scale.out filter.cutoff
+wire filter.low level.in
+wire level.out audio_out.left
+
+knob picture_voxel.speed "Speed"
+knob picture_voxel.steer "Steer"
+knob picture_voxel.turn "Turn"
+knob picture_voxel.high "High"
+knob picture_voxel.up "Up"
+knob picture_voxel.far "Far"
+knob picture_voxel.hue "Hue"
+knob picture_voxel.colors "Colors"
+knob picture_voxel.sky "Sky"

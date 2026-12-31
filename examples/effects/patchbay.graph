@@ -1,0 +1,132 @@
+smie-graph 17
+
+# click in the squares to choose what moves what. the rows are a slow wave, bars that you draw, how loud the sound is, and chance. the columns are the filter,
+# how loud it is, left and right, and the echo. put it on a drum loop or on something long
+
+plugin name        "Smie Patchbay"
+plugin id          "audio.skei.smie.patchbay"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node wave beat_lfo 0 120
+set wave.beats 8
+node steps bars 180 120
+set steps.steps 8
+set steps.beats 0.5
+show steps picture
+node both add 560 100
+node loud follower 560 190
+set loud.amount 2
+set loud.release 200
+node chance random 740 100
+set chance.rate 3
+node squares matrix 180 320
+values squares on 1 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0
+values squares made 1
+show squares picture
+node deep amount 0 590
+set deep.amount 3500
+node cutoff transpose 760 220
+set cutoff.freq 1500
+node peak number 760 320
+set peak.value 0.35
+node filter_left ladder 0 690
+node filter_right ladder 200 690
+node softer scale 400 590
+set softer.to_low 1
+set softer.to_high 0
+node to_left scale 600 590
+set to_left.from_low -1
+set to_left.from_high 1
+set to_left.to_low 0.2
+set to_left.to_high 1.8
+node to_right scale 800 590
+set to_right.from_low -1
+set to_right.from_high 1
+set to_right.to_low 1.8
+set to_right.to_high 0.2
+node duck limit 400 690
+set duck.low 0
+set duck.high 1
+node left1 multiply 0 810
+node right1 multiply 180 810
+node left2 multiply 0 890
+node right2 multiply 180 890
+node send_left multiply 360 890
+node send_right multiply 540 890
+node echo echoes 360 990
+set echo.beats 0.75
+set echo.loud 0.8
+set echo.again 0.6
+set echo.dry 0
+node sum_left add 0 1090
+node sum_right add 180 1090
+node safe limiter 0 1190
+node out audio_out 0 1310
+
+wire in.left both.a
+wire in.right both.b
+wire both.out loud.in
+wire wave.out squares.in1
+wire steps.out squares.in2
+wire loud.out squares.in3
+wire chance.out squares.in4
+wire squares.out1 deep.in
+wire cutoff.out filter_left.cutoff
+wire cutoff.out filter_right.cutoff
+wire peak.out filter_left.resonance
+wire peak.out filter_right.resonance
+wire deep.out filter_left.mod
+wire deep.out filter_right.mod
+wire in.left filter_left.in
+wire in.right filter_right.in
+wire squares.out2 softer.in
+wire softer.out duck.in
+wire squares.out3 to_left.in
+wire squares.out3 to_right.in
+wire filter_left.out left1.a
+wire duck.out left1.b
+wire filter_right.out right1.a
+wire duck.out right1.b
+wire left1.out left2.a
+wire to_left.out left2.b
+wire right1.out right2.a
+wire to_right.out right2.b
+wire left1.out send_left.a
+wire squares.out4 send_left.b
+wire right1.out send_right.a
+wire squares.out4 send_right.b
+wire send_left.out echo.left
+wire send_right.out echo.right
+wire left2.out sum_left.a
+wire echo.left_out sum_left.b
+wire right2.out sum_right.a
+wire echo.right_out sum_right.b
+wire sum_left.out safe.left
+wire sum_right.out safe.right
+wire safe.left_out out.left
+wire safe.right_out out.right
+
+knob squares.much "How much"
+knob wave.beats "Wave"
+knob steps.beats "Step"
+knob chance.rate "Chance"
+knob cutoff.freq "Cutoff" range 40 18000
+knob peak.value "Resonance" range 0 1
+
+front size 560 350
+front text "Smie Patchbay" 20 8 300 34 24
+front text "rows: 1 a wave, 2 the bars, 3 how loud it is, 4 chance" 20 43 330 16 12
+front text "columns: 1 filter, 2 loudness, 3 sides, 4 echo" 20 60 330 16 12
+front view squares 350 20 190 190
+front view steps 20 86 310 124
+front knob squares.much 20 230 80 100
+front knob cutoff.freq 108 230 80 100
+front knob peak.value 196 230 80 100 knob
+front knob wave.beats 290 250 80 50 number
+front knob steps.beats 378 250 80 50 number
+front knob chance.rate 460 230 80 100

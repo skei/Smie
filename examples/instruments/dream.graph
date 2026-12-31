@@ -1,0 +1,168 @@
+smie-graph 17
+
+# a picture that never stands still: soft colors flow, and come back again and again, larger and turned, like a camera that films its own screen. each
+# note runs around in it, and hears how light it is. so the sound moves with the picture. drag the loop to another place
+
+plugin name        "Smie Dream"
+plugin id          "audio.skei.smie.dream"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node slow lfo 420 0
+set slow.rate 0.13
+set slow.depth 0.03
+node slow2 lfo 560 0
+set slow2.rate 0.09
+set slow2.depth 0.03
+node bright envelope 860 0
+set bright.attack 0.02
+set bright.decay 1.5
+set bright.sustain 0.3
+set bright.release 0.8
+node more amount 860 120
+set more.amount 0.15
+node flow picture_plasma 640 -360
+show flow picture
+set flow.speed 0.25
+set flow.size 2
+set flow.hue 0.62
+set flow.colors 0.35
+set flow.sharp 0.35
+node spin lfo 860 -360
+set spin.rate 0.05
+set spin.depth 0.03
+node tunnel picture_echo 640 -180
+show tunnel picture
+set tunnel.much 0.93
+set tunnel.zoom 1.05
+set tunnel.colors 0.03
+node ground picture_land 120 200
+show ground picture
+set ground.x 0.35
+set ground.y 0.45
+set ground.size 0.5
+node shape envelope 860 260
+set shape.attack 0.02
+set shape.decay 1
+set shape.sustain 0.7
+set shape.release 0.6
+node left_level multiply 160 640
+node right_level multiply 400 640
+node all voices 240 760
+node echo reverb 240 860
+set echo.mix 0.2
+node volume volume 240 980
+set volume.level -6
+node out audio_out 240 1100
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out ground.freq
+wire flow.out tunnel.in
+wire spin.out tunnel.turn_more
+wire tunnel.out ground.look
+wire slow.out ground.move_x
+wire slow2.out ground.move_y
+wire keys.gate bright.gate
+wire bright.out more.in
+wire more.out ground.grow
+wire keys.gate shape.gate
+wire ground.left_out left_level.a
+wire shape.out left_level.b
+wire ground.right_out right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out echo.left
+wire all.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob flow.kind "Picture"
+knob flow.speed "Flow"
+knob flow.size "Many"
+knob flow.hue "Color"
+knob flow.sharp "Edges"
+knob tunnel.much "Comes back" range 0 0.99
+knob tunnel.zoom "Closer" range 0.9 1.15
+knob tunnel.spin "Turned" range -0.1 0.1
+knob ground.x "Left and right"
+knob ground.y "Near and far"
+knob ground.size "Size"
+knob ground.loops "Loops"
+knob ground.wide "Wide"
+knob more.amount "Envelope" range -0.5 0.5
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob echo.mix "Room"
+knob volume.level "Volume"
+knob tunnel.x "From the side"
+knob tunnel.y "From the top"
+
+front size 760 510
+front text "Smie Dream" 20 8 240 34 24
+front text "the loop is what you hear. drag it, or its edge. click in the picture to the left, and it comes from there" 21 43 700 18 12
+front view tunnel 20 70 240 240
+front view ground 270 70 470 240
+front knob flow.kind 20 326 100 82
+front knob flow.speed 126 326 80 82
+front knob flow.size 212 326 80 82
+front knob flow.hue 298 326 80 82
+front knob flow.sharp 384 326 80 82
+front knob tunnel.much 480 326 80 82
+front knob tunnel.zoom 566 326 80 82
+front knob tunnel.spin 652 326 80 82
+front knob ground.size 34 418 80 82
+front knob ground.loops 120 418 80 82
+front knob ground.wide 206 418 80 82
+front knob more.amount 292 418 80 82
+front knob shape.attack 388 418 80 82
+front knob shape.release 474 418 80 82
+front knob echo.mix 560 418 80 82
+front knob volume.level 646 418 80 82

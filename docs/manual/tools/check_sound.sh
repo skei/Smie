@@ -1,5 +1,5 @@
 #!/bin/bash
-# plays the graphs in setups/ for three seconds each, and says how loud they are, so nothing in the manual is silent or far too loud.
+# plays the graphs in examples/setups/ for three seconds each, and says how loud they are, so nothing in the manual is silent or far too loud.
 # bash docs/manual/tools/check_sound.sh [graphs]
 
 cd "$(dirname "$0")/../../.."
@@ -51,6 +51,6 @@ C
   rm -rf "$dir"
 }
 export -f one
-if [ $# = 0 ]; then set -- docs/manual/setups/*.graph; fi
+if [ $# = 0 ]; then set -- examples/setups/*.graph; fi
 printf '%s\0' "$@" | xargs -0 -P 4 -I{} bash -c 'one {}'
 rm -rf "$TEMP_DIR"

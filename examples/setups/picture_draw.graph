@@ -1,0 +1,31 @@
+smie-graph 17
+
+# the sound draws a picture, for a wire
+
+plugin name        "Setup picture draw"
+plugin id          "audio.skei.smie.setup.picture_draw"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture draw"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node picture_draw picture_draw 0 80
+show picture_draw
+node picture_echo picture_echo 0 410
+show picture_echo picture
+node audio_out audio_out 440 80
+
+wire audio_in.left picture_draw.left
+wire audio_in.right picture_draw.right
+wire picture_draw.out picture_echo.in
+wire audio_in.left audio_out.left
+wire audio_in.right audio_out.right
+
+knob picture_draw.kind "Kind"
+knob picture_draw.size "Size"
+knob picture_draw.fade "Fade"
+knob picture_draw.light "Light"
+knob picture_draw.hue "Hue"
+knob picture_draw.colors "Colors"
+knob picture_draw.freq "Freq"

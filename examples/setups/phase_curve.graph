@@ -1,0 +1,39 @@
+smie-graph 17
+
+# bends the phase softly
+
+plugin name        "Setup phase curve"
+plugin id          "audio.skei.smie.setup.phase_curve"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: phase curve"
+plugin type        generator
+
+node notes notes 0 0
+node phasor phasor 0 100
+node phase_curve phase_curve 30 260
+show phase_curve
+set phase_curve.amount 0
+node env2 envelope 150 100
+show env2 knobs
+set env2.decay 0.7
+set env2.sustain 0.1
+node shape_sine shape_sine 20 470
+node envelope envelope 430 100
+node vca multiply 220 570
+node level gain 220 670
+set level.gain 0.3
+node audio_out audio_out 220 770
+
+wire notes.freq phasor.freq
+wire phasor.phase phase_curve.phase
+wire notes.gate env2.gate
+wire env2.out phase_curve.mod
+wire phase_curve.out shape_sine.phase
+wire notes.gate envelope.gate
+wire shape_sine.out vca.a
+wire envelope.out vca.b
+wire vca.out level.in
+wire level.out audio_out.left
+
+knob phase_curve.amount "Amount"

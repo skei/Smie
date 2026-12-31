@@ -1,0 +1,36 @@
+smie-graph 17
+
+# moves the parts of the sound a little in time, but doesn't change how loud they are
+
+plugin name        "Setup allpass"
+plugin id          "audio.skei.smie.setup.allpass"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: allpass"
+plugin type        effect
+
+node audio_in audio_in 300 150
+node ap1 allpass 140 300
+show ap1 knobs
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.3
+node scale scale 0 150
+show scale knobs
+set scale.from_low -1
+set scale.to_low 200
+set scale.to_high 2000
+node ap2 allpass 60 450
+show ap2 knobs
+node mix mix 180 600
+node audio_out audio_out 180 700
+
+wire audio_in.left ap1.in
+wire lfo.out scale.in
+wire scale.out ap1.freq
+wire ap1.out ap2.in
+wire scale.out ap2.freq
+wire audio_in.left mix.a
+wire ap2.out mix.b
+wire mix.out audio_out.left
+

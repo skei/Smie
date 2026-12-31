@@ -148,6 +148,23 @@ gfx:
 
 !include docs/modules.md | Wires with a spectrum
 
+## Wires with a picture
+
+!include docs/modules.md | Wires with a picture
+
+## Wires with values
+
+!include docs/modules.md | Wires with values
+
+## Wires of your own
+
+{^wires!of your own}
+!include docs/modules.md | Wires of your own
+
+## Wires with partials
+
+!include docs/modules.md | Wires with partials
+
 ## Models of instruments
 
 !include docs/modules.md | Instruments that are blown, bowed and shaken

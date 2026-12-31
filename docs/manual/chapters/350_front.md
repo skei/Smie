@@ -8,7 +8,7 @@
 
 - Smie in the DAW always has 32 of them, and the first ones follow your list. A plugin you export has exactly the ones you made.
 - The list is in the inspector, when you click the background. The titles can be changed there. Never change the order after the plugin is used in a song: add new ones at the end.
-- {^remote controls}In a DAW with remote controls, like Bitwig, they come as pages of 8, one for each box on the front. Small boxes share a page.
+- {^remote controls}In a DAW with remote controls, like Bitwig, they come as pages of 8, one for each box, or each tab, on the front. Small boxes share a page.
 
 In the panel *Knobs*, the right button on a knob has more:
 
@@ -34,6 +34,9 @@ In the panel *Knobs*, the right button on a knob has more:
 - **Edit** lets you change it. Drag things to move them, and drag the lower right corner to change the size. The front itself has such a corner too. Things follow a grid, but not while you hold Ctrl.
 - **Select several** with shift-click, or by dragging a frame around them. The arrow keys move them, and Delete takes them away. The plugin still has the knobs you take away, and **+ Knob** puts them back.
 - **+ Text** and **+ Box** make text and frames. Double-click to write something else. A box takes what is inside with it when you move it.
+- {^tabs}**+ Tabs** makes a box with pages, for plugins with many knobs. What you drop on it is in it, on the page that is shown. Click a tab to see another page. Double-click it, or write in the line above, to give it a name. **+ Page**, **- Page**, **<** and **>** are for more pages, fewer, and another order.
+- **Scroll** (when a box is selected) lets it have more in it than there is room for. Drag the bar at the right, or use the wheel. Pages with tabs do it by themselves. **Tabs** makes pages of a box you have already. `examples/instruments/tabs.graph` has both.
+- To take something out of such a box, drag it out. When you remove the box, what is in it goes too, and *Undo* brings it back.
 - **knob** (when one is selected) changes how it looks: knob, slider, number, switch or button.
 - **Colors** (when a frame is selected) gives the frame and all that is in it other colors than the rest.
 - **+ Picture** puts in a background, a logo, or something else from `pictures/`. **Picture** (when a knob is selected) makes a knob of a file with all its positions in it, below each other.

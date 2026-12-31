@@ -8,6 +8,7 @@
 #include <cstring>
 #include "core/smie_sound_file.h"
 #include "graph/smie_codegen.h"
+#include "front/smie_front_areas.h"
 #include "graph/smie_front_layout.h"
 #include "graph/smie_container.h"
 
@@ -261,7 +262,7 @@ static void testGraph(const SMIE_Library& ALibrary, const std::string& AExamples
   CHECK(contains(graph.parse("f","smie-graph 1\nnode a sine 0 0\nnode a sine 0 0\n"),"f:3:"));
   CHECK(graph.toText() == before);
   CHECK(contains(graph.parse("f","hello\n"),"not a smie graph"));
-  CHECK(contains(graph.parse("f","smie-graph 19\n"),"newer"));
+  CHECK(contains(graph.parse("f","smie-graph 24\n"),"newer"));
   {
     SMIE_Graph late;      // with a container that keeps a param after flatten()
     CHECK(late.parse("f","smie-graph 2\nnode in audio_in 0 0\nnode box container 0 0\npin box in signal a\npin box in param x = 1\npin box out signal b\nnode g gain 0 0 box\nnode l limiter 0 0\nnode out audio_out 0 0\n"
@@ -420,6 +421,51 @@ static void testShared(const SMIE_Library& ALibrary) {
   CHECK(contains(parseModule("module a\nout signal o\nclose:\n  f();\n"),"there is no prepare:"));
   CHECK(contains(parseModule("module a\nout signal o\ntables:\n  float x;\nprepare:\n  tables.x = sr;\nclose:\n  tables.x = 0;\ngfx:\n  gfx_line(tables.x,0,0,0,0);\n"),"gfx: can't use tables."));
 
+  // a unit can have a type of wires of its own
+
+  CHECK(contains(parseModule("module a\nin chord c\nout signal o\nsample:\n  o = 0;\n"),"unknown pin type 'chord'"));
+  SMIE_Library own;
+  own.addShared("chords","chords.h","// wire: chord chord_list color 80c0ff\ntypedef struct { float freq[4]; int count; } chord_list;\n");
+  SMIE_PinType chord = SMIE_PIN_SIGNAL;
+  CHECK(own.findShared("chords")->error.empty() && SMIE_FindPinType("chord",&chord) && (chord >= SMIE_PIN_OWN) && (SMIE_GetPinType(chord).color == 0x80c0ff));
+  CHECK(SMIE_CanConnect(chord,chord) && !SMIE_CanConnect(chord,SMIE_PIN_SIGNAL) && !SMIE_CanConnect(SMIE_PIN_VALUES,chord));
+  int num_types = SMIE_CountPinTypes();
+  own.addShared("chords","chords.h","// wire: chord chord_list color ff0000\ntypedef struct { float freq[4]; int count; } chord_list;\n");
+  CHECK((SMIE_CountPinTypes() == num_types) && (SMIE_GetPinType(chord).color == 0xff0000));
+  for (const char* bad : { "chord", "signal chord_list", "chord other_list", "a b color", "a b color 12", "a b color 12345g", "a b colour 123456", "a-b c" }) {
+    own.addShared("other","other.h","\n// wire: " + std::string(bad) + "\n");
+    CHECK(contains(own.findShared("other")->error,"other.h:2: ") && (SMIE_CountPinTypes() == num_types));
+  }
+  SMIE_Module maker, player;
+  CHECK(maker.parse("maker.mod","module maker\nin param freq = 100 min 1 max 1000\nout chord out\nstate:\n  chord_list list;\nsample:\n  s.list.count = 1;\n  s.list.freq[0] = freq;\n  out = &s.list;\n").empty());
+  CHECK(player.parse("player.mod","module player\nin chord in like major\nout signal out\nsample:\n  out = in ? in->freq[0] : 0.0f;\n").empty() && player.usesFile("chords") && (player.inputs[0].like == "major"));
+  own.add(maker);
+  own.add(player);
+  for (const char* name : { "audio_out" }) own.add(*ALibrary.find(name));
+  SMIE_Graph chords;
+  CHECK(chords.parse("test","smie-graph 1\nnode m maker 0 0\nnode box container 0 0\npin box in chord i\npin box out signal o\nnode p player 0 0 box\nnode out audio_out 0 0\n"
+    "wire m.out box.i\nwire box.i p.in\nwire p.out box.o\nwire box.o out.left\n").empty() && chords.check(own).empty());
+  code = generate(chords,own);
+  CHECK(contains(code,"} chord_list;") && contains(code,"const chord_list* ") && contains(chords.toText(),"smie-graph 23\n") && contains(chords.toText(),"pin box in chord i\n"));
+  CHECK(contains(chords.connect(own,{ "m", "out", "out", "right" }),"chord only goes to chord"));
+
+  // a unit that needs another one, which comes first
+
+  SMIE_Library units;
+  SMIE_Module needy;
+  CHECK((parseModule("module needy\nuses upper\nout signal o\nsample:\n  o = upper(1.0f);\n",&needy) == "") && (units.add(needy) == ""));
+  units.addShared("upper","upper.h","// uses: lower\nstatic float upper(float x) { return lower(x); }\n");
+  units.addShared("lower","lower.h","// uses: upper\nstatic float lower(float x) { return x; }\n");     // around in a ring is fine too
+  CHECK(units.getUnits(needy) == SMIE_Strings({ "lower", "upper" }));
+  SMIE_Graph one;
+  one.addNode("a","needy",0,0);
+  errors.clear();
+  code = generate(one,units,&errors);
+  CHECK(errors.empty() && (code.find("static float lower") < code.find("static float upper")));
+  units.addShared("upper","upper.h","// uses: nobody\nstatic float upper(float x) { return x; }\n");
+  generate(one,units,&errors);
+  CHECK((errors.size() == 1) && contains(errors[0],"no unit called nobody"));
+
   // wires with a spectrum, and what they can't do
 
   auto tryGraph = [&](const std::string& AText) {
@@ -439,6 +485,45 @@ static void testShared(const SMIE_Library& ALibrary) {
   CHECK(contains(parseModule("module a\nin spectrum b = 1\n"),"only a type and a name"));
   SMIE_Module changes;
   CHECK((parseModule("module a\nin spectrum b\nout spectrum c\n",&changes) == "") && (changes.uses.size() == 1) && changes.hasSpectrum());
+
+  // the same for pictures
+
+  auto tryPicture = [&](const std::string& AText) {
+    SMIE_Graph parsed;
+    std::string error = parsed.parse("x","smie-graph 20\nnode in audio_in 0 0\nnode out audio_out 0 0\nnode p picture_plasma 0 0\nnode l picture_at 0 0\nwire l.light out.left\n" + AText);
+    if (!error.empty()) return error;
+    SMIE_Strings wrong;
+    std::string code = generate(parsed,ALibrary,&wrong);
+    return wrong.empty() ? code : wrong[0];
+  };
+  CHECK(contains(tryPicture("wire p.out l.in\n"),"const moving_picture* "));
+  CHECK(contains(tryPicture("wire p.out out.right\n"),"a picture only goes to a picture"));
+  CHECK(contains(tryPicture("wire in.left l.in\n"),"wants a picture"));
+  CHECK(contains(tryPicture("node t to_spectrum 0 0\nwire t.out l.in\n"),"wants a picture"));
+  CHECK(contains(parseModule("module a\nin picture b = 1\n"),"a picture has only a type and a name"));
+  CHECK((parseModule("module a\nin picture b\nout picture c\n",&changes) == "") && (changes.uses.size() == 1) && (changes.uses[0] == "moving") && !changes.hasSpectrum());
+  const std::string inside = "node b container 0 0\npin b in picture in\npin b out picture out\nnode y picture_blur 0 0 b\nwire b.in y.in\nwire y.out b.out\nwire p.out b.in\nwire b.out l.in\n";
+  CHECK(contains(tryPicture(inside),"const moving_picture* "));
+  CHECK(contains(tryPicture(inside + "switch b pass\n"),"const moving_picture* "));
+  CHECK(contains(tryPicture(inside + "oversample b 2\n"),"a picture can't go in or out of a container that runs faster"));
+  SMIE_Graph kept;
+  CHECK(kept.parse("x","smie-graph 20\nnode p picture_plasma 0 0\n" + inside.substr(0,inside.find("wire b.out"))) == "");
+  CHECK(contains(kept.toText(),"smie-graph 20") && contains(kept.toText(),"in picture in"));
+
+  // and for values
+
+  const std::string values = "node b bars 0 0\nnode v values_at 0 0\nwire v.out out.right\n";
+  CHECK(contains(tryPicture(values + "wire b.row v.in\n"),"const values_table* "));
+  CHECK(contains(tryPicture(values + "wire b.row l.move_x\n"),"values only go to values"));
+  CHECK(contains(tryPicture(values + "wire b.out v.in\n"),"this wants values"));
+  CHECK(contains(tryPicture(values + "wire p.out v.in\n"),"this wants values, and that is a picture"));
+  CHECK((parseModule("module a\nin values b like path\nout values c\n",&changes) == "") && (changes.uses.size() == 1) && (changes.uses[0] == "values") && (changes.inputs[0].like == "path") && changes.outputs[0].like.empty());
+  CHECK(contains(parseModule("module a\nin values b = 1\n"),"values has only a name") && contains(parseModule("module a\nin signal b like path\n"),"unknown word 'like'") && (parseModule("module a\nin values b like\n") != ""));
+  const std::string box = values + "node c container 0 0\npin c in values in like bars\npin c out values out\nnode y values_glide 0 0 c\nwire c.in y.in\nwire y.out c.out\nwire b.row c.in\nwire c.out v.in\n";
+  CHECK(contains(tryPicture(box),"const values_table* ") && contains(tryPicture(box + "switch c pass\n"),"const values_table* "));
+  CHECK(contains(tryPicture(box + "oversample c 2\n"),"values can't go in or out of a container that runs faster"));
+  CHECK(contains(tryPicture("node n notes 0 0\nnode b bars 0 0\nwire n.velocity b.place\nnode a voices 0 0\nwire b.out a.left\nnode v values_at 0 0\nwire b.row v.in\nwire a.left_out v.move_x\nwire v.out out.right\n"),"runs once for each voice"));
+  CHECK((kept.parse("x","smie-graph 22\nnode out audio_out 0 0\n" + box) == "") && contains(kept.toText(),"smie-graph 22") && contains(kept.toText(),"in values in like bars\n"));
   library.addShared("tools","tools.h","static float half(float x) { return x * 0.5f; }");
   errors.clear();
   CHECK(contains(generate(small,library,&errors),"{ return x * 0.5f; }\n") && errors.empty());
@@ -762,8 +847,9 @@ static void testFaces(const SMIE_Library& ALibrary) {
 static bool isTidy(const SMIE_Front& AFront) {
   for (const SMIE_FrontItem& a : AFront.items) {
     if (a.kind == SMIE_FRONT_PICTURE) continue;
-    if ((a.x < 0.0f) || (a.y < 0.0f) || (a.x + a.w > AFront.width) || (a.y + a.h > AFront.height)) return false;
+    if ((a.x < 0.0f) || (a.y < 0.0f) || (a.x + a.w > AFront.width) || ((a.y + a.h > AFront.height) && (a.area == 0))) return false;     // or it scrolls
     for (const SMIE_FrontItem& b : AFront.items) {
+      if ((a.area != b.area) || (a.page != b.page)) continue;
       if ((&a != &b) && (b.kind == SMIE_FRONT_VIEW) && (a.x >= b.x) && (a.y >= b.y) && (a.x + a.w <= b.x + b.w) && (a.y + a.h <= b.y + b.h)) continue;     // on top of it
       if ((a.kind == SMIE_FRONT_VIEW) && (b.x >= a.x) && (b.y >= a.y) && (b.x + b.w <= a.x + a.w) && (b.y + b.h <= a.y + a.h)) continue;
       if ((&a == &b) || (b.kind == SMIE_FRONT_PICTURE) || ((a.kind == SMIE_FRONT_BOX) != (b.kind == SMIE_FRONT_BOX))) continue;
@@ -806,10 +892,22 @@ static void testFront(const SMIE_Library& ALibrary, const std::string& AExamples
     CHECK(isTidy(front));
     size_t knobs = 0;
     for (const SMIE_FrontItem& item : front.items) if (item.kind == SMIE_FRONT_KNOB) knobs++;
-    CHECK(knobs == graph.knobs.size());
+    const std::string stem = it->path().stem().string();
+    CHECK((knobs == graph.knobs.size()) || (stem == "dial") || (stem == "film_knob"));      // their picture is the knob
     count++;
   }
   CHECK(count >= 40);
+  {                                                     // six knobs are three and three, and not five and one
+    SMIE_Graph graph;
+    std::string text = "smie-graph 17\nplugin name \"six\"\nplugin id \"six\"\nplugin type effect\n";
+    for (int i=0; i<6; i++) text += "node k" + std::to_string(i) + " knob " + std::to_string(i * 100) + " 0\n";
+    for (int i=0; i<6; i++) text += "knob k" + std::to_string(i) + ".value \"K" + std::to_string(i) + "\"\n";
+    CHECK(graph.parse("six",text) == "");
+    SMIE_FrontLayout::arrange(&graph,ALibrary);
+    std::map<float,int> rows;
+    for (const SMIE_FrontItem& item : SMIE_FrontLayout::get(graph,ALibrary).items) if (item.kind == SMIE_FRONT_KNOB) rows[item.y]++;
+    CHECK((rows.size() == 2) && (rows.begin()->second == 3));
+  }
 
   // the file
 
@@ -861,6 +959,56 @@ static void testFront(const SMIE_Library& ALibrary, const std::string& AExamples
   CHECK(themes == "11201201");
   again.front_texts[0].theme = again.front_texts[2].theme = "";
   CHECK(again.getBoxThemes().empty() && contains(again.toText(),"smie-graph 3") && SMIE_FrontLayout::get(again,ALibrary).themes.empty());
+
+  // boxes with pages, and with more in them than there is room for
+
+  {
+    std::string pages = "front size 300 200\nfront box all 10 10 200 100 warm\nfront pages 1 \"One\" \"the \\\"second\\\"\"\nfront box in 20 50 100 50 light in 1 2\nfront pages 4\nfront text t 220 20 50 20 14\n"
+      "front view d 20 40 30 30 in 1 1\nfront knob d.value 30 80 40 40 in 4 1\nfront knob n.value 20 150 40 40 slider in 1 1\n";
+    SMIE_Graph paged;
+    CHECK(paged.parse("f",text + pages) == "");
+    CHECK(contains(paged.toText(),"smie-graph 21\n") && contains(paged.toText()," slider in 1 1\n") && contains(paged.toText(),"front pages 1 \"One\" \"the \\\"second\\\"\"\n"));
+    CHECK((again.parse("f",paged.toText()) == "") && (again.toText() == paged.toText()));
+    items = SMIE_FrontLayout::get(paged,ALibrary);
+    CHECK((items.items.size() == 6) && (items.items[0].owns == 1) && (items.items[0].tabs.size() == 2) && (items.items.back().area == 4));
+    std::string colors;
+    for (const SMIE_FrontItem& item : items.items) colors += std::to_string(item.theme);
+    CHECK(colors == "102112");                                  // all, t, in, d, n, d.value
+
+    // what is seen, on each page
+
+    SMIE_FrontAreas areas;
+    std::vector<SMIE_FrontItem> seen = areas.getSeen(items.items);
+    CHECK((seen.size() == 4) && (seen[2].kind == SMIE_FRONT_VIEW) && seen[2].is_clipped && !seen[1].is_clipped && !seen[3].isInClip(30.0,160.0));
+    CHECK((areas.findArea(seen,50.0,60.0) == 1) && (areas.findArea(seen,50.0,15.0) == 0) && (areas.findArea(seen,250.0,60.0) == 0));
+    CHECK(areas.turn(seen,150.0,60.0,-1.0,true));
+    seen = areas.getSeen(items.items);
+    CHECK((areas.getShift(1) == 30.0) && (seen[2].y == 10.0f) && (seen[3].y == 120.0f) && (seen[1].y == 20.0f));
+    for (int i=0; i<20; i++) areas.turn(seen,150.0,60.0,-1.0,true);
+    seen = areas.getSeen(items.items);
+    CHECK((areas.getShift(1) == 86.0) && seen[3].isInClip(30.0,80.0));
+    double x, y, w, h;
+    CHECK(areas.getBar(seen[0],&x,&y,&w,&h) && (areas.press(seen,x + 2.0,y + 2.0) == 0) && areas.isDragging());
+    areas.move(seen,-1000.0);
+    areas.release();
+    CHECK((areas.getSeen(items.items)[2].y == 40.0f) && !areas.isDragging());
+    CHECK((SMIE_FrontAreas::findTab(seen[0],120.0,15.0) == 1) && (areas.press(seen,120.0,15.0) == 0) && (areas.getPage(1) == 1));
+    seen = areas.getSeen(items.items);
+    CHECK((seen.size() == 4) && (seen[3].kind == SMIE_FRONT_KNOB) && (seen[3].clip_h < 40.0f) && (areas.findArea(seen,30.0,80.0) == 4));
+    CHECK(areas.turn(seen,150.0,20.0,1.0,false) && (areas.getPage(1) == 0));
+
+    // damaged files: a box that isn't there, boxes in each other, a page too many
+
+    CHECK((paged.parse("f",text + "front size 300 200\nfront knob d.value 1 2 30 40 in 7 1\n") == "") && (SMIE_FrontLayout::get(paged,ALibrary).items[0].area == 0));
+    CHECK(paged.parse("f",text + "front size 300 200\nfront box a 0 0 90 90 in 2 1\nfront pages 1\nfront box b 0 0 90 90 in 1 1\nfront pages 2\nfront knob d.value 1 2 30 40 in 2 9\n") == "");
+    items = SMIE_FrontLayout::get(paged,ALibrary);
+    CHECK((items.items.size() == 3) && (SMIE_FrontAreas().getSeen(items.items).size() == 3) && (items.items[2].page == 0));
+    for (const char* wrong : { "front pages 1", "front text t 1 2 3 4 14\nfront pages 1", "front box a 1 2 3 4\nfront pages 0", "front box a 1 2 3 4\nfront pages x", "front box a 1 2 3 4\nfront pages 1\nfront box b 1 2 3 4\nfront pages 1",
+      "front view d 1 2 3 4 in 1", "front view d 1 2 3 4 in 0 1", "front view d 1 2 3 4 in 1 0", "front view d 1 2 3 4 in a 1" }) {
+      SMIE_Graph bad;
+      CHECK(bad.parse("f",text + "front size 300 200\n" + wrong + "\n") != "");
+    }
+  }
 
   // a front makes it version 3, and without one older versions can read it
 
@@ -927,7 +1075,7 @@ int main(int argc, char** argv) {
   if (argc != 4) return 1;
   setlocale(LC_ALL,"nb_NO.UTF-8");    // decimal comma, if it is installed
   SMIE_Library library;
-  SMIE_Strings errors = library.loadDirectory(argv[1]);
+  SMIE_Strings errors = library.loadPlaces({ argv[1] },{ std::string(argv[1]) + "/../units" });
   for (const std::string& error : errors) printf("%s\n",error.c_str());
   CHECK(errors.empty());
   CHECK(library.size() > 0);

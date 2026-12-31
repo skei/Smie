@@ -32,14 +32,14 @@ SA_Toolkit2 is needed for exporting plugins too. The order is: `SA_TOOLKIT`, `to
     RELEASE=1 bash build/compile
     bash build/release
 
-This makes `build/smie-0.1.0-linux-x86_64.zip`. The version is in `src/core/smie_version.h`. In it are the programs, the plugins, the documents for users, everything Smie reads, and the part of SA_Toolkit2 that exported plugins need, so people can export without having it.
-Your own graphs are not in it, but all modules in `modules/` are, also your own. Try the zip on another machine before others get it.
+This makes `build/smie-0.1.1-linux-x86_64.zip`. The version is in `src/core/smie_version.h`. In it are the programs, the plugins, the documents for users, everything Smie reads, and the part of SA_Toolkit2 that exported plugins need, so people can export without having it.
+Your own graphs are not in it, but all modules in `modules/` and units in `units/` are, also your own. Only `modules/own/` and `units/own/` are left out. Try the zip on another machine before others get it.
 
 And only the examples, as plugins for those who don't need Smie itself:
 
     RELEASE=1 bash build/plugins
 
-This makes `build/smie-plugins-0.1.0-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports. `RELEASE=1 ./build.sh` in the folder of an exported plugin does the same for that one.
+This makes `build/smie-plugins-0.1.1-linux-x86_64.tar.xz`, with a CLAP and a VST3 of each, a list of what they are, `install.sh`, and `info.sh` for bug reports. `RELEASE=1 ./build.sh` in the folder of an exported plugin does the same for that one.
 
 - `RELEASE=1` leaves out where your folders are, and takes in the libraries that many people don't have: libstdc++, and xcb-cursor, xcb-image, xcb-keysyms, xcb-render-util and xcb-util.
   The last five must be there as `.a` files made with `-fPIC`. If the linker complains about that, build them from their source code with `./configure --enable-static --with-pic`, and say where they are: `LINK=-L/path/to/them`
@@ -73,6 +73,7 @@ This makes `build/smie-plugins-0.1.0-linux-x86_64.tar.xz`, with a CLAP and a VST
 | `pictures/` | for knobs and backgrounds on the front. `make_pictures.py` made them, and can make them again in other colors |
 | `sounds/` | sound files (.wav, .flac or .aiff) for `sampler`, `convolution` and other modules |
 | `modules/`, `containers/`, `graphs/` | modules, containers, and your own graphs |
+| `units/` | C functions that several modules use |
 | `examples/` | graphs to learn from: `instruments/`, `effects/`, and `other/` for note effects and the ones that play by themselves |
 | `test/` | run with `bash build/compile test`. `bash test/run.sh window` runs only one part, and an unknown name shows them all |
 | `build/` | `compile`, `release` and `plugins`, and what they make |

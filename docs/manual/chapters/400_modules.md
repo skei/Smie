@@ -8,7 +8,7 @@
 {^modules}There is one chapter for each group, in the same order as you would build a sound. Each module has:
 
 - **what it does**, in the words that are in the file itself, and in the line at the bottom of the window
-- **a small graph** with it. These work: they are in `docs/manual/setups/`, with the same names. The ones without `audio_in` play notes, and the others are effects
+- **a small graph** with it. These work: they are in `examples/setups/`, with the same names, and *Open its setup*, in the menu on the right button on a module, opens the one with that module. The ones without `audio_in` play notes, and the others are effects
 - **how to use it**, and things to try
 - **the table** with all inputs and outputs. *Starts at* is what a value is when you haven't touched it, and *log* means that the same distance on the knob is the same ratio, as it should be for frequencies and times
 - **facts**: if it is late, if it can be used in a loop, which units it uses, and the file

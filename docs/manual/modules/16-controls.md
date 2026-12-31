@@ -58,8 +58,11 @@ Choose *path* in `play`, and the dot walks by itself, along points that you put 
 - `let_go` on *middle*: the dot jumps home when you let go. With `glide` it floats home.
 - `gate` to the send of an echo: only what happens while you hold it gets echoes.
 - The path as an lfo with two outputs that belong together: `x_out` to the pan, `y_out` to the loudness, and the sound walks around you.
+- `path` is all of the path, in a yellow wire. To `path` on `terrain` it is the way through the landscape, once for each wave.
 
-See `examples/effects/hand`.
+Choose a picture for `back` and `dot` in the inspector, and it looks like something else. The example `finger` has a night sky and a glass ball.
+
+See `examples/effects/hand` and `examples/instruments/finger`.
 @more kaosspad
 
 ## range
@@ -70,3 +73,26 @@ A slider with two ends: *from where to where*. Drag an end, or the middle to mov
 It can do two jobs. `low`, `high` and `middle` are the numbers themselves, for a filter with two edges, like `spectrum_band`. And what comes into `in`, from 0 to 1, comes out as a place between the ends. So it is a `scale` that can be seen and dragged, and it is the best way to say how far an lfo should move something.
 
 With `kind` on *frequency*, each octave is as wide as the others, which is how ears want it. *whole* gives whole numbers, for steps and semitones.
+
+## film_knob
+@setup film_knob.out > filter.cutoff; audio_in.left > filter.in; filter.low > audio_out.left
+@set film_knob.low=100 film_knob.high=6000 film_knob.value=0.4
+A knob that looks the way you want. The picture is a film strip: a .png file with all the frames below each other, or beside each other, from all the way down to all the way up. Choose the file in the inspector, or with the right button. There are many to find, made for other plugins, and free programs that make them.
+
+The frames are counted by themselves when they are square. For other shapes, write the number in `count`. A film with two frames is a switch.
+
+`low` and `high` are what comes out. For the front of a plugin you don't need this module: any knob there can have a film. It is for the graph, and for a knob that does something else than one param.
+
+See *Your own pictures in a widget* in `docs/modules.md`.
+@more spritesheet
+
+## film_meter
+@setup audio_in.left > film_meter.in; film_meter.out > audio_out.left
+Shows how loud it is with a film strip. The first frame is silent, and the last one is as loud as it gets. The green eye comes with it: old radios had a small tube like that, to show how well a station came in, and the shadow closes when it is strong.
+
+`least` is how loud the first frame is, and `fall` is how slowly it goes back. With `shows` on *number* it shows a number from 0 to 1 instead, such as an `lfo`, an `envelope`, or an `expression`. So a film of a flower that opens, or a face, can follow what you play.
+
+The sound goes through unchanged.
+
+See `examples/effects/radio`.
+@more magiceye vumeter

@@ -41,6 +41,21 @@ Slow waves in time with the song. Like `lfo`, but the speed is a length: `beats`
 
 An lfo that is 32 beats long is a movement that nobody notices, but everybody misses when it is gone.
 
+## life
+@setup life.gate3 > one:string.gate; life.gate5 > two:string.gate; life.gate7 > three:string.gate; one.out > mix.a; two.out > mix.b; three.out > mix.c; mix.out > gain.in; gain.out > audio_out.left
+@set one.freq=110 two.freq=164.8 three.freq=220 gain.gain=0.5
+Squares that live their own life. A square with two or three neighbors lives on. An empty one with exactly three comes to life. The others die, because they are lonely or because it is crowded. That is all of the rules, and it is called the Game of Life, by John Conway in 1970.
+
+The squares are played from left to right, with one gate for each row, and they change each time around (`every`). Click to put new ones there while it plays. When everything has died, or only goes back and forth, it begins again from what you clicked last.
+
+**Try this**
+
+- Eight strings or bells in a scale: nothing sounds wrong, and it is never quite the same.
+- `every` on 64: each generation is played four times, so you can hear what it is before it changes.
+- `every` on 0: nothing changes, and it is an ordinary drum grid.
+- Five squares like this, and they walk: one at the top in the middle, one to the right below it, and three in a row below that.
+@more gameoflife
+
 ## sequencer
 @setup sequencer.freq > saw.freq; sequencer.gate > envelope.gate; saw.out > filter.in; envelope.out > amount.in; amount.out > filter.mod; filter.low > vca:multiply.a; envelope.out > vca.b; vca.out > gain.in; gain.out > audio_out.left
 @like sequencer examples/other/groove.graph
@@ -52,6 +67,7 @@ What you draw is saved with the graph, and in the DAW with your project.
 - `root` is the lowest note, and the picture is two octaves above it.
 - `length` at 1 doesn't close the gate between the notes, so they flow into each other. With *legato* it is a real acid line.
 - `pitch` is the note in semitones above the root, for transposing something else.
+- `melody` is all of the notes at once, in a yellow wire.
 
 If you write modules, this one is worth reading: it is an example of a picture you can click in, and of lists that are saved (`mouse:` and `values`).
 
@@ -89,6 +105,26 @@ There are eight patterns, and `chain` plays some of them after each other, as in
 - `follow` on *place*: the song no longer decides where in the picture we are, but the knob `place` does. So one knob goes through all of the blocks, and turns eight things on and off on the way. Draw a build-up from left to right, and play it with one hand. This is what `examples/effects/dictator` does.
 - `keys`: each lane gets a key, from `first_key` and up, so you can play the effects like drums.
 - `gates` and `ramps` say what comes out: how high the block is, or always 1, and a ramp that goes up, goes down, or stays.
+
+## time_curve
+@setup !fx time_curve
+@like time_curve examples/effects/time.graph
+Time itself, drawn as a curve. To the right is the time that goes, and down is how long ago what you hear is from. So a line at the top is *now*, and nothing happens. It is the idea of Gross Beat.
+
+| a line that | is |
+|---|---|
+| falls slowly | slower, and lower, like a tape that is held back |
+| falls as steep as time goes | standing still, so it is silent |
+| rises | faster and higher, until it has caught up |
+| falls twice as steep | backwards |
+| jumps down, and stays there | something from earlier, once more |
+
+Drag the points, bend the lines between them, and click for a new point. A double-click takes it away. Points land on the sixteenths, unless you hold shift. There are eight patterns: click on a number, or automate `pattern`, and the song has fills.
+
+`back` is how long ago it is now, from 0 to 1. Send it to a filter, and the sound gets darker as it slows down.
+
+See `examples/effects/time`.
+@more glitch wowflutter
 
 ## stutter
 @setup !fx stutter

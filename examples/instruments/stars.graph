@@ -1,0 +1,61 @@
+smie-graph 17
+
+# dots that turn in space, and each of them is a tone. the near ones are loud, high up is high, and left is left. drag in the picture to
+# turn it. it plays by itself
+
+plugin name        "Smie Stars"
+plugin id          "audio.skei.smie.stars"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node dots turning_dots 0 0
+show dots picture
+set dots.blip 0.65
+set dots.tilt 0.06
+set dots.speed 0.08
+node echo reverb 0 280
+set echo.mix 0.35
+node volume volume 0 400
+set volume.level 0
+node out audio_out 0 520
+
+wire dots.left_out echo.left
+wire dots.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob dots.shape "Shape"
+knob dots.count "Dots"
+knob dots.speed "Speed" range -1 1
+knob dots.roll "Roll" range -1 1
+knob dots.tilt "Tilt"
+knob dots.blip "Blip"
+knob dots.tune "Tones"
+knob dots.freq "Lowest"
+knob dots.octaves "Octaves"
+knob dots.size "Size"
+knob echo.mix "Room"
+knob volume.level "Volume"
+knob dots.turn "Turn"
+
+front size 600 594
+front text "Smie Stars" 20 8 300 34 24
+front text "drag to turn it, and use the wheel to make it smaller" 21 43 560 18 12
+front view dots 20 70 560 320
+front knob dots.shape 26 402 80 82
+front knob dots.count 120 402 80 82
+front knob dots.speed 213 402 80 82
+front knob dots.roll 306 402 80 82
+front knob dots.tilt 400 402 80 82
+front knob dots.blip 493 402 80 82
+front knob dots.tune 26 494 80 82
+front knob dots.freq 120 494 80 82
+front knob dots.octaves 213 494 80 82
+front knob dots.size 306 494 80 82
+front knob echo.mix 400 494 80 82
+front knob volume.level 493 494 80 82

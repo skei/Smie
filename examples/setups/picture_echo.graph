@@ -1,0 +1,36 @@
+smie-graph 17
+
+# a picture that comes back, like a camera that films its own screen
+
+plugin name        "Setup picture echo"
+plugin id          "audio.skei.smie.setup.picture_echo"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture echo"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node picture_draw picture_draw 0 80
+show picture_draw picture
+node picture_echo picture_echo 0 350
+show picture_echo
+set picture_echo.zoom 1.06
+set picture_echo.spin 0.02
+node picture_follow picture_follow 0 680
+show picture_follow picture
+node audio_out audio_out 390 80
+
+wire audio_in.left picture_draw.left
+wire audio_in.right picture_draw.right
+wire picture_draw.out picture_echo.in
+wire picture_echo.out picture_follow.in
+wire audio_in.left audio_out.left
+wire audio_in.right audio_out.right
+
+knob picture_echo.much "Much"
+knob picture_echo.zoom "Zoom"
+knob picture_echo.spin "Spin"
+knob picture_echo.colors "Colors"
+knob picture_echo.x "X"
+knob picture_echo.y "Y"
+knob picture_echo.kind "Kind"

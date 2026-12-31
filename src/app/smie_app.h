@@ -20,6 +20,10 @@
 #include "core/smie_layout.h"
 #include "core/smie_text_edit.h"
 
+// closed in the list of files until somebody opens them. there are hundreds of setups
+
+#define SMIE_CLOSED_FOLDERS "examples/effects, examples/instruments, examples/other, examples/recipes, examples/setups"
+
 class SMIE_App;
 class SMIE_Panel;
 class SMIE_Shell;
@@ -81,6 +85,7 @@ public:
 
   struct Over {
     SMIE_Shell*   shell = nullptr;
+    SMIE_Panel*   panel = nullptr;
     double        x = 0.0;                      // in that window
     double        y = 0.0;
     double        screen_x = 0.0;
@@ -109,6 +114,8 @@ private:
   struct Drag {
     std::string   title;                        // empty = nothing
     std::function<void(float,float)> drop;      // where in the graph
+    std::string   module;                       // if it is one, or a container, the graph can put it in the middle of something
+    bool          is_container = false;
   };
 
   struct Popup {
@@ -155,6 +162,7 @@ public:
   std::string             graph_folder = "";      // the same. empty = in our own graphs
   int                     knob_size   = 1;        // the largest in the panel "knobs", see smie_ext_knobs.h
   std::set<std::string>   open_groups = {};       // in the list of modules
+  std::set<std::string>   closed_folders = readNames(SMIE_CLOSED_FOLDERS);     // in the list of files
   bool                    can_listen  = true;     // play the files that are looked at, before they are chosen
   Popup                   popup       = {};
   Ask                     ask         = {};     // use isAsking() to see if there is one
@@ -184,6 +192,7 @@ public:
 
   std::function<bool(const std::string& APath, int ALine)> open_text = nullptr;
   std::function<void(const std::string& ATitle, const std::string& AText, const std::string& ADirectory, const std::string& ASelect)> new_text = nullptr;
+  std::function<void(const std::string& AFrom, const std::string& ATo)> text_moved = nullptr;      // to another folder
 
   // from the config
 
@@ -259,7 +268,10 @@ public: // for the extensions
 
   SMIE_Strings listGraphs() {
     SMIE_Strings all = document.listGraphs(), result;
-    for (const std::string& graph : all) if (!only_kind || (document.getGraphInfo(graph).kind == document.new_kind)) result.push_back(graph);
+    for (const std::string& graph : all) {
+      if (only_kind && SMIE_Document::isFromManual(graph)) continue;      // they are for learning, and have no front
+      if (!only_kind || (document.getGraphInfo(graph).kind == document.new_kind)) result.push_back(graph);
+    }
     return result;
   }
 
@@ -293,7 +305,8 @@ public: // for the extensions
     std::string path = problem.file;
     if (path[0] != '/') path = document.getFolders().find("modules",path);
     std::error_code ec;
-    if (!std::filesystem::exists(path,ec)) return nullptr;
+    if (!std::filesystem::exists(path,ec)) path = document.findModuleFile(problem.file);         // in a folder there
+    if (path.empty()) return nullptr;
     int line = problem.line;
     return [this,path,line]() { open_text(path,line); };
   }
@@ -653,6 +666,23 @@ public: // what the user changed in the layout. the config file is never changed
 
   //----------
 
+  // "one, two"
+
+  static std::set<std::string> readNames(const std::string& AText) {
+    std::set<std::string> names;
+    std::stringstream all(AText);
+    for (std::string name; std::getline(all,name,','); ) if (!SMIE_Config::trim(name).empty()) names.insert(SMIE_Config::trim(name));
+    return names;
+  }
+
+  static std::string joinNames(const std::set<std::string>& ANames) {
+    std::string text;
+    for (const std::string& name : ANames) text += (text.empty() ? "" : ", ") + name;
+    return text;
+  }
+
+  //----------
+
   void saveLayout() {
     if (MStatePath.empty()) return;
     std::error_code ec;
@@ -665,11 +695,8 @@ public: // what the user changed in the layout. the config file is never changed
     if (!graph_folder.empty()) text += "graphs = " + SMIE_Quote(graph_folder) + "\n";
     if (!can_listen) text += "listen = 0\n";
     if (knob_size != 1) text += "knobs = " + std::to_string(knob_size) + "\n";
-    if (!open_groups.empty()) {
-      std::string names;
-      for (const std::string& name : open_groups) names += (names.empty() ? "" : ", ") + name;
-      text += "groups = " + SMIE_Quote(names) + "\n";
-    }
+    if (!open_groups.empty()) text += "groups = " + SMIE_Quote(joinNames(open_groups)) + "\n";
+    if (joinNames(closed_folders) != SMIE_CLOSED_FOLDERS) text += "closed = " + SMIE_Quote(joinNames(closed_folders)) + "\n";
     text += "original = " + MOriginal + "\n";
     if (is_sound_changed) {
       own_host->sound["tempo"] = SMIE_FloatToText(own_host->tempo);
@@ -863,8 +890,8 @@ private:
     picture_folder = state.get("app","pictures",picture_folder);
     graph_folder = state.get("app","graphs",graph_folder);
     knob_size = (int)limit(state.getFloat("app","knobs",(float)knob_size),0.0f,9.0f);
-    std::stringstream names(state.get("app","groups"));
-    for (std::string name; std::getline(names,name,','); ) open_groups.insert(SMIE_Config::trim(name));
+    open_groups = readNames(state.get("app","groups"));
+    closed_folders = readNames(state.get("app","closed",SMIE_CLOSED_FOLDERS));
     can_listen = (state.getFloat("app","listen",1.0f) != 0.0f);
     if (own_host && (state.get("sound","settings") == getSoundSettings())) {       // else the settings have changed since then
       for (auto& item : own_host->sound) item.second = state.get("sound",item.first,item.second);

@@ -1,0 +1,111 @@
+smie-graph 17
+
+# sing, talk or play something into it, and hold keys for the notes: each partial is as loud as your sound is there, so a chord sings your words.
+# it is a vocoder with as many bands as there are partials, and the bands are always on the notes
+
+plugin name        "Smie Choir"
+plugin id          "audio.skei.smie.choir"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+plugin mode        poly
+plugin voices      8
+
+node in audio_in -300 -150
+node heard to_spectrum -300 0
+node keys notes 160 -150
+node tone partials 120 0
+show tone
+set tone.count 90
+set tone.tilt 0
+set tone.drift 6
+node listen partials_follow 120 200
+show listen
+set listen.gain 6
+node many partials_cloud 120 400
+show many
+set many.voices 3
+set many.apart 9
+node bright partials_filter 120 600
+show bright
+set bright.type 1
+set bright.freq 80
+set bright.slope 6
+node play partials_sound 120 800
+show play knobs
+set play.wide 0.9
+node shape envelope 520 600
+set shape.attack 0.02
+set shape.decay 1
+set shape.sustain 1
+set shape.release 0.5
+node left_level multiply 160 940
+node right_level multiply 400 940
+node all voices 240 1060
+node room reverb 240 1160
+set room.mix 0.2
+node volume volume 240 1280
+set volume.level -16
+node limit limiter 240 1400
+node out audio_out 240 1520
+
+wire in.left heard.in
+wire heard.out listen.sound
+wire keys.freq tone.freq
+wire tone.out listen.in
+wire listen.out many.in
+wire many.out bright.in
+wire bright.out play.in
+wire keys.gate shape.gate
+wire play.left left_level.a
+wire shape.out left_level.b
+wire play.right right_level.a
+wire shape.out right_level.b
+wire left_level.out all.left
+wire right_level.out all.right
+wire all.left_out room.left
+wire all.right_out room.right
+wire room.left_out volume.left
+wire room.right_out volume.right
+wire volume.left_out limit.left
+wire volume.right_out limit.right
+wire limit.left_out out.left
+wire limit.right_out out.right
+
+knob listen.shift "Size of the voice" range -1 1
+knob listen.contrast "Contrast"
+knob listen.fall "Slow" range 0 2000
+knob listen.freeze "Freeze"
+knob tone.kind "Kind"
+knob tone.spacing "Spacing"
+knob many.apart "Apart" range 0 50
+knob bright.freq "Less low" range 20 2000
+knob listen.gain "Gain"
+knob play.wide "Wide"
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob room.mix "Room"
+knob volume.level "Volume"
+
+front size 668 480
+front text "Smie Choir" 20 8 300 34 24
+front text "sing into it, and hold keys for the notes" 21 43 600 18 12
+front view listen 20 72 306 90
+front view many 342 72 306 90
+front text "what it hears, on your notes" 20 166 250 18 11
+front text "with more singers" 342 166 250 18 11
+front knob listen.shift 20 195 80 82
+front knob listen.contrast 112 195 80 82
+front knob listen.fall 204 195 80 82
+front knob listen.freeze 296 195 80 82
+front knob tone.kind 388 195 80 82
+front knob tone.spacing 480 195 80 82
+front knob listen.gain 572 195 80 82
+front knob many.apart 20 290 80 82
+front knob bright.freq 112 290 80 82
+front knob play.wide 204 290 80 82
+front knob shape.attack 296 290 80 82
+front knob shape.release 388 290 80 82
+front knob room.mix 480 290 80 82
+front knob volume.level 572 290 80 82

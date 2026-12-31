@@ -33,6 +33,17 @@ Opens a gate each time something begins in the sound. So a drum loop can play so
 See `examples/effects/follow`.
 @more onset
 
+## level_gate
+@setup audio_in.left > level_gate.in; level_gate.gate > envelope.gate; noise.out > vca:multiply.a; envelope.out > vca.b; vca.out > gain.in; gain.out > audio_out.left; audio_in.left > audio_out.right
+@set level_gate.threshold=-20 envelope.attack=0.002 envelope.decay=0.15 envelope.sustain=0.2 gain.gain=0.3
+A gate that is open while the sound is louder than the line. Drag the line in the picture. The sound has color where it is loud enough, so you see at once if the line is in the right place.
+
+In the picture a drum in the left ear gets a splash of noise in the right moment. `over` is how much louder than the line it is, from 0 to 1, and is good for how hard something should be hit.
+
+- `hold` is how long the gate stays open after the sound was loud enough. Too short, and it opens and closes many times in one tone.
+- `hits` finds where something *begins*, also in a loud song. This one only looks at how loud it is, and is not late at all.
+@more noisegate
+
 ## beat
 @setup audio_in.left > beat.in; beat.gate > envelope.gate; noise.out > vca:multiply.a; envelope.out > vca.b; vca.out > gain.in; gain.out > audio_out.left
 @set envelope.attack=0.001 envelope.decay=0.03 envelope.sustain=0 envelope.release=0.03 gain.gain=0.2

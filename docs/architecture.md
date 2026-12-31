@@ -247,6 +247,8 @@ Notes from the host come in the audio thread, between two pieces of sound. Notes
 
 Containers only exist in the editor. `SMIE_Graph::flatten` takes them away before the code is made, so the code generator, voices and
 loops don't know about them. The tests check that the code is exactly the same with and without. `src/graph/smie_container.h` puts nodes in containers and takes them out.
+`src/graph/smie_drop.h` decides what happens when a module is dropped on a wire, a pin or another module.
+`src/graph/smie_closer.h` moves what is below when modules become small, and back again, and `src/graph/smie_icons.h` has the icons.
 
 `gfx:` sections run in the gui thread, and read the state while the audio thread writes it. They get it as `const`. A picture can show half of a change,
 and the next one, 1/30 of a second later, is right again.

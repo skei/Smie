@@ -159,7 +159,7 @@ struct smie_host {
   int   (*run_action)(const smie_host* host, const char* id);
   void  (*show_panel)(const smie_host* host, const char* id);
 
-  /* where smie is. use get_folder to find graphs/, modules/ and export/, because settings.cfg can put them in other places */
+  /* where smie is. use get_folder to find graphs/, modules/, units/ and export/, because settings.cfg can put them in other places */
 
   const char* (*get_home)(const smie_host* host);
 
@@ -198,7 +198,7 @@ struct smie_host {
 
   /* ---- from version 2 ---- */
 
-  /* where the user wants "modules", "containers", "graphs" or "export" to be saved. it is made if it isn't
+  /* where the user wants "modules", "units", "containers", "graphs" or "export" to be saved. it is made if it isn't
      there. NULL if there is no folder with that name */
 
   const char* (*get_folder)(const smie_host* host, const char* name);

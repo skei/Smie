@@ -163,6 +163,8 @@ public:
     show(APath);
   }
 
+  void setEndings(const std::string& AEndings) { MFiles = SMIE_FileList(AEndings,"/"); }     // before show, for a file of another kind
+
   void show(const std::string& APath) {
     error = "";
     size_t slash = APath.rfind('/');

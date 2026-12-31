@@ -177,6 +177,142 @@ def wood(w, h):
     return (np.clip(np.array([0.40, 0.235, 0.135]) * light[..., None], 0, 1) * 255).astype(np.uint8)
 
 
+# the next ones are for making sound of: picture_land, picture_tones and picture_filter
+
+def coast(size):
+    """islands with mountains, and the edges fit, so it can go around"""
+    rng = np.random.default_rng(23)
+    f = np.hypot(*np.meshgrid(np.fft.fftfreq(size, 1 / size), np.fft.fftfreq(size, 1 / size)))
+    f[0, 0] = 1
+    ground = np.fft.ifft2(np.fft.fft2(rng.normal(0, 1, (size, size))) * f ** -2.1 * (f > 1.5)).real
+    ground /= np.abs(ground).max()
+    ground = np.clip(0.42 + 0.62 * ground, 0, 1)
+    where = [0.0, 0.36, 0.42, 0.45, 0.60, 0.78, 1.0]
+    colors = [(0.02, 0.07, 0.25), (0.05, 0.30, 0.52), (0.55, 0.62, 0.45), (0.25, 0.48, 0.18), (0.45, 0.42, 0.22), (0.70, 0.62, 0.55), (1.0, 1.0, 1.0)]
+    rgb = np.stack([np.interp(ground, where, [c[i] for c in colors]) for i in range(3)], -1)
+    return (rgb * 255).astype(np.uint8)
+
+
+def drawing(w, h):
+    """lines and dots on black, to play from the left to the right"""
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, 1 - (np.arange(h) + 0.5) / h)
+    rgb = np.zeros((h, w, 3))
+
+    def add(mask, color):
+        nonlocal rgb
+        rgb = np.maximum(rgb, np.clip(mask, 0, 1)[..., None] * np.array(color))
+
+    def line(up, thick, color, much=1.0):
+        add(np.exp(-((y - up) / thick) ** 2) * much, color)
+    line(0.07 + 0.02 * np.sin(6.283 * x), 0.018, (0.9, 0.75, 0.9), 0.55 + 0.45 * np.cos(6.283 * 2 * x))
+    line(0.30 + 0.16 * np.sin(6.283 * x), 0.012, (1.0, 0.25, 0.10))
+    line(0.42 - 0.18 * np.sin(6.283 * x + 0.6), 0.012, (0.10, 0.45, 1.0))
+    line(0.55 + 0.10 * np.sin(6.283 * 2 * x), 0.009, (0.3, 0.9, 0.35), np.clip(np.sin(6.283 * (x - 0.2)), 0, 1))
+    rng = np.random.default_rng(4)
+    for i in range(34):                                       # stars that ring: they begin at once, and fade away
+        at, up = (i + 0.3 * rng.random()) / 34, 0.55 + 0.4 * rng.random()
+        side = rng.random()
+        far = (x - at) % 1.0
+        add(np.exp(-far / 0.035) * np.exp(-((y - up) / 0.009) ** 2), (1.0 - 0.8 * side, 0.55, 0.2 + 0.8 * side))
+    return (rgb * 255).astype(np.uint8)
+
+
+def window(w, h):
+    """a round window with colored glass"""
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w * 2 - 1, (np.arange(h) + 0.5) / h * 2 - 1)
+    far, way = np.hypot(x, y), np.arctan2(y, x) / 6.2832 + 0.5
+    rng = np.random.default_rng(8)
+    rgb = np.zeros((h, w, 3))
+    edges, parts = [0.0, 0.18, 0.42, 0.68, 0.96], [1, 6, 12, 18]
+    glass = [(0.95, 0.20, 0.10), (0.10, 0.25, 0.95), (0.95, 0.75, 0.20), (0.15, 0.70, 0.35), (0.60, 0.15, 0.75), (0.95, 0.95, 0.85)]
+    for i, many in enumerate(parts):
+        piece = np.floor(way * many + 0.5 * i).astype(int) % many
+        near = np.abs((way * many + 0.5 * i) % 1.0 - 0.5) * 2                 # 1 is at the edge
+        inside = np.clip((far - edges[i] - 0.012) / 0.03, 0, 1) if i else 1.0
+        inside = inside * np.clip((edges[i + 1] - 0.012 - far) / 0.03, 0, 1)
+        if many > 1:
+            inside = inside * np.clip((1 - near) * far * 6.2832 / many / 0.05 - 0.3, 0, 1)
+        for j in range(many):
+            color = np.array(glass[(j * 2 + i + (j // 3)) % 6 if many > 1 else 5]) * (0.75 + 0.25 * rng.random())
+            rgb += ((piece == j) * inside)[..., None] * color
+    return (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+
+
+# and these are for the widgets: xy_pad, range and film_meter
+
+def eye(size, value):                             # the tube with a green eye in old radios. the shadow closes when it is loud
+    k = Layer(size, size)
+    x, y = k.x - size / 2, k.y - size / 2
+    r, t = np.hypot(x, y) / (size / 2), np.arctan2(x, y)
+    soft = 2.0 / size
+    k.put(edge(r - 0.97, soft), shade((0.16, 0.15, 0.14), 1.2 - 0.5 * y / size * 2))
+    k.put(edge(r - 0.88, soft), (0.01, 0.03, 0.02))
+    open_ = (1 - value) * 0.95 + 0.04
+    lit = np.clip((np.abs(t) - open_) / 0.05, 0, 1)
+    glow = 0.55 + 0.45 * np.cos(r * 1.4)
+    k.put(edge(r - 0.84, soft * 2), np.dstack([0.10 * glow, 0.30 * glow, 0.16 * glow]))
+    k.put(edge(r - 0.84, soft * 2) * lit, np.dstack([0.25 * glow + 0.15 * (r < 0.5), 1.0 * glow, 0.48 * glow]))
+    k.put(edge(r - 0.27, soft), (0.03, 0.03, 0.03))
+    k.put(np.clip(1 - np.hypot(x + size * 0.13, (y + size * 0.23) * 1.7) / (size * 0.14), 0, 1), (1, 1, 1), 0.35)
+    return k.get()
+
+
+def ball(size):
+    k = Layer(size, size)
+    x, y = (k.x - size / 2) / (size * 0.42), (k.y - size / 2) / (size * 0.42)
+    r = np.hypot(x, y)
+    k.put(np.clip((1.18 - np.hypot(x, y - 0.12)) / 0.3, 0, 1), (0, 0, 0), 0.5)
+    z = np.sqrt(np.clip(1 - r * r, 0, 1))
+    light = np.clip(x * LIGHT[0] + y * LIGHT[1] + z * LIGHT[2], 0, 1)
+    k.put(edge((r - 1) * size * 0.42, 0.5), np.clip(np.dstack([0.25 + 0.75 * light, 0.10 + 0.42 * light, 0.05 + 0.10 * light]), 0, 1))
+    k.put(light ** 40, (1, 1, 1), 0.9)
+    return k.get()
+
+
+def night(w, h):
+    """a dark sky, with a little light where the sun was. for a pad"""
+    rng = np.random.default_rng(31)
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    rgb = np.stack([0.05 + 0.50 * y ** 5 + 0.10 * y * x, 0.06 + 0.22 * y ** 5, 0.16 + 0.16 * y + 0.10 * (1 - x)], -1)
+    for i in range(170):
+        a, b = rng.random(), rng.random() ** 1.5 * 0.85
+        rgb += (np.exp(-(((x - a) * w) ** 2 + ((y - b) * h) ** 2) / (0.5 + rng.random())) * (0.2 + 0.8 * rng.random() ** 3))[..., None]
+    hills = 0.90 - 0.03 * np.sin(x * 9 + 1) - 0.02 * np.sin(x * 23) - 0.008 * np.sin(x * 61)
+    rgb = np.where((y > hills)[..., None], np.array([0.03, 0.03, 0.05]), rgb)
+    return (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+
+
+def scale(w, h):
+    """a glass scale with a lamp behind it, from 20 Hz to 20 kHz"""
+    from PIL import ImageDraw, ImageFont
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    light = 0.72 + 0.28 * np.exp(-((x - 0.5) / 0.38) ** 2 - ((y - 0.6) / 0.7) ** 2)
+    picture = Image.fromarray((np.stack([0.98 * light, 0.86 * light, 0.60 * light ** 1.3], -1) * 255).astype(np.uint8))
+    draw = ImageDraw.Draw(picture)
+    dark = (70, 34, 12)
+    for power in (10, 100, 1000, 10000):
+        for i in range(1, 10):
+            hz = power * i
+            if hz < 20 or hz > 20000:
+                continue
+            at = np.log10(hz / 20) / 3 * w
+            tall = 0.42 if i == 1 else 0.30 if i in (2, 5) else 0.18
+            draw.line([(at, h), (at, h * (1 - tall))], fill=dark, width=3)
+            if i in (1, 2, 5) and 20 < hz < 20000:
+                text = "%d" % hz if hz < 1000 else "%dk" % (hz // 1000)
+                draw.text((at, h * 0.32), text, fill=dark, anchor="mm", font=ImageFont.load_default(h * 0.30))
+    return np.array(picture)
+
+
+def pointer(w, h):
+    k = Layer(w, h)
+    x, y = k.x - w / 2, k.y - h / 2
+    k.put(np.clip(1 - np.abs(x - 1.5) / 4, 0, 1), (0, 0, 0), 0.4)
+    k.put(edge(box(x, y, 3, h - 2, 1), 0.5), (0.80, 0.10, 0.06))
+    k.put(edge(np.abs(x + 0.6) - 0.4, 0.4), (1.0, 0.45, 0.35), 0.8)
+    return k.get()
+
+
 TURN = np.pi * 1.5
 UP = lambda value: TURN * (value - 0.5)
 
@@ -189,6 +325,14 @@ files = {
     "switch_lever.png": np.vstack([lever(False), lever(True)]),
     "button_light.png": np.vstack([button(False), button(True)]),
     "record.png":       record(320),
+    "coast.png":        coast(256),
+    "drawing.png":      drawing(512, 256),
+    "window.png":       window(256, 256),
+    "eye.png":          strip(48, lambda v: eye(96, v)),
+    "ball.png":         ball(64),
+    "pointer.png":      pointer(16, 64),
+    "scale.png":        scale(1200, 96),
+    "night.jpg":        night(720, 540),
     "panel_metal.jpg":  metal(1200, 800),
     "panel_wood.jpg":   wood(1200, 800),
 }

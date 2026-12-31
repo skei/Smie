@@ -1,0 +1,27 @@
+smie-graph 17
+
+# each frequency can only get louder so fast, and softer so fast
+
+plugin name        "Setup spectrum slow"
+plugin id          "audio.skei.smie.setup.spectrum_slow"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum slow"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_slow spectrum_slow 10 180
+show spectrum_slow knobs
+set spectrum_slow.rise 0.3
+set spectrum_slow.fall 6
+node from_spectrum from_spectrum 10 330
+node audio_out audio_out 10 430
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_slow.in
+wire spectrum_slow.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+
+knob spectrum_slow.rise "Rise"
+knob spectrum_slow.fall "Fall"

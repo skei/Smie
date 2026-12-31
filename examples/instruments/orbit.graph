@@ -1,0 +1,165 @@
+smie-graph 17
+
+# three shiny balls go around above a floor, and jump in time with the song. each point in the picture is a ray of light, and it is a landscape for the
+# sound too: each note runs around in it, and hears how light it is. drag in the picture to the left to walk around the balls
+
+plugin name        "Smie Orbit"
+plugin id          "audio.skei.smie.orbit"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin mode        poly
+plugin voices      16
+
+node keys notes 160 -150
+
+node expression container -70 0
+show expression
+pin expression in param freq = 440 min 1 max 20000 unit Hz scale log
+pin expression in signal left
+pin expression in signal right
+pin expression in param vibrato = 40 min 0 max 100
+pin expression in param rate = 5.5 min 0.1 max 12 unit Hz scale log
+pin expression in param press = 6 min 0 max 24 unit dB
+pin expression in param slide = 12 min 0 max 24 unit dB
+pin expression out param out
+pin expression out param wheel
+pin expression out signal left_out
+pin expression out signal right_out
+pin expression out signal pressure
+pin expression out signal moved
+node modwheel control 0 0 expression
+node deep multiply 0 120 expression
+node waves lfo 0 220 expression
+node pitch transpose 200 320 expression
+node finger touch 420 0 expression
+
+node slow lfo 420 0
+set slow.rate 0.11
+set slow.depth 0.05
+node bright envelope 860 0
+set bright.attack 0.02
+set bright.decay 1.2
+set bright.sustain 0.4
+set bright.release 0.8
+node more amount 860 120
+set more.amount 0.12
+node pulse clock 400 -560
+set pulse.beats 1
+node bounce envelope 400 -400
+set bounce.attack 0.03
+set bounce.decay 0.35
+set bounce.sustain 0
+node high amount 400 -260
+set high.amount 0.5
+node balls raytracer 640 -400
+show balls picture
+set balls.speed 0.12
+set balls.tilt 0.06
+node ground picture_land 120 200
+show ground picture
+set ground.x 0.45
+set ground.y 0.5
+set ground.size 0.35
+set ground.soft 0.5
+node shape envelope 860 260
+set shape.attack 0.02
+set shape.decay 1
+set shape.sustain 0.7
+set shape.release 0.6
+node left_level multiply 160 640
+node right_level multiply 400 640
+node all voices 240 760
+node echo reverb 240 860
+set echo.mix 0.2
+node volume volume 240 980
+set volume.level 0
+node out audio_out 240 1100
+
+wire keys.freq expression.freq
+wire modwheel.out deep.a
+wire expression.vibrato deep.b
+wire deep.out waves.depth
+wire expression.rate waves.rate
+wire waves.out pitch.cents
+wire expression.freq pitch.freq
+wire pitch.out expression.out
+wire modwheel.out expression.wheel
+wire expression.left finger.left
+wire expression.right finger.right
+wire expression.press finger.press
+wire expression.slide finger.slide
+wire finger.left_out expression.left_out
+wire finger.right_out expression.right_out
+wire finger.pressure expression.pressure
+wire finger.moved expression.moved
+wire expression.out ground.freq
+wire pulse.gate bounce.gate
+wire bounce.out high.in
+wire high.out balls.jump
+wire balls.out ground.look
+wire slow.out ground.move_x
+wire keys.gate bright.gate
+wire bright.out more.in
+wire more.out ground.grow
+wire keys.gate shape.gate
+wire ground.left_out left_level.a
+wire shape.out left_level.b
+wire ground.right_out right_level.a
+wire shape.out right_level.b
+wire left_level.out expression.left
+wire expression.left_out all.left
+wire right_level.out expression.right
+wire expression.right_out all.right
+wire all.left_out echo.left
+wire all.right_out echo.right
+wire echo.left_out volume.left
+wire echo.right_out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob balls.speed "Around"
+knob balls.size "Balls"
+knob balls.mirror "Mirror"
+knob balls.hue "Color"
+knob balls.sun "Sun"
+knob balls.sky "Sky"
+knob balls.paint "Paint"
+knob high.amount "Jump" range 0 1.5
+knob pulse.beats "Each"
+knob ground.size "Size"
+knob ground.loops "Loops"
+knob ground.wide "Wide"
+knob more.amount "Envelope" range -0.5 0.5
+knob shape.attack "Attack"
+knob shape.release "Release"
+knob echo.mix "Room"
+knob volume.level "Volume"
+knob balls.turn "Walk around"
+knob balls.tilt "From above"
+knob balls.away "Away"
+knob ground.x "Left and right"
+knob ground.y "Near and far"
+
+front size 760 510
+front text "Smie Orbit" 20 8 240 34 24
+front text "drag in the picture to the left to walk around the balls. the loop to the right is what you hear, and can be dragged too" 21 43 720 18 12
+front view balls 20 70 330 240
+front view ground 360 70 380 240
+front knob balls.speed 24 326 80 82
+front knob balls.size 115 326 80 82
+front knob balls.mirror 206 326 80 82
+front knob balls.hue 297 326 80 82
+front knob balls.sun 388 326 80 82
+front knob balls.paint 479 326 80 82
+front knob high.amount 570 326 80 82
+front knob pulse.beats 661 326 80 82
+front knob ground.size 24 418 80 82
+front knob ground.loops 115 418 80 82
+front knob ground.wide 206 418 80 82
+front knob more.amount 297 418 80 82
+front knob shape.attack 388 418 80 82
+front knob shape.release 479 418 80 82
+front knob echo.mix 570 418 80 82
+front knob volume.level 661 418 80 82

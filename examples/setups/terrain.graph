@@ -1,0 +1,53 @@
+smie-graph 17
+
+# a landscape, and a point that runs around in it, once for each wave
+
+plugin name        "Setup terrain"
+plugin id          "audio.skei.smie.setup.terrain"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: terrain"
+plugin type        generator
+
+node notes notes 0 0
+node terrain terrain -200 410
+show terrain
+set terrain.size 0.15
+node slow envelope 40 100
+show slow knobs
+set slow.decay 1.2
+set slow.sustain 0.3
+node scale scale 40 260
+show scale knobs
+set scale.to_high 0.3
+node envelope envelope 320 100
+node vca multiply 70 740
+node vca2 multiply 190 740
+node level gain 70 840
+set level.gain 0.3
+node audio_out audio_out 110 940
+node level2 gain 190 840
+set level2.gain 0.3
+
+wire notes.freq terrain.freq
+wire notes.gate slow.gate
+wire slow.out scale.in
+wire scale.out terrain.grow
+wire notes.gate envelope.gate
+wire terrain.left_out vca.a
+wire envelope.out vca.b
+wire terrain.right_out vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob terrain.x "X"
+knob terrain.y "Y"
+knob terrain.size "Size"
+knob terrain.narrow "Narrow"
+knob terrain.turn "Turn"
+knob terrain.loops "Loops"
+knob terrain.land "Land"
+knob terrain.wide "Wide"

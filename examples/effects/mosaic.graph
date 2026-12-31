@@ -1,0 +1,79 @@
+smie-graph 17
+
+# the sound is in nine octaves, and the bars say how loud each of them is, from the low to the high. they wander, so the octaves take turns, and each can stutter
+# by itself. draw other bars, or turn Wander all the way down to let them nearly stand still
+
+plugin name        "Smie Mosaic"
+plugin id          "audio.skei.smie.mosaic"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_wavelets -90 90
+node split_right to_wavelets 130 90
+node move_left wavelets_move -90 200
+node move_right wavelets_move 130 200
+node bars bars 380 -60
+show bars picture
+values bars bar 0.9 0.35 0.8 1 0.3 0.75 1 0.25 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7 0.7
+values bars made 1
+set bars.steps 9
+node wander phasor 610 170
+set wander.freq 0.5
+node turn values_turn 400 280
+show turn picture
+node loud_left wavelets_loud -90 360
+node loud_right wavelets_loud 130 360
+node join_left from_wavelets -90 460
+node join_right from_wavelets 130 460
+node move number -330 -20
+node again knob -330 60
+set again.value 0.15
+node back knob -330 140
+set back.value 0
+node amount knob -330 300
+set amount.value 1
+node out audio_out 0 560
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out move_left.in
+wire split_right.out move_right.in
+wire move_left.out loud_left.in
+wire move_right.out loud_right.in
+wire bars.row turn.in
+wire wander.phase turn.turn
+wire turn.out loud_left.loud
+wire turn.out loud_right.loud
+wire loud_left.out join_left.in
+wire loud_right.out join_right.in
+wire join_left.out out.left
+wire join_right.out out.right
+wire move.out move_left.move
+wire move.out move_right.move
+wire again.out move_left.again
+wire again.out move_right.again
+wire back.out move_left.back
+wire back.out move_right.back
+wire amount.out loud_left.amount
+wire amount.out loud_right.amount
+
+knob amount.value "Amount"
+knob wander.freq "Wander" range 0.01 8
+knob again.value "Again"
+knob back.value "Backwards"
+knob move.value "Move" show whole range -4 4
+
+front size 560 404
+front text "Smie Mosaic" 20 8 240 34 24
+front text "draw how loud each octave is, from the low to the high. to the right is what it is now" 21 43 420 18 12
+front view bars 20 72 330 200
+front view turn 362 72 178 200
+front knob amount.value 20 296 96 90
+front knob wander.freq 126 296 96 90
+front knob again.value 232 296 96 90
+front knob back.value 338 296 96 90
+front knob move.value 444 296 96 90

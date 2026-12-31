@@ -17,6 +17,32 @@ For something that changes all the time, like an envelope, use `multiply`. This 
 How loud, in dB, for both sides at once. All the way down is silence. dB are nicer to the ear than plain numbers: 6 dB is a clear step, wherever you begin. Good as the last thing in a graph, with a knob on the front called *Volume*.
 @more decibel
 
+## matrix
+@setup lfo.out > matrix.in1; audio_in.left > follower.in; follower.out > matrix.in2; matrix.out1 > pan.mod; matrix.out2 > ladder.mod; audio_in.left > ladder.in; ladder.out > pan.in; pan.left > audio_out.left; pan.right > audio_out.right
+@set lfo.rate=0.5 follower.amount=2000 ladder.cutoff=400
+Four in, four out, and squares to click: what goes where. Each row is something that comes in, and each column something that goes out. Several in a column are added together.
+
+It is a mixing desk for sounds, and a modulation matrix for everything else. Connect the things that move to the rows, and the things that can be moved to the columns, and try combinations with a click instead of a wire. With `fade` at some seconds, the sounds float from one place to another.
+
+The columns that go to a cutoff want large numbers, and the ones to a pan small ones, so put an `amount` after those that need it. The example `patchbay` does that.
+
+## effect_order
+@setup audio_in.left > effect_order.left; audio_in.right > effect_order.right; effect_order.send1_left > eq.in; eq.out > effect_order.back1_left; effect_order.send2_left > drive.in; drive.out > effect_order.back2_left; effect_order.send3_left > chorus.left; chorus.left_out > effect_order.back3_left; effect_order.left_out > audio_out.left; effect_order.right_out > audio_out.right
+@hide eq drive chorus
+Up to four effects after each other, in an order you drag, like the tabs in an editor. Is the equalizer best before the compressor, or after it? Now it takes one second to find out.
+
+Connect `send1` to an effect, and what comes out of the effect to `back1`. The same for the others. The blocks get their names from what is connected, and a `send` can go to a whole container, or to several modules in a row.
+
+- The dot on a block turns the effect off, and so does a double-click on the block.
+- The line at the bottom of each block is how loud it is after that one.
+- When something moves, everything is silent for about a hundredth of a second, so it doesn't click.
+- Each effect makes the sound one sample later. You can't hear that, but don't mix it with the sound from before.
+
+Some orders to try: drive before the filter is an old synth, and after it is a guitar. A reverb before a compressor breathes.
+
+See `examples/effects/order`.
+@more signalchain
+
 ## mix
 @setup notes.freq > saw.freq; notes.freq > transpose.freq; transpose.out > triangle.freq; saw.out > mix.a; triangle.out > mix.b; !voice mix.out
 @set transpose.semitones=-12

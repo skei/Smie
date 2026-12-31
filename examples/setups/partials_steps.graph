@@ -1,0 +1,54 @@
+smie-graph 17
+
+# plays the partials one after the other, in time with the song
+
+plugin name        "Setup partials steps"
+plugin id          "audio.skei.smie.setup.partials_steps"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials steps"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.tilt 3
+node partials_steps partials_steps 0 360
+show partials_steps
+set partials_steps.order 2
+set partials_steps.many 12
+set partials_steps.length 0.3
+node partials_ring partials_ring 0 610
+show partials_ring
+set partials_ring.ring 1
+node partials_sound partials_sound 0 860
+node envelope envelope 500 100
+node vca multiply 250 960
+node vca2 multiply 370 960
+node level gain 250 1060
+set level.gain 0.3
+node audio_out audio_out 290 1160
+node level2 gain 370 1060
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_steps.in
+wire partials_steps.out partials_ring.in
+wire partials_ring.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_steps.order "Order"
+knob partials_steps.beats "Beats"
+knob partials_steps.many "Many"
+knob partials_steps.depth "Depth"
+knob partials_steps.length "Length"
+knob partials_steps.soft "Soft"
+knob partials_steps.free "Free"

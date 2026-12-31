@@ -1,0 +1,31 @@
+smie-graph 17
+
+# dots in space that turn, and each of them is a tone
+
+plugin name        "Setup turning dots"
+plugin id          "audio.skei.smie.setup.turning_dots"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: turning dots"
+plugin type        generator
+
+node turning_dots turning_dots 0 0
+show turning_dots
+set turning_dots.blip 0.7
+node audio_out audio_out 30 360
+
+wire turning_dots.left_out audio_out.left
+wire turning_dots.right_out audio_out.right
+
+knob turning_dots.freq "Freq"
+knob turning_dots.octaves "Octaves"
+knob turning_dots.tune "Tune"
+knob turning_dots.shape "Shape"
+knob turning_dots.count "Count"
+knob turning_dots.speed "Speed"
+knob turning_dots.turn "Turn"
+knob turning_dots.tilt "Tilt"
+knob turning_dots.roll "Roll"
+knob turning_dots.blip "Blip"
+knob turning_dots.size "Size"
+knob turning_dots.wide "Wide"

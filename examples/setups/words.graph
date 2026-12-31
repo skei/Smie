@@ -1,0 +1,28 @@
+smie-graph 17
+
+# says words
+
+plugin name        "Setup words"
+plugin id          "audio.skei.smie.setup.words"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: words"
+plugin type        generator
+
+node last_note last_note 0 0
+node words words 0 100
+show words
+set words.melody 0.3
+node audio_out audio_out 0 450
+
+wire last_note.freq words.freq
+wire last_note.gate words.gate
+wire words.out audio_out.left
+
+knob words.word "Word"
+knob words.chain "Chain"
+knob words.speed "Speed"
+knob words.size "Size"
+knob words.melody "Melody"
+knob words.breath "Breath"
+knob words.hold "Hold"

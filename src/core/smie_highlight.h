@@ -120,7 +120,7 @@ private:
   // # is a comment
 
   SMIE_TextSpans simpleLine(const std::string& ALine) {
-    const char* words = " module version group in out signal param spectrum min max unit scale log linear smooth show face or voices meter uses link package file "
+    const char* words = " module version group in out signal param spectrum picture min max unit scale log linear smooth show face or voices meter uses link package file "
       "latency takes key_names tail size smie-graph plugin node set wire knob preset ";
     SMIE_TextSpans result;
     if (!ALine.empty() && (ALine[0] == '[')) return {{ 0, ALine.size(), SMIE_TEXT_SECTION }};

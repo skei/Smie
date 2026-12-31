@@ -1,0 +1,58 @@
+smie-graph 17
+
+# the sound falls apart: octaves play backwards or again while the rest goes on, and then they change places. click in the boxes, and drag the colors.
+# move wanders between the sound as it was, and the swapped one
+
+plugin name        "Smie Upside"
+plugin id          "audio.skei.smie.upside"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 0
+node split_left to_spectrum 0 90
+node split_right to_spectrum 220 90
+node pieces spectrum_pieces 0 210
+show pieces picture
+node places spectrum_swap 0 460
+show places picture
+node join_left from_spectrum 0 720
+node join_right from_spectrum 220 720
+node volume volume 0 830
+node out audio_out 0 940
+
+wire in.left split_left.in
+wire in.right split_right.in
+wire split_left.out pieces.left
+wire split_right.out pieces.right
+wire pieces.left_out places.left
+wire pieces.right_out places.right
+wire places.left_out join_left.in
+wire places.right_out join_right.in
+wire join_left.out volume.left
+wire join_right.out volume.right
+wire volume.left_out out.left
+wire volume.right_out out.right
+
+knob pieces.beats "Beats"
+knob pieces.steps "Steps"
+knob pieces.mix "Pieces"
+knob places.move "Move"
+knob places.balance "Balance"
+knob places.mix "Places"
+knob volume.level "Volume"
+
+front size 580 500
+front text "Smie Upside" 20 8 240 34 24
+front text "click for backwards, again and silent. drag the colors to swap them" 21 43 520 18 12
+front view pieces 20 68 540 170
+front view places 20 246 540 150
+front knob pieces.beats 20 418 80 50 number
+front knob pieces.steps 105 418 80 50 number
+front knob pieces.mix 195 404 70 90
+front knob places.move 270 404 70 90
+front knob places.balance 345 404 70 90
+front knob places.mix 420 404 70 90
+front knob volume.level 495 404 70 90

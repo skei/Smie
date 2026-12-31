@@ -1,0 +1,30 @@
+smie-graph 17
+
+# keeps notes in a scale
+
+plugin name        "Setup in key"
+plugin id          "audio.skei.smie.setup.in_key"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: in key"
+plugin type        generator
+
+node lfo lfo 0 0
+show lfo knobs
+set lfo.rate 0.3
+set lfo.depth 12
+node in_key in_key -30 150
+show in_key
+node triangle triangle -30 390
+node gain gain -30 490
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out -30 640
+
+wire lfo.out in_key.up
+wire in_key.out triangle.freq
+wire triangle.out gain.in
+wire gain.out audio_out.left
+
+knob in_key.root "Root"
+knob in_key.glide "Glide"

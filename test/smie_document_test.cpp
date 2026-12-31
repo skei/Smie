@@ -109,6 +109,43 @@ static void testFolders(const std::string& AHome, const std::string& AToolkit) {
   CHECK(!doc.is_error && (doc.library.size() == before + 1) && doc.library.find("mine"));
   CHECK(doc.library.find("gain")->file == user + "/mine/modules/gain.mod");
   CHECK(contains(doc.library.find("filter")->file,AHome));
+
+  // folders in the folder. a module can be moved while a graph uses it, and links that go in circles are read once
+
+  std::string mine = user + "/mine/modules";
+  std::filesystem::create_directories(mine + "/old/drums",ec);
+  std::filesystem::create_directories(mine + "/.off",ec);
+  std::filesystem::create_directories(user + "/elsewhere",ec);
+  SMIE_WriteFile(mine + "/.off/hidden.mod","module hidden\nout signal out\nsample:\n  out = 0.0f;\n");
+  SMIE_WriteFile(user + "/elsewhere/linked.mod","module linked\nuses halves\nout signal out\nsample:\n  out = half(1.0f);\n");
+  SMIE_WriteFile(mine + "/old/halves.h","static float half(float x) { return x * 0.5f; }\n");
+  std::filesystem::create_directory_symlink(user + "/elsewhere",mine + "/linked",ec);
+  std::filesystem::create_directory_symlink(mine,mine + "/old/circle",ec);
+  doc.newGraph();
+  doc.addNode("mine",0,0);
+  std::filesystem::rename(mine + "/mine.mod",mine + "/old/drums/mine.mod",ec);
+  doc.checkModules();
+  CHECK(!doc.is_error && (doc.library.size() == before + 2) && !doc.library.find("hidden"));
+  CHECK(doc.library.find("mine") && (doc.library.find("mine")->folder == "old/drums") && (doc.library.find("linked")->folder == "linked"));
+  CHECK((doc.graph.nodes.back().module == "mine") && doc.findModule(doc.graph.nodes.back()));
+  CHECK(doc.findModuleFile("mine.mod") == mine + "/old/drums/mine.mod");
+  CHECK((folders.findPlace("modules",mine + "/old/drums/mine.mod",true) == 0) && (folders.findPlace("modules",AHome + "/modules/a/b.mod",true) == 1) && (folders.findPlace("modules",user + "/x/y.mod",true) == -1));
+  doc.addNode("linked",100,0);
+  CHECK(!doc.is_error);
+  std::string half = mine + "/old/halves.h";
+  SMIE_WriteFile(half,"static float half(float x) { return x * 0.25f; }\n");
+  doc.moduleSaved(half);
+  CHECK(!doc.is_error && contains(doc.message,"1 module uses it"));
+  SMIE_WriteFile(mine + "/mine.mod","module mine\nin signal in\nout signal out\nsample:\n  out = -in;\n");     // two with one name: the first is used
+  doc.checkModules();
+  CHECK(doc.is_error && contains(doc.message,"/old/drums/mine.mod:1:") && contains(doc.message,"already defined in " + mine + "/mine.mod"));
+  CHECK(doc.library.find("mine")->folder.empty());
+  std::filesystem::remove_all(mine + "/old",ec);
+  std::filesystem::remove(mine + "/linked",ec);
+  doc.checkModules();
+  doc.newGraph();
+  CHECK(!doc.is_error && (doc.library.size() == before + 1));
+
   size_t num_graphs = doc.listGraphs().size();
   doc.graph.info.name = "Folder test";
   doc.save();
@@ -134,6 +171,60 @@ static void testFolders(const std::string& AHome, const std::string& AToolkit) {
   CHECK(std::filesystem::is_symlink(user + "/plugins/folder_test.clap",ec) && (std::filesystem::file_size(user + "/all/folder_test.clap",ec) > 1000));
   CHECK(std::filesystem::exists(AHome + "/out/folder_test/build.sh",ec));
   std::filesystem::remove_all(AHome + "/out",ec);
+}
+
+
+//----------
+
+// units: in units/, beside the modules, and in your own folders
+
+static void testUnits(const std::string& AHome) {
+  std::string user = getenv("HOME"), home = user + "/units_home", mine = user + "/units_mine";
+  std::error_code ec;
+  for (const char* name : { "/modules/old", "/units/more", "/configs" }) std::filesystem::create_directories(home + name,ec);
+  for (const char* name : { "/modules", "/units" }) std::filesystem::create_directories(mine + name,ec);
+  auto unit = [](const std::string& AFile, int ANumber) { SMIE_WriteFile(AFile,"#define NUMBER " + std::to_string(ANumber) + "\n"); };
+  auto load = [&](SMIE_Library* ALibrary, const std::string& ASettings) {
+    std::filesystem::create_directories(user + "/.config/smie",ec);
+    SMIE_WriteFile(user + "/.config/smie/settings.cfg",ASettings);
+    SMIE_Folders folders(home);
+    folders.readSettings();
+    std::filesystem::remove(user + "/.config/smie/settings.cfg",ec);
+    return ALibrary->loadPlaces(folders.getAll("modules"),folders.getAll("units"));
+  };
+  auto number = [](const SMIE_Library& ALibrary, const std::string& AName) { const SMIE_Shared* shared = ALibrary.findShared(AName); return shared ? shared->code[15] - '0' : 0; };
+
+  // the old place is fine too, and an old copy that is left there does no harm
+
+  unit(home + "/modules/a.h",1); unit(home + "/units/a.h",2);
+  unit(home + "/modules/old/b.h",1);
+  unit(home + "/units/more/c.h",2);
+  unit(home + "/modules/d.h",2); unit(home + "/units/d.h",2);
+  SMIE_Library library;
+  SMIE_Strings errors = load(&library,"");
+  CHECK((errors.size() == 1) && contains(errors[0],"modules/a.h") && contains(errors[0],"already in " + home + "/units/a.h, and that one is used"));
+  CHECK((number(library,"a") == 2) && (number(library,"b") == 1) && (number(library,"c") == 2) && (library.findShared("d")->file == home + "/units/d.h"));
+  std::filesystem::remove(home + "/modules/a.h",ec);
+
+  // your own replace them: beside your modules, and in a folder of their own if you have one
+
+  unit(mine + "/modules/a.h",3); unit(mine + "/units/c.h",4);
+  SMIE_Library beside, both, only;
+  CHECK(load(&beside,"[folders]\nmodules = ~/units_mine/modules\n").empty() && (number(beside,"a") == 3) && (number(beside,"b") == 1) && (number(beside,"c") == 2));
+  CHECK(load(&both,"[folders]\nmodules = ~/units_mine/modules\nunits = ~/units_mine/units\n").empty() && (number(both,"a") == 3) && (number(both,"c") == 4));
+  CHECK(load(&only,"[folders]\nunits = ~/units_mine/units\n").empty() && (number(only,"a") == 2) && (number(only,"c") == 4));
+
+  // where they are saved
+
+  SMIE_Folders folders(AHome);
+  CHECK((folders.get("units") == AHome + "/units") && (folders.findKind(AHome + "/units/fft.h") == "units") && (folders.findKind(AHome + "/modules/x.h") == "modules"));
+  CHECK((folders.findKind(AHome + "/modules/gain.mod") == "modules") && folders.findKind(AHome + "/units/x.mod").empty() && folders.findKind(user + "/x.h").empty());
+
+  // no units/ at all, as in a version before 0.1.1
+
+  std::filesystem::rename(home + "/units",home + "/other",ec);
+  SMIE_Library older;
+  CHECK(load(&older,"").empty() && (number(older,"d") == 2));
 }
 
 //----------
@@ -203,6 +294,7 @@ int main(int argc, char** argv) {
   testLoader(home);
   testThemes(home,argv[2]);
   testFolders(home,argv[2]);
+  testUnits(home);
 
   // a graph that something else has edited
 
@@ -368,7 +460,7 @@ int main(int argc, char** argv) {
 
   int num_pictures = 0;
   for (const std::string& name : doc.listGraphs()) {
-    if (name.compare(0,9,"examples/") != 0) continue;
+    if ((name.compare(0,9,"examples/") != 0) || SMIE_Document::isFromManual(name)) continue;
     doc.open(name);
     for (const SMIE_Node& node : SMIE_Graph(doc.graph).nodes) {
       if (!doc.hasMouse(node.name)) continue;
@@ -532,6 +624,8 @@ int main(int argc, char** argv) {
 
   SMIE_Strings names = doc.listGraphs();
   auto isListed = [&names](const char* AName) { return std::find(names.begin(),names.end(),AName) != names.end(); };
+  CHECK(isListed("examples/setups/gate") && isListed("examples/recipes/kick") && !SMIE_Document::isFromManual("examples/effects/gate") && SMIE_Document::isFromManual("examples/setups/gate"));
+  CHECK((doc.findSetup("gate") == "examples/setups/gate") && (doc.findSetup("nothing") == "") && (doc.findSetup("") == ""));
   CHECK(isListed("examples/effects/echo") && isListed("examples/instruments/pad") && isListed("examples/other/arp") && !isListed("examples/echo"));
   CHECK((doc.findGraph("examples/echo") == doc.findGraph("examples/effects/echo")) && doc.isIncluded(doc.findGraph("examples/echo")));
   std::string mine;
@@ -540,6 +634,26 @@ int main(int argc, char** argv) {
   SMIE_WriteFile(home + "/graphs/live/smie_echo.graph",mine);
   names = doc.listGraphs();
   CHECK(isListed("graphs/live/smie_echo"));
+
+  // folders in folders, and one that is turned off. an open graph that is moved is saved where it is now
+
+  std::filesystem::create_directories(home + "/graphs/live/old/drums");
+  std::filesystem::create_directories(home + "/graphs/.off");
+  SMIE_WriteFile(home + "/graphs/live/old/drums/deep.graph",mine);
+  SMIE_WriteFile(home + "/graphs/.off/hidden.graph",mine);
+  names = doc.listGraphs();
+  CHECK(isListed("graphs/live/old/drums/deep") && !isListed("graphs/.off/hidden"));
+  CHECK(doc.findGraph("graphs/deep") == doc.findGraph("graphs/live/old/drums/deep"));
+  doc.open("graphs/deep");
+  CHECK(!doc.is_error && doc.isOpenFile(home + "/graphs/live/old/drums/deep.graph"));
+  std::filesystem::rename(home + "/graphs/live/old/drums/deep.graph",home + "/graphs/live/old/deep.graph");
+  doc.setMoved(home + "/graphs/live/old/deep.graph");
+  doc.graph.info.description = "moved";
+  doc.save();
+  std::string moved;
+  SMIE_ReadFile(home + "/graphs/live/old/deep.graph",&moved);
+  CHECK(!doc.is_error && (moved.find("moved") != std::string::npos) && !std::filesystem::exists(home + "/graphs/live/old/drums/deep.graph"));
+  std::filesystem::remove(home + "/graphs/live/old/deep.graph");
   doc.open("graphs/live/smie_echo");
   doc.graph.info.description = "changed here";
   doc.save();
@@ -604,7 +718,7 @@ int main(int argc, char** argv) {
 
   // functions that several modules use: all of them are tried
 
-  std::string tools = home + "/modules/tools.h";
+  std::string tools = home + "/units/tools.h";
   SMIE_WriteFile(tools,"static float half(float x) { return x * 0.5f; }\n");
   doc.moduleSaved(tools);
   CHECK(!doc.is_error && contains(doc.message,"write 'uses tools'"));
@@ -653,6 +767,213 @@ int main(int argc, char** argv) {
   CHECK(doc.param_nodes.count("scale1") && (doc.param_nodes.size() == 1));
   float comes_in = 0.0f;
   CHECK(!doc.getShown("f","resonance",&comes_in));
+
+  // a module dropped on something
+
+  {
+    std::string box_file = home + "/containers/two_saws.graph";
+    std::filesystem::create_directories(home + "/containers");
+    SMIE_WriteFile(box_file,"smie-graph 2\nnode two_saws container 0 0\npin two_saws in param freq = 110 min 20 max 10000\npin two_saws in signal fm\npin two_saws out signal out\n"
+      "node saw1 saw 0 80 two_saws\nnode saw2 saw 140 80 two_saws\nnode both mix 40 160 two_saws\nwire two_saws.freq saw1.freq\nwire two_saws.freq saw2.freq\nwire two_saws.fm saw1.fm\n"
+      "wire saw1.out both.a\nwire saw2.out both.b\nwire both.out two_saws.out\n");
+    SMIE_Document d(home,argv[2]);
+    auto nothing = [](const std::string&) {};
+    auto wire = [&](const char* a, const char* b, const char* c, const char* e) {
+      const SMIE_Wire* w = d.graph.findInputWire(c,e);
+      return w && (w->from_node == a) && (w->from_pin == b);
+    };
+    auto on = [](const char* node) { SMIE_DropPlace p; p.type = SMIE_DROP_MODULE; p.node = node; return p; };
+    auto onWire = [](const char* a, const char* b, const char* c, const char* e) { SMIE_DropPlace p; p.type = SMIE_DROP_WIRE; p.wire = { a, b, c, e }; return p; };
+    auto onPin = [](const char* node, const char* pin, bool in) { SMIE_DropPlace p; p.type = SMIE_DROP_PIN; p.node = node; p.pin = pin; p.is_input = in; return p; };
+    std::string text = "smie-graph 1\nplugin name Drop\nplugin id a.b\nnode saw1 saw 0 0\nnode lfo1 lfo 100 0\nnode bass filter 0 100\nnode out audio_out 0 200\n"
+      "wire saw1.out bass.in\nwire lfo1.out bass.mod\nwire bass.low out.left\nwire bass.low out.right\nset saw1.freq 200\nset bass.cutoff 900\nset bass.resonance 0.3\n"
+      "knob saw1.freq \"Freq\"\nknob bass.cutoff \"Cutoff\"\nknob bass.resonance \"Res\"\n";
+    CHECK(d.graph.parse("drop",text) == "");
+    d.changed();
+    std::string before = d.graph.toText();
+
+    // instead of another one
+
+    SMIE_DropResult r = d.tryDrop(SMIE_Document::DROP_MODULE,"pulse",on("saw1"));
+    CHECK((r.error == "") && r.lost.empty() && (d.graph.toText() == before) && d.selection.empty());
+    d.drop(SMIE_Document::DROP_MODULE,"pulse",on("saw1"),nothing);
+    CHECK((d.graph.findNode("saw1") < 0) && wire("pulse1","out","bass","in") && (d.getSelected() == "pulse1") && contains(d.graph.toText(),"set pulse1.freq 200\n"));
+    CHECK((d.graph.knobs.size() == 3) && (d.graph.knobs[0].node == "pulse1") && (d.graph.knobs[0].title == "Freq"));
+    d.undo();
+    CHECK(d.graph.toText() == before);
+    r = d.drop(SMIE_Document::DROP_MODULE,"gain",on("bass"),nothing);          // the name was chosen by somebody, so it stays
+    int bass = d.graph.findNode("bass");
+    CHECK((bass >= 0) && (d.graph.nodes[bass].module == "gain") && wire("saw1","out","bass","in") && wire("bass","out","out","left") && wire("bass","out","out","right"));
+    CHECK((r.lost == SMIE_Strings({ "mod", "knob Cutoff", "knob Res" })) && (d.graph.knobs.size() == 1) && contains(d.message,"no place for mod"));
+    d.undo();
+    d.drop(SMIE_Document::DROP_MODULE,"echoes",on("bass"),nothing);            // two outputs
+    CHECK(wire("saw1","out","bass","left") && wire("bass","left_out","out","left") && wire("bass","right_out","out","right"));
+    d.undo();
+    d.drop(SMIE_Document::DROP_MODULE,"envelope",on("saw1"),nothing);
+    CHECK(wire("envelope1","out","bass","in"));
+    d.undo();
+    d.drop(SMIE_Document::DROP_CONTAINER,"two_saws",on("saw1"),nothing);
+    CHECK((d.graph.findNode("saw1") < 0) && d.isContainer(d.getSelected()) && d.graph.findInputWire("bass","in") && (d.graph.findInputWire("bass","in")->from_node == d.getSelected()) && d.graph.check(d.library).empty());
+    d.drop(SMIE_Document::DROP_MODULE,"sine",on(d.getSelected().c_str()),nothing);      // and what was inside is gone too
+    CHECK((d.graph.nodes.size() == 4) && d.graph.findInputWire("bass","in") && d.graph.check(d.library).empty());
+    d.undo();
+    d.undo();
+    CHECK(d.graph.toText() == before);
+
+    // on a wire
+
+    r = d.drop(SMIE_Document::DROP_MODULE,"drive",onWire("saw1","out","bass","in"),nothing);
+    CHECK(r.between && wire("saw1","out","drive1","in") && wire("drive1","out","bass","in"));
+    d.undo();
+    d.drop(SMIE_Document::DROP_MODULE,"drive",onWire("bass","low","out","left"),nothing);          // both sides, because it is the same sound
+    CHECK(wire("bass","low","drive1","in") && wire("drive1","out","out","left") && wire("drive1","out","out","right"));
+    d.undo();
+    d.drop(SMIE_Document::DROP_MODULE,"echoes",onWire("bass","low","out","right"),nothing);
+    CHECK(wire("echoes1","left_out","out","left") && wire("echoes1","right_out","out","right"));
+    d.drop(SMIE_Document::DROP_MODULE,"width",onWire("echoes1","right_out","out","right"),nothing);
+    CHECK(wire("echoes1","left_out","width1","left") && wire("echoes1","right_out","width1","right") && wire("width1","left_out","out","left") && wire("width1","right_out","out","right"));
+    std::string stereo = d.graph.toText();
+    d.drop(SMIE_Document::DROP_MODULE,"drive",onWire("width1","right_out","out","right"),nothing);  // only one side
+    CHECK(wire("width1","left_out","out","left") && wire("drive1","out","out","right"));
+    d.undo();
+    CHECK(d.graph.toText() == stereo);
+    r = d.drop(SMIE_Document::DROP_MODULE,"noise",onWire("saw1","out","bass","in"),nothing);        // nothing goes into it
+    CHECK((r.error != "") && d.is_error && (d.graph.toText() == stereo));
+    d.undo();
+    d.undo();
+    CHECK(d.graph.toText() == before);
+    d.addNode("gain",300,300);                                                 // one that is there already
+    std::string added = d.graph.toText();
+    d.drop(SMIE_Document::DROP_NODE,"gain1",onWire("saw1","out","bass","in"),nothing);
+    CHECK(wire("saw1","out","gain1","in") && wire("gain1","out","bass","in") && (d.graph.nodes.size() == 5));
+    d.undo();
+    CHECK(d.graph.toText() == added);
+    d.undo();
+
+    // on a pin
+
+    d.drop(SMIE_Document::DROP_MODULE,"drive",onPin("saw1","out",false),nothing);
+    CHECK(wire("saw1","out","drive1","in") && wire("saw1","out","bass","in"));
+    d.undo();
+    r = d.drop(SMIE_Document::DROP_MODULE,"knob",onPin("bass","cutoff",true),nothing);
+    CHECK((r.error != "") && contains(r.error,"knob on the plugin") && (d.graph.toText() == before));
+    d.drop(SMIE_Document::DROP_MODULE,"knob",onPin("lfo1","rate",true),nothing);
+    CHECK(wire("knob1","out","lfo1","rate") && contains(d.graph.toText(),"set knob1.high "));
+    d.undo();
+    r = d.drop(SMIE_Document::DROP_MODULE,"drive",onPin("bass","in",true),nothing);        // it has a wire, and keeps it
+    CHECK(r.between && wire("saw1","out","drive1","in"));
+    d.undo();
+    r = d.drop(SMIE_Document::DROP_MODULE,"noise",onPin("bass","in",true),nothing);        // but this one has no input
+    CHECK(!r.between && wire("noise1","out","bass","in"));
+    d.undo();
+    d.removeSelected();
+    d.selection = { "bass" };
+    d.removeSelected();
+    d.drop(SMIE_Document::DROP_MODULE,"echoes",onPin("out","left",true),nothing);
+    CHECK(wire("echoes1","left_out","out","left") && wire("echoes1","right_out","out","right"));
+
+    // every module on every kind of place: it can always be used after that, or nothing has changed
+
+    CHECK(d.graph.parse("drop",text) == "");
+    d.changed();
+    before = d.graph.toText();
+    int bad = 0;
+    for (const auto& module : d.library.getModules()) {
+      for (const SMIE_DropPlace& place : { on("saw1"), on("bass"), on("lfo1"), on("out"), onWire("saw1","out","bass","in"), onWire("bass","low","out","left"), onPin("bass","mod",true), onPin("out","right",true), onPin("saw1","out",false) }) {
+        SMIE_Graph after;
+        r = d.tryDrop(SMIE_Document::DROP_MODULE,module.first,place,&after);
+        if (!r.error.empty()) continue;
+        for (const std::string& error : after.check(d.library)) { if (contains(error,"audio_out") || contains(error,"no sound")) continue; bad++; printf("%s: %s\n",module.first.c_str(),error.c_str()); }
+      }
+    }
+    CHECK((bad == 0) && (d.graph.toText() == before));
+
+    // in and out are only what they are called from the start, so the name doesn't stay
+
+    CHECK(d.graph.parse("drop","smie-graph 1\nplugin name Drop\nplugin id a.b\nnode in audio_in 0 0\nnode out audio_out 0 100\nwire in.left out.left\nwire in.right out.right\n") == "");
+    d.changed();
+    d.drop(SMIE_Document::DROP_MODULE,"saw",on("in"),nothing);
+    CHECK((d.graph.findNode("in") < 0) && wire("saw1","out","out","left") && wire("saw1","out","out","right"));
+
+    // small modules. what is below comes closer, and goes back to exactly where it was
+
+    CHECK(d.graph.parse("drop",text + "node side gain 300 40\nnode deep gain 300 500\n") == "");
+    d.changed();
+    std::string large = d.graph.toText();
+    std::map<std::string,float> heights = { { "saw1", 88.0f }, { "lfo1", 60.0f }, { "bass", 88.0f }, { "out", 36.0f }, { "side", 300.0f }, { "deep", 88.0f } };
+    d.selectAll();
+    d.toggleSmall(heights);
+    float out_y = d.graph.nodes[d.graph.findNode("out")].ypos;
+    CHECK((out_y < 200.0f) && (out_y >= 100.0f) && contains(d.graph.toText(),"smie-graph 19\n") && contains(d.graph.toText(),"show bass small\n"));
+    SMIE_Graph again;
+    CHECK((again.parse("again",d.graph.toText()) == "") && (again.toText() == d.graph.toText()));
+    d.toggleSmall(heights);
+    CHECK(d.graph.toText() == large);
+    d.selection = { "saw1", "deep" };                                          // the others are still in the way
+    d.toggleSmall(heights);
+    d.toggleSmall(heights);
+    CHECK(d.graph.toText() == large);
+    d.selection = { "bass", "side" };
+    d.toggleSmall(heights);
+    d.drop(SMIE_Document::DROP_MODULE,"drive",on("side"),nothing);
+    CHECK(d.graph.nodes[d.graph.findNode("side")].is_small && (d.graph.nodes[d.graph.findNode("side")].module == "drive"));
+
+    // a wire that is let go on a small module
+
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"deep",{ "saw1", "out", "", "" }) == "in");
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"bass",{ "saw1", "out", "", "" }) == "in");             // everything is used
+    d.disconnect("bass","mod");
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"bass",{ "lfo1", "out", "", "" }) == "mod");            // so the sound isn't lost
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"bass",{ "", "", "deep", "in" }) == "low");
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"out",{ "saw1", "out", "", "" }) != "");
+    CHECK(SMIE_Drop::findPin(d.graph,d.library,"saw1",{ "saw1", "out", "", "" }) == "");
+
+    // a module that didn't have a picture before: older graphs show only the knobs
+
+    {
+      SMIE_Document& e = d;
+      CHECK(e.graph.parse("old","smie-graph 2\nnode a envelope 0 0\nshow a\nnode b drum_grid 0 0\nshow b\n") == "");
+      CHECK(!e.showsPicture(e.graph.nodes[0]) && e.showsPicture(e.graph.nodes[1]));
+      auto countViews = [&]() { int n = 0; for (const SMIE_FrontItem& item : SMIE_FrontLayout::get(e.graph,e.library).items) if (item.kind == SMIE_FRONT_VIEW) n++; return n; };
+      CHECK(countViews() == 1);                                    // and the front, that is made by itself, looks as before
+      e.selection = { "a", "b" };
+      e.togglePicture();
+      CHECK(e.showsPicture(e.graph.nodes[0]) && contains(e.graph.toText(),"show a knobs\nshow a picture\n") && contains(e.graph.toText(),"show b\n"));
+      CHECK(countViews() == 2);
+      SMIE_Graph again;
+      CHECK((again.parse("again",e.graph.toText()) == "") && e.showsPicture(again.nodes[0]) && again.nodes[0].show);
+      e.selection = { "a" };
+      e.togglePicture();
+      CHECK(!e.showsPicture(e.graph.nodes[0]) && contains(e.graph.toText(),"show a knobs\n") && !contains(e.graph.toText(),"show a picture"));
+      e.addNode("contour",300,0);
+      CHECK(e.showsPicture(e.graph.nodes.back()));
+    }
+
+    // every module has an icon, and it can be drawn
+
+    for (const auto& icon : SMIE_GetIconTexts()) { SMIE_Icon parts; CHECK(SMIE_ParseIcon(icon.text,&parts) == ""); }
+    for (const auto& module : d.library.getModules()) if (module.first != "fresh" && &module.second.getIcon() == &SMIE_GetUsualIcon("unknown","")) { CHECK(false); printf("no icon: %s\n",module.first.c_str()); }
+    SMIE_Module own, other;
+    CHECK((own.parse("own.mod","module own\nicon m 3 3 21 21 c 12 12 5\nout signal out\nsample:\n  out = 0;\n") == "") && (own.getIcon().size() == 2));
+    CHECK((other.parse("own.mod","module own\nicon saw\nout signal out\nsample:\n  out = 0;\n") == "") && (other.getIcon().size() == 1));
+    CHECK(own.parse("own.mod","module own\nicon m 3 3 30 21\nout signal out\nsample:\n  out = 0;\n") != "");
+    CHECK(own.parse("own.mod","module own\nicon horse\nout signal out\nsample:\n  out = 0;\n") != "");
+
+    CHECK(d.graph.parse("drop",text) == "");
+    d.changed();
+
+    // inside a container, on the pins it has on the outside
+
+    d.addContainer("two_saws",0,300);
+    std::string box = d.getSelected();
+    d.openContainer(box);
+    d.drop(SMIE_Document::DROP_MODULE,"drive",onPin(box.c_str(),"out",true),nothing);
+    std::string inner = d.getSelected();
+    CHECK(wire(inner.c_str(),"out",box.c_str(),"out") && d.graph.findInputWire(inner,"in") && (d.graph.nodes[d.graph.findNode(inner)].parent == box) && d.graph.check(d.library).empty());
+    d.drop(SMIE_Document::DROP_MODULE,"drive",onPin(box.c_str(),"fm",false),nothing);
+    CHECK(wire(box.c_str(),"fm",d.getSelected().c_str(),"in") && !d.is_error);
+    std::filesystem::remove(box_file);
+  }
 
   // another latency: only saved when it isn't the usual one
 

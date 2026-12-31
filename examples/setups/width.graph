@@ -1,0 +1,23 @@
+smie-graph 17
+
+# makes the sound wider, or narrower
+
+plugin name        "Setup width"
+plugin id          "audio.skei.smie.setup.width"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: width"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node width width 0 80
+show width knobs
+set width.width 1.5
+node audio_out audio_out 30 230
+
+wire audio_in.left width.left
+wire audio_in.right width.right
+wire width.left_out audio_out.left
+wire width.right_out audio_out.right
+
+knob width.width "Width"

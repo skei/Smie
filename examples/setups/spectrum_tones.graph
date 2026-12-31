@@ -1,0 +1,28 @@
+smie-graph 17
+
+# takes the tones and the noise in a sound apart
+
+plugin name        "Setup spectrum tones"
+plugin id          "audio.skei.smie.setup.spectrum_tones"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum tones"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_tones spectrum_tones 10 180
+show spectrum_tones knobs
+node one from_spectrum 20 330
+node two from_spectrum 140 330
+node audio_out audio_out 60 430
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_tones.in
+wire spectrum_tones.tones one.in
+wire spectrum_tones.rest two.in
+wire one.out audio_out.left
+wire two.out audio_out.right
+
+knob spectrum_tones.strict "Strict"
+knob spectrum_tones.slow "Slow"

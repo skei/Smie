@@ -39,7 +39,8 @@ public:
   : SAT_VisualWidget(SAT_Rect(0,0,0,0)) {
     MFrontWidth = AWidth;
     MFrontHeight = AHeight;
-    MItems = AItems;
+    MAllItems = AItems;
+    findSeen();
     Options.wantHoverEvents = true;
     Options.autoCursor = false;
     Layout.flags = SAT_WIDGET_LAYOUT_ANCHOR_TOP_LEFT | SAT_WIDGET_LAYOUT_STRETCH_ALL;
@@ -60,7 +61,7 @@ public: // for the one that uses it: what the right button does
   virtual std::string getFileTitle(int AFile) { return ""; }                          // what it is for
   virtual std::string getFilePath(int AFile) { return ""; }                           // empty: the one that is built in
   virtual std::string getFileError(int AFile) { return ""; }                          // when it can't be read, and what is built in is used
-  virtual std::string getFileEndings() { return ""; }                                 // ".wav .flac"
+  virtual std::string getFileEndings(int AFile) { return ""; }                        // ".wav .flac"
   virtual std::string chooseFile(int AFile, const std::string& APath) { return ""; }  // returns what is wrong, or an empty text
 
 //------------------------------
@@ -204,7 +205,7 @@ private:
       const SMIE_FrontItem& item = MItems[i];
       if (!isOver(item)) continue;
       std::vector<int> files = getFiles(item);
-      if (!files.empty()) { MFileBox.open(getFileEndings(),files,getFilePath(files[0])); MFileBox.error = getFileError(files[0]); return; }
+      if (!files.empty()) { MFileBox.open(getFileEndings(files[0]),files,getFilePath(files[0])); MFileBox.error = getFileError(files[0]); return; }
       if ((item.kind != SMIE_FRONT_KNOB) || (item.knob < 0) || !MWindow) continue;
       MValueBox.open(MWindow,item.knob,getTyped(item.knob));
       do_Widget_key_capture(this);
@@ -218,6 +219,7 @@ private:
     if (line == SMIE_FileBox::OUTSIDE) MFileBox.close();
     if (line == SMIE_FileBox::NEXT) {
       MFileBox.which = (MFileBox.which + 1) % MFileBox.choices.size();
+      MFileBox.setEndings(getFileEndings(MFileBox.getFile()));
       MFileBox.show(getFilePath(MFileBox.getFile()));
       MFileBox.error = getFileError(MFileBox.getFile());
     }
@@ -256,7 +258,7 @@ private:
     fillPart(rect.x,rect.y,rect.w,rect.h,ATheme.colors[SMIE_THEME_BACK],4.0);
     framePart(rect.x,rect.y,rect.w,rect.h,ATheme.line,4.0);
     double x = rect.x + 10.0, y = rect.y + 4.0, width = rect.w - 20.0;
-    std::string title = getFileTitle(MFileBox.getFile()) + ": " + (now.empty() ? "the sound that is built in" : getNameOnly(now));
+    std::string title = getFileTitle(MFileBox.getFile()) + ": " + (now.empty() ? "the one that is built in" : getNameOnly(now));
     if (MFileBox.choices.size() > 1) title += "  (click for the next)";
     drawLabel(x,y,width,line,title,12.0,(over == SMIE_FileBox::NEXT) ? accent : bright,-1);
     drawLabel(x,y + line,width,line,MFileBox.error.empty() ? MFileBox.getFolder() : MFileBox.error,11.0,MFileBox.error.empty() ? dim : accent,-1);
@@ -277,7 +279,7 @@ private:
       fillPart(rect.x + rect.w - 6.0,y + room * first / count,3.0,room * visible / count,ATheme.line,1.5);
     }
     if (over == SMIE_FileBox::ORIGINAL) fillPart(rect.x + 3.0,y + visible * line,rect.w - 6.0,line,ATheme.dial,3.0);
-    drawLabel(x,y + visible * line,width,line,"Back to the sound that is built in",12.0,now.empty() ? accent : dim,-1);
+    drawLabel(x,y + visible * line,width,line,"Back to the one that is built in",12.0,now.empty() ? accent : dim,-1);
   }
 
   //----------

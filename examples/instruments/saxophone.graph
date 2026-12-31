@@ -62,7 +62,7 @@ node both add 100 900
 node all voices 200 1000
 node room reverb 200 1100
 node volume volume 200 1220
-set volume.level -12
+set volume.level -14
 node out audio_out 200 1340
 
 wire keys.gate breath.gate

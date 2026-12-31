@@ -1,4 +1,6 @@
-Things to drag in a picture: a pad with two directions, a path through points, a curve you draw and bend, and a bar with two ends. There is no sound in it. For each there is one function that draws, one that says what the mouse is over, and one for the mouse, and they are used by `xy_pad`, `range`, `bend` and `curve_points`.
+Things to drag in a picture: a pad with two directions, a path through points, a curve you draw and bend, a bar with two ends, a row of numbers to choose from, squares to paint, bars to draw across, piano keys to click on, and an envelope with corners and lines to drag. There is no sound in it. For each there is one function that draws, one that says what the mouse is over, and one for the mouse, and they are used by `xy_pad`, `range`, `bend`, `curve_points`, `time_curve`, `bars`, `overtones`, `in_key`, `matrix`, `life`, `drum_grid`, `sequencer`, `envelope` and `bent_envelope`.
+
+They can have pictures of your own too: `widget_back` for what is behind, `widget_dot` for what you drag, and `widget_film` for a film strip. See *Your own pictures in a widget* in `docs/modules.md`.
 
 So making your own effect with its own face is no longer the difficult part. A longer example, a tremolo where you draw the shape, is in [[Widgets for your own modules]]. Here is the shortest one, a pad that moves a filter:
 

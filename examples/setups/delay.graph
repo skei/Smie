@@ -1,0 +1,28 @@
+smie-graph 17
+
+# up to 1 second (less at sample rates above 65 kHz)
+
+plugin name        "Setup delay"
+plugin id          "audio.skei.smie.setup.delay"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: delay"
+plugin type        effect
+
+node audio_in audio_in 120 150
+node mix mix 60 300
+node delay delay 0 0
+show delay knobs
+set delay.time 0.3
+node gain gain 0 150
+show gain knobs
+set gain.gain 0.5
+node audio_out audio_out 60 400
+
+wire audio_in.left mix.a
+wire delay.out gain.in
+wire gain.out mix.b
+wire mix.out delay.in
+wire mix.out audio_out.left
+
+knob delay.time "Time"

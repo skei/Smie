@@ -1,0 +1,26 @@
+smie-graph 17
+
+# a robot
+
+plugin name        "Setup spectrum robot"
+plugin id          "audio.skei.smie.setup.spectrum_robot"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: spectrum robot"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node to_spectrum to_spectrum 10 80
+node spectrum_robot spectrum_robot 70 180
+show spectrum_robot knobs
+node from_spectrum from_spectrum 70 330
+node audio_out audio_out 70 430
+node last_note last_note 150 80
+
+wire audio_in.left to_spectrum.in
+wire to_spectrum.out spectrum_robot.in
+wire spectrum_robot.out from_spectrum.in
+wire from_spectrum.out audio_out.left
+wire last_note.freq spectrum_robot.freq
+
+knob spectrum_robot.mix "Mix"

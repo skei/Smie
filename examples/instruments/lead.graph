@@ -62,7 +62,7 @@ node volume gain 200 640
 show volume
 node level meter 200 760
 show level
-set volume.gain 0.3
+set volume.gain 0.22
 node out audio_out 200 850
 
 wire keys.freq expression.freq

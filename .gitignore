@@ -10,6 +10,10 @@ build/*.o
 build/*.zip
 build/*.tar.xz
 
+# your own modules and units, if you don't want them on github
+/modules/own/
+/units/own/
+
 # your own graphs, and the code for exported plugins
 /graphs/
 /export/

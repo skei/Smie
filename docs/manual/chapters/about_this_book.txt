@@ -17,10 +17,10 @@ Nobody needs to read all of it. This is where to begin:
 
 **Finding things.** The contents are on the next pages, and the index is at the very end. In a PDF reader, all page numbers, module names and headings can be clicked, and the list at the side has every chapter and module. Ctrl+F finds words: the names of modules, pins, config words and shortcuts are written just as they are in Smie.
 
-**The pictures of modules** are small graphs that work. They are in the folder `docs/manual/setups/`, with the same names as the modules, so you can open them in Smie (Ctrl+Shift+O), play them, and change them. They are in light colors here, because it is better on paper. Smie is dark until you say something else.
+**The pictures of modules** are small graphs that work. They are in the folder `examples/setups/`, with the same names as the modules, so you can open them in Smie, play them, and change them. The right button on a module in the graph or in the list has *Open its setup*. They are in light colors here, because it is better on paper. Smie is dark until you say something else.
 
 **In the text**, `this` is something you write or read just like that: a file, a pin, a command. *This* is something you see in the window. <kbd>Ctrl+S</kbd> is a key. When a path begins with `~`, that is your home folder. When it begins with nothing, like `modules/gain.mod`, it is in the Smie folder.
 
-**The colors of the pins** are the same as in Smie: <span class="pin signal">signal</span> is sound, and other things that move fast. <span class="pin param">param</span> is a value, like a knob. <span class="pin spectrum">spectrum</span> is a list of frequencies.
+**The colors of the pins** are the same as in Smie: <span class="pin signal">signal</span> is sound, and other things that move fast. <span class="pin param">param</span> is a value, like a knob. <span class="pin spectrum">spectrum</span> is a list of frequencies. <span class="pin picture">picture</span>, <span class="pin values">values</span>, <span class="pin partials">partials</span> and <span class="pin wavelets">wavelets</span> have colors of their own too, see [[Pictures]], [[Values]] and [[Partials]].
 
 **It is made from the source.** The tables of pins, the source code, the lists of examples, actions and units are read from Smie's own files when the book is made, so they are what this version does. If you find something that is wrong, or that you had to search for, please tell us, at <https://github.com/skei/Smie/issues>.

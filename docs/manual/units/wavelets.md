@@ -22,3 +22,5 @@ sample:
       wavelets_finish(&s.sound);
     }
 ```
+
+It also has a wire of its own, for the modules that are called `wavelets_`. In them each module does one thing, as with a spectrum.

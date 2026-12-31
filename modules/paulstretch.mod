@@ -48,7 +48,7 @@ sample:
       if (what == clouds_fill) {
         for (int i=s.c.from; i<s.c.until; i++) {
           double at = s.from + s.step * i;
-          if (loop >= 0.5f) { at = fmod(at,length); if (at < 0.0) at += length; }
+          if ((loop >= 0.5f) && ((at < 0.0) || (at >= length))) { at = fmod(at,length); if (at < 0.0) at += length; }
           int a = (int)at;
           float x = (float)(at - a), l = 0.0f, r = 0.0f;
           if ((at >= 0.0) && (a < length)) {

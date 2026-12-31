@@ -51,7 +51,7 @@ set drum.ring 2.5
 node all voices 200 660
 node room reverb 200 760
 node volume volume 200 860
-set volume.level -6
+set volume.level -3
 node out audio_out 200 980
 
 wire keys.gate drum.gate

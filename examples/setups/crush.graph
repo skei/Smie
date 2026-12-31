@@ -1,0 +1,23 @@
+smie-graph 17
+
+# makes the sound rough and digital, with fewer steps up and down (bits), and in time (rate)
+
+plugin name        "Setup crush"
+plugin id          "audio.skei.smie.setup.crush"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: crush"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node crush crush 10 80
+show crush knobs
+set crush.bits 5
+set crush.rate 6000
+node audio_out audio_out 10 230
+
+wire audio_in.left crush.in
+wire crush.out audio_out.left
+
+knob crush.bits "Bits"
+knob crush.rate "Rate"

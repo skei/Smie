@@ -1,0 +1,31 @@
+smie-graph 17
+
+# a picture of your own on a wire
+
+plugin name        "Setup picture file"
+plugin id          "audio.skei.smie.setup.picture_file"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: picture file"
+plugin type        generator
+
+node picture_file picture_file 0 0
+show picture_file
+file picture_file image "coast.png"
+set picture_file.spin 0.05
+node picture_tones picture_tones -480 330
+show picture_tones
+set picture_tones.clean 0.4
+node audio_out audio_out -450 670
+
+wire picture_file.out picture_tones.look
+wire picture_tones.left_out audio_out.left
+wire picture_tones.right_out audio_out.right
+
+knob picture_file.x "X"
+knob picture_file.y "Y"
+knob picture_file.turn "Turn"
+knob picture_file.zoom "Zoom"
+knob picture_file.slide_x "Slide x"
+knob picture_file.slide_y "Slide y"
+knob picture_file.spin "Spin"

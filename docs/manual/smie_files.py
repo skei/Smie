@@ -72,7 +72,8 @@ def load_module(path):
 
 def load_modules():
     result = {}
-    for path in sorted(glob.glob(os.path.join(HOME, "modules", "*.mod"))):
+    for path in sorted(glob.glob(os.path.join(HOME, "modules", "**", "*.mod"), recursive=True)):
+        if "/modules/own/" in path.replace(os.sep, "/"): continue
         m = load_module(path)
         result[m.name] = m
     return result

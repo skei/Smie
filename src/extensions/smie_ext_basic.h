@@ -18,6 +18,8 @@ public:
   : SMIE_BrowserPanel(AApp) {
   }
 
+  std::set<std::string>* getClosed() override { return &MApp->closed_folders; }
+
   void readItems(SMIE_BrowserItems* AItems) override {
     SMIE_Strings graphs = MApp->listGraphs();
     int open = MDocument->findOpen(graphs);
@@ -28,6 +30,7 @@ public:
       item.text  = MDocument->getGraphInfo(path).about;
       item.is_open = (open >= 0) && (graphs[open] == path);
       if (path.compare(0,7,"graphs/") == 0) item.own = MDocument->getFolders().find("graphs",path.substr(7) + ".graph");
+      if (!item.own.empty()) item.place = "graphs";
       item.use   = [this,path]() { MDocument->open(path); };
       AItems->push_back(item);
     }

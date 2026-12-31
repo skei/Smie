@@ -18,6 +18,7 @@ What you export has a window of its own, and needs nothing from Smie. These are 
 New here? [docs/guide.md](docs/guide.md) is a short guide: a first sound, a first module and a first plugin.
 [docs/module-list.md](docs/module-list.md) has all the modules, and what they do.
 What it can't do, and why, is in [docs/caveats.md](docs/caveats.md), and how to build it in [BUILD.md](BUILD.md).
+[CHANGES.md](CHANGES.md) says what is new.
 
 ## Install
 
@@ -74,6 +75,7 @@ Your own modules and graphs are saved in the same folder, and exported plugins g
 
     [folders]
     modules    = ~/smie/modules
+    units      = ~/smie/units          # beside your modules, if this isn't here
     containers = ~/smie/containers
     sounds     = ~/smie/sounds
     pictures   = ~/smie/pictures
@@ -90,6 +92,10 @@ Your own modules and graphs are saved in the same folder, and exported plugins g
     [libraries]
     folder     = ~/libs/something      # for modules that use libraries in unusual places
 
+**Folders with modules.** You can make folders in a folder with modules, and folders in those, and move modules between them while Smie runs. A graph only knows the name of a module, so it doesn't matter where it is.
+Each folder is a group of its own in the list of modules, and a folder in a folder is a group in that group. *Move to*, in the menu of the right button on a module of yours, moves it for you. `graphs/` works the same way, in the list of files. A link to a folder somewhere else works too. To turn a folder off, put a dot in front of its name. If two modules have the same name, Smie says so, and uses the one that isn't in a folder, or else the first.
+`modules/own/` and `units/own/` in the Smie folder are left out of git and of the zip, so what you put there is only yours.
+
 The modules that come with Smie are still there. If you change one of them, your version is saved in your folder, and used instead.
 The file is read when Smie starts, or when the plugin is added in the DAW.
 
@@ -100,10 +106,12 @@ The file is read when Smie starts, or when the plugin is added in the DAW.
 | connect | drag from pin to pin. Orange is sound, blue is values |
 | make a loop | connect it as any other wire. A menu offers to put a short delay in it, because something in the loop has to wait |
 | connect something new | drag from a pin, and drop it on nothing. You get a list of modules that fit. A knob gets the range of the value it is for |
+| put a module in the middle of something | drag it from the list to a **wire**, and it goes in between. On a **pin**, it is connected to it. On another **module**, it takes its place, with the wires, values and knobs that fit. What will happen is lit up before you let go, and undo takes it back. A module that is in the graph already can be moved to a wire too, if it has no wires yet |
 | move or remove a wire | drag it away from the input. Drop it on nothing to remove it |
 | select several | drag a box on the background, or shift-click. Ctrl+A is all |
 | cut, copy, paste, duplicate | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D. Also between two Smies. It is ordinary text, so it can be sent to others too |
 | remove | Delete or Backspace. The menu on the right mouse button has it too |
+| make modules small | L makes the selected modules as small as icons, and large again. What is below comes closer. Ctrl+A first for the whole graph. Rest the mouse on an icon, and it opens as long as the mouse is there |
 | scroll | drag with the right or middle button |
 | reach something far away | drag the wire, the modules or the box to the edge of the graph, or past it. It scrolls, faster further out. The wheel zooms while you drag too |
 | zoom | the wheel. There are scroll bars when something is outside. F, or double-click the background, shows everything |
@@ -119,7 +127,7 @@ The menus show the rest of the shortcuts. To change them, open *Shortcuts* from 
 - **Numbers** can be dragged up and down, and with Shift slowly. Double-click to type one. Some only have whole numbers, or names like *up* and *down*. You can choose that for a knob too: right-click it in the panel *Knobs*, and *The values are*. *Size in this panel* is in the same menu.
 - **A range for a knob:** if it is too sensitive, right-click it in the panel *Knobs*, choose *From and to*, and type for example `0 to 0.3`. The text field is where the name is.
 - **knob** beside a value makes it a parameter: in the DAW at once, and in the exported plugin. There can be 32.
-  In a DAW with remote controls, like Bitwig, they come as pages of 8, one for each box on [the front](#the-front-of-the-plugin). Small boxes share a page.
+  In a DAW with remote controls, like Bitwig, they come as pages of 8, one for each box, or each tab, on [the front](#the-front-of-the-plugin). Small boxes share a page.
 - **Click the background** to see the plugin itself: its name, who made it, id, version and description, and the knobs. The titles can be changed.
   The id must be different for every plugin, and stay the same when you make a new version, or the DAW can't find it in old projects.
 - **Text fields** work as elsewhere: arrow keys, Home and End, shift to mark, Ctrl to jump words, Ctrl+C, X, V and A.
@@ -130,7 +138,7 @@ The menus show the rest of the shortcuts. To change them, open *Shortcuts* from 
   everything larger or smaller, and *Reset layout* goes back to how it was.
 - **New** asks if it is an effect, an instrument, a note effect, or nothing at all. Undo brings the old graph back. To begin with something else, put
   your own graphs in `templates/`. They are in the same list.
-- **Open** shows the graphs in your folder, and the examples: instruments, effects and others. Folders you make in `graphs/` are shown too. **Open from** (Ctrl+Shift+O) finds a graph in any folder, and remembers where that was.
+- **Open** shows the graphs in your folder, and the examples: instruments, effects and others. `setups` has a small graph for each module, the ones in [the manual](docs/smie-manual.pdf), and *Open its setup* on the right button on a module opens the right one. `recipes` are the things to build in the manual. Folders you make in `graphs/` are shown too. **Open from** (Ctrl+Shift+O) finds a graph in any folder, and remembers where that was.
 - **Save** writes `graphs/<name>.graph`. A graph that was opened from another folder is saved there, in the same file. The DAW project has its own copy.
   **Save as** asks for a new name, gives it a new id too, and leaves the old one as it was. To put it in another folder, choose one in the list, or write it before the name: `~/projects/My synth`.
 - **Export CLAP** builds the plugin, and puts it in `~/.clap`, or where `settings.cfg` says. The message at the bottom says when it is done.
@@ -179,23 +187,42 @@ Pitch bend, pressure and controllers go through it, if the graph doesn't use the
 `examples/effects/robot.graph` is a voice effect: sing or speak into it, and send notes to it from another track. `freeze`, `denoise` and `pitch_shift` are made the same way, with frequencies, and are 0.05 s late. The DAW makes up for that.
 `examples/effects/hand.graph` is played with the mouse: hold the pad and drag, and a filter and echoes follow your hand. Or let the dot walk along a path that you draw, in time with the song.
 The pad, the range slider and the curves in it are modules (`xy_pad`, `range`, `bend`, `curve_points`), so they can move anything.
+`examples/instruments/finger.graph` has a pad too, and it moves three `surface` modules: how far to the right and how far up go in, and how high the ground is there comes out. Pull the points up and down.
+`examples/effects/radio.graph` is an old tube radio. The scale, the pointers, the knobs and the green eye are pictures, and you can choose others: `xy_pad`, `range` and `curve_points` can have your own, and `film_knob` and `film_meter` play film strips.
 
 `examples/effects/dictator.graph` has six effects and one slider: draw where on the slider each of them is on, or click on Random, and play all of them with one hand.
 `examples/effects/multiband.graph` is a compressor for each part of the sound: drag the lines between the parts, and up and down for how loud each can be. A double-click makes a new part, and there is mute and solo.
 `layers.graph` has the same picture, with an effect for each part, and `band_levels` is only the volumes. `sweep.graph` has a filter with seven kinds in a list.
 `examples/effects/jump.graph` remembers the last beats: hold the mouse on the picture, and that part is played again and again. In `time.graph` you draw where in the last beats the sound comes from: backwards, slower, or a tape that stops.
+`examples/other/pattern.graph` is an arpeggio that you draw: time is to the right, and the keys you hold are upwards, with chords if you like. It makes no sound itself, so put it before an instrument.
 In `examples/instruments/scrub.graph` you drag through a sound file, as if the mouse was the needle.
 
 `examples/effects/shadow.graph` needs no keys: somebody sings together with you, an octave below, or another place you choose. Your own voice can get a smaller or a larger head, or become a whisper. Nothing in it is late. `voice_shape` and `voice_size` do that, and `show_value` is the number that shows your tone. Put it on any wire.
 `examples/instruments/waves.graph` is a pad that moves through a wavetable.
 `examples/instruments/terrain.graph` is a landscape that each note runs around in. How high the ground is, is the sound. Drag the loop to another place, and its edge to make it larger.
+Pictures can be sound too, and the right button on them lets you choose a .png or .jpg of your own. In `examples/instruments/relief.graph` a picture is the landscape: what is light is high. `examples/instruments/drawing.graph` plays a picture from the left to the right:
+high up is a high tone, light is loud, red is left and blue is right. In `examples/effects/window.graph` your sound goes through one, and only what is light lets it through. And two are made by code: `lava`, a landscape that never stands still, and `stars`, dots that turn in space.
+Pictures can also go through wires, the pink ones, and change on the way. In `examples/instruments/dream.graph` soft colors come back again and again, larger and turned, and each note runs around in them. In `examples/effects/mirror.graph` your sound draws a picture, and the picture is a filter for the same sound.
+Three of them are from the demos of the nineties, after Tor-Helge's own old code: in `examples/effects/tunnel.graph` your sound pushes you through a tunnel, and the walls are the filter. In `examples/instruments/flight.graph` you fly over a landscape, and the edge between the mountains and the sky is the sound. In `examples/instruments/blobs.graph` balls float around and melt together, and how near they are is the sound.
+And one is from Tor-Helge's old scripts for Reaper: in `examples/instruments/orbit.graph` three shiny balls jump in time with the song, made of rays of light, and the picture is the landscape that each note runs around in. Four more are new, with ideas from the same scripts: `examples/instruments/spiral.graph` plays melodies made of fibonacci's numbers, `examples/instruments/hello.graph` says words that you write by clicking on their sounds, `examples/instruments/clang.graph` is drums and metal from two sines that shake each other, and `examples/effects/blocks.graph` cuts your sound and a chord into small squares, and mixes the pieces.
+`examples/instruments/babble.graph` is somebody who talks all the time, in no language at all.
+
+What you draw can go through wires too, the yellow ones: bars, curves and paths. In `examples/instruments/paths.graph` you draw two ways through a landscape, and the sound goes from the one to the other. In
+`examples/instruments/talk.graph` a voice that isn't heard itself decides how loud the overtones are in every note, so chords say words.
+
+Do you have scripts for Reaper (JSFX)? `tools/jsfx_to_mod.py` makes modules of them, or at least the beginning of one: see [docs/jsfx.md](docs/jsfx.md).
+
 `examples/instruments/samples.graph` plays sound files: .wav, .flac or .aiff. Select a `sampler` or `wavetable_file`, and choose another file in the inspector. The menu has what is in `sounds/`, so put your own there, or choose *Another file* and look for it in your folders. There you can also type a part of a name, use the arrow keys, or paste where it is. You hear each file you point out, and *Listen* turns that off. An exported plugin has the sounds inside it.
 
 `examples/effects/amp.graph` is a guitar amplifier, with a speaker and a hall. They are `convolution` modules, which play your sound in a place somebody has recorded. Recordings like that are often called impulse responses, and any sound file with one can be used.
 `examples/effects/bells.graph` makes metal and mist of what comes in. The green wires carry a spectrum, all the frequencies in the sound, between `to_spectrum` and `from_spectrum`. With several modules between them it is still only 0.05 s late.
+`rain`, `paint`, `harp`, `ghost` and `upside` in the same folder do more with it: octaves that play backwards and change places, echoes where each frequency has its own time, a filter that you paint, anything at all tuned to a chord, and tones and noise taken apart. The pictures in them are modules too: `spectrum_echo`, `spectrum_paint` and `spectrum_tune`.
+`examples/instruments/icicles.graph` and `examples/instruments/smoke.graph` are made of partials: a tone as a list of up to 512 sines, in a wire. `partials` makes the list, `partials_sound` plays it, and what is between them can light them one by one, let them ring, blur them until they are breath, or move them. Take the modules in another order, and it is another sound. In `examples/effects/choir.graph` you sing into it, and the notes you play get your voice. See [modules.md](docs/modules.md#wires-with-partials-built).
+`examples/instruments/draw.graph` is all drawn: the melody with `bars`, the sound with `overtones`, and `bent_envelope` for how each note begins and ends. `in_key` keeps the melody in the scale you click on. In `examples/other/life.graph` the squares live their own life and pluck strings, and in `examples/effects/patchbay.graph` a `matrix` decides what moves what.
+In `examples/effects/order.graph` you drag three effects into another order, like the tabs in an editor: is the equalizer best before the compressor, or after it? `effect_order` does that for any effects you connect to it.
 `examples/effects/glitch.graph` cuts up what comes in, in time with the song, and is made for drums. `stutter` does the cutting: hold the button *Now* to do it yourself, and try other numbers in *Pattern*.
 `examples/effects/surprise.graph` does that too, and each piece gets a filter of its own, or gets rough. `chance_filter` chooses them, and its picture shows what comes in the next steps. `round_wave` is the last bar around a circle, with another color where the sound is cut up. Both can be used without `stutter`.
-`examples/effects/octaves.graph` is nine octaves to drag in, and knobs that turn the hits in a sound up or down against the rest. `examples/effects/broken.graph` makes a sound fall apart like a bad file, one octave at a time. Both are made with wavelets, which are as quick as the high tones are, and as slow as the low ones.
+`examples/effects/octaves.graph` is nine octaves to drag in, and knobs that turn the hits in a sound up or down against the rest. `examples/effects/broken.graph` makes a sound fall apart like a bad file, one octave at a time. Both are made with wavelets, which are as quick as the high tones are, and as slow as the low ones. `examples/effects/mosaic.graph` lets the octaves take turns, after bars that you draw.
 `examples/effects/follow.graph` listens to a drum loop: the kick plays low bells, the hihat high ones, and the echo finds out how fast it is. `hits` opens a gate for each drum, and `beat` finds the beat, also when the music isn't in time with the song.
 `examples/instruments/players.graph` has a clarinet, a flute, a trumpet and a string with a bow, `examples/instruments/reeds.graph` is a clarinet from small parts that you can take apart, and `examples/instruments/cymbal.graph` is a cymbal with a bow. See [modules.md](docs/modules.md#instruments-that-are-blown-bowed-and-shaken-built).
 `examples/instruments/skin.graph` is a drum where you click on the skin, and `examples/instruments/banjo.graph` has strings on one. `examples/instruments/glass.graph` has wine glasses, and `examples/instruments/epiano.graph` is an electric piano. `examples/instruments/singer.graph` is a choir, and `examples/instruments/mouth.graph` is a mouth where you drag the tongue and the lips while it sings. See [modules.md](docs/modules.md#a-voice-built). `examples/other/show.graph` is something to look at: needles, a record that turns, a landscape of the frequencies, and plasma, all drawn by modules. See [modules.md](docs/modules.md#modules-that-draw-built). `examples/other/groove.graph` has a step sequencer and a grid for drums to click in. See [modules.md](docs/modules.md#the-mouse-in-the-picture-built) for how to make your own. `examples/effects/walls.graph` is a room where the walls breathe and the sound walks from side to side, and `examples/effects/places.graph` is a hall that turns into a bell and back. See [modules.md](docs/modules.md#rooms-that-change-built).
@@ -229,6 +256,9 @@ an exported plugin too, both CLAP and VST3.
 - **Select several** with shift-click, or by dragging a frame around them. The arrow keys move them, and Delete takes them away. The plugin still has
   the knobs you take away, and **+ Knob** puts them back.
 - **+ Text** and **+ Box** make text and frames. Double-click to write something else. A box takes what is inside with it when you move it.
+- **+ Tabs** makes a box with pages, for plugins with many knobs. What you drop on it is in it, on the page that is shown. Click a tab to see another page. Double-click it, or write in the line above, to give it a name. **+ Page**, **- Page**, **<** and **>** are for more pages, fewer, and another order.
+- **Scroll** (when a box is selected) lets it have more in it than there is room for. Drag the bar at the right, or use the wheel. Pages with tabs do it by themselves. **Tabs** makes pages of a box you have already. `examples/instruments/tabs.graph` has both.
+- To take something out of such a box, drag it out. When you remove the box, what is in it goes too, and *Undo* brings it back.
 - **knob** (when one is selected) changes how it looks: knob, slider, number, switch, button or list. A list opens when it is clicked, and is for knobs with steps, like the kind of a filter.
 - **Colors** (when a frame is selected) gives the frame and all that is in it other colors than the rest, from the files in `themes/`. In a theme a color can also be `track`, and then it is the color of the track in the DAW. The theme *track* has that on the knobs.
 - **Automatic** forgets what you have changed.

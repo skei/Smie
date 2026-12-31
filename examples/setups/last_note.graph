@@ -1,0 +1,28 @@
+smie-graph 17
+
+# the key that was hit last, for effects that should follow the keyboard
+
+plugin name        "Setup last note"
+plugin id          "audio.skei.smie.setup.last_note"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: last note"
+plugin type        effect
+
+node audio_in audio_in 0 0
+node tuned_delay tuned_delay 50 150
+show tuned_delay knobs
+set tuned_delay.ring 0.9
+node key last_note 120 0
+show key knobs
+node gain gain 50 300
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 50 450
+
+wire audio_in.left tuned_delay.in
+wire key.freq tuned_delay.freq
+wire tuned_delay.out gain.in
+wire gain.out audio_out.left
+
+knob key.again "Again"

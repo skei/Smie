@@ -1,0 +1,38 @@
+smie-graph 17
+
+# a value that moves
+
+plugin name        "Setup chart"
+plugin id          "audio.skei.smie.setup.chart"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: chart"
+plugin type        generator
+
+node notes notes 0 0
+node envelope envelope 120 100
+show envelope knobs
+set envelope.attack 0.2
+set envelope.decay 0.5
+set envelope.sustain 0.4
+node chart chart 120 260
+show chart
+set chart.time 2
+node saw saw 0 100
+node multiply multiply 60 520
+node gain gain 60 620
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 60 770
+
+wire notes.gate envelope.gate
+wire envelope.out chart.in
+wire notes.freq saw.freq
+wire saw.out multiply.a
+wire chart.out multiply.b
+wire multiply.out gain.in
+wire gain.out audio_out.left
+
+knob chart.low "Low"
+knob chart.high "High"
+knob chart.time "Time"

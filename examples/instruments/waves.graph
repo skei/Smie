@@ -57,7 +57,7 @@ node right_level multiply 400 480
 node all voices 240 600
 node wide chorus 240 700
 node volume volume 240 820
-set volume.level -14
+set volume.level -16
 node out audio_out 240 940
 
 wire keys.freq expression.freq

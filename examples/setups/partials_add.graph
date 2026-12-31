@@ -1,0 +1,46 @@
+smie-graph 17
+
+# two lists of partials become one
+
+plugin name        "Setup partials add"
+plugin id          "audio.skei.smie.setup.partials_add"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials add"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials picture
+node partials_move partials_move 0 300
+show partials_move
+set partials_move.semitones 7
+node partials_add partials_add 0 550
+show partials_add
+set partials_add.level 0.5
+node partials_sound partials_sound 0 800
+node envelope envelope 410 100
+node vca multiply 200 900
+node vca2 multiply 320 900
+node level gain 200 1000
+set level.gain 0.3
+node audio_out audio_out 240 1100
+node level2 gain 320 1000
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_move.in
+wire partials.out partials_add.a
+wire partials_move.out partials_add.b
+wire partials_add.out partials_sound.in
+wire notes.gate envelope.gate
+wire partials_sound.left vca.a
+wire envelope.out vca.b
+wire partials_sound.right vca2.a
+wire envelope.out vca2.b
+wire vca.out level.in
+wire level.out audio_out.left
+wire vca2.out level2.in
+wire level2.out audio_out.right
+
+knob partials_add.level "Level"

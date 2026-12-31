@@ -112,6 +112,13 @@ class Setup:
         if node in self.hide: return False
         return self.nodes[node] == self.name or node in self.show
 
+    # an envelope is in half of the setups, so its picture is only in its own
+
+    def shows_picture(self, node):
+        m = self.about(node)
+        is_new = "new" in m.words.get("size", [])
+        return m.has_picture and node not in self.hide and (not is_new or self.nodes[node] == self.name)
+
     def box(self, node):
         m = self.about(node)
         w = max(80, len(node) * 7.4 + 20, pin_width(p.name for p in m.inputs), pin_width(p.name for p in m.outputs))
@@ -119,7 +126,7 @@ class Setup:
         if self.shows_knobs(node):
             params = [p for p in m.inputs if p.kind == "param"]
             if params: w = max(w, 58 * len(params)); h += 52
-        if m.has_picture and node not in self.hide:
+        if self.shows_picture(node):
             size = m.size or [160, 80]
             w = max(w, size[0] + 16); h += size[1] + 6
         if "meter" in m.words: h += 14
@@ -188,8 +195,9 @@ class Setup:
             if inside: t += self.container(n, inside, x, y); continue
             t += f"node {n} {module} {x:g} {y:g}\n"
             m = self.about(n)
-            picture = m.has_picture and n not in self.hide
-            if self.shows_knobs(n) and picture: t += f"show {n}\n"
+            picture = self.shows_picture(n)
+            if picture and "new" in m.words.get("size", []): t += f"show {n} knobs\nshow {n} picture\n"
+            elif self.shows_knobs(n) and picture: t += f"show {n}\n"
             elif self.shows_knobs(n): t += f"show {n} knobs\n"
             elif picture: t += f"show {n} picture\n"
             for node, name, path in self.files:

@@ -99,6 +99,18 @@ public: // files
 
   //----------
 
+  // the file is in another folder now. what isn't saved is still here
+
+  void textMoved(const std::string& AFrom, const std::string& ATo) {
+    for (const std::shared_ptr<File>& file : MFiles) {
+      if (file->path != AFrom) continue;
+      removeBackup(file.get());                     // its name has the folder in it. the next one is written soon
+      file->path = ATo;
+    }
+  }
+
+  //----------
+
   // a new text that is not a file yet. ASelect: this word is marked, so it can be typed over.
   // ADirectory: where to put it, if it is a module
 
@@ -127,14 +139,21 @@ public: // files
       if (!SMIE_IsName(name)) { MDocument->fail("write a name after 'module' first. it is the name of the file too"); return; }
       path = MFile->directory + "/" + name + ".mod";
     }
-    else if (MDocument->getFolders().findPlace("modules",path) == 1) {      // one that comes with smie: yours is saved in your folder
-      std::string folder = MDocument->getFolders().get("modules");
+    else if (isIncluded(path)) {                            // one that comes with smie: yours is saved in your folder
+      std::string folder = MDocument->getFolders().get(MDocument->getFolders().findKind(path));
       std::string name = MFile->title;
       saveTo(folder + "/" + name);
       if (!MDocument->is_error) MDocument->say("saved your own " + name + " in " + SMIE_Folders::shorten(folder));
       return;
     }
     saveTo(path);
+  }
+
+  //----------
+
+  bool isIncluded(const std::string& APath) const {
+    std::string kind = MDocument->getFolders().findKind(APath);
+    return !kind.empty() && (MDocument->getFolders().findPlace(kind,APath,true) == 1);
   }
 
   //----------
@@ -489,7 +508,7 @@ private: // files
       text = lines;
     }
     std::filesystem::path path = APath;
-    if (path.parent_path() == MDocument->getFolders().get("modules")) std::filesystem::create_directories(path.parent_path(),ec);
+    if ((path.parent_path() == MDocument->getFolders().get("modules")) || (path.parent_path() == MDocument->getFolders().get("units"))) std::filesystem::create_directories(path.parent_path(),ec);
     if (!SMIE_WriteFile(APath,text)) { MDocument->fail(APath + ": can't write file"); return; }
     removeBackup(MFile);
     MFile->path = APath;
@@ -500,7 +519,7 @@ private: // files
     MFile->time = std::filesystem::last_write_time(APath,ec);
     MFile->buffer.setSaved();
     setLanguage(SMIE_Highlighter::findLanguage(APath));
-    if (((path.extension() == ".mod") || (path.extension() == ".h")) && (MDocument->getFolders().findPlace("modules",APath) >= 0)) MDocument->moduleSaved(APath);
+    if (!MDocument->getFolders().findKind(APath).empty()) MDocument->moduleSaved(APath);
     else MDocument->say("saved " + MFile->title);
   }
 
@@ -663,6 +682,8 @@ inline void SMIE_SetupText(SMIE_App* AApp) {
     AApp->showPanel("editor");
     AApp->focus = editor;
   };
+
+  AApp->text_moved = [editor](const std::string& AFrom, const std::string& ATo) { editor->textMoved(AFrom,ATo); };
 
   std::function<bool()> any = [editor]() { return editor->hasFile(); };
   std::function<bool()> never = []() { return false; };

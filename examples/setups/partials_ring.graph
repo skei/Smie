@@ -1,0 +1,43 @@
+smie-graph 17
+
+# lets each partial ring for a while, and the high ones shorter, like a string or a bell
+
+plugin name        "Setup partials ring"
+plugin id          "audio.skei.smie.setup.partials_ring"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: partials ring"
+plugin type        generator
+
+node notes notes 0 0
+node partials partials 0 100
+show partials
+set partials.kind 3
+set partials.spacing 1
+set partials.tilt 3
+node partials_ring partials_ring 10 360
+show partials_ring
+set partials_ring.ring 4
+node partials_sound partials_sound 10 610
+node voices voices 10 710
+node level gain 30 810
+set level.gain 0.3
+node audio_out audio_out 70 910
+node level2 gain 150 810
+set level2.gain 0.3
+
+wire notes.freq partials.freq
+wire partials.out partials_ring.in
+wire notes.gate partials_ring.gate
+wire partials_ring.out partials_sound.in
+wire partials_sound.left voices.left
+wire partials_sound.right voices.right
+wire voices.left_out level.in
+wire level.out audio_out.left
+wire voices.right_out level2.in
+wire level2.out audio_out.right
+
+knob partials_ring.ring "Ring"
+knob partials_ring.high "High"
+knob partials_ring.release "Release"
+knob partials_ring.floor "Floor"
