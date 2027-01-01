@@ -1,0 +1,91 @@
+smie-graph 26
+
+# twelve resonators that are hit at once, each with its own overtone. stretch is from a string to a bell
+
+plugin name        "Smie Chimes"
+plugin id          "audio.skei.smie.chimes"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+plugin mode        poly
+
+node keys notes 120 -120
+node hit trigger 220 20
+node force amount 220 140
+set force.amount 40
+
+node tones container 120 260
+pin tones in param freq = 220 min 20 max 5000 unit Hz scale log
+pin tones in signal in
+pin tones in param copies = 12 min 1 max 12 show whole
+pin tones in param stretch = 1.12 min 0.5 max 2
+pin tones in param spacing = 1 min 0 max 4
+pin tones in param ring = 4 min 0.05 max 20 unit s scale log
+pin tones in param fall = 0.8 min 0 max 2
+pin tones out signal left
+pin tones out signal right
+copies tones 12
+show tones
+
+node tone copy_tones 0 0 tones
+node shorter multiply 220 160 tones
+node bell resonator 0 280 tones
+node loud multiply 220 400 tones
+node level multiply 0 460 tones
+node place copy_pan 0 600 tones
+set place.width 0.6
+
+wire tones.freq tone.freq
+wire tones.spacing tone.spacing
+wire tones.stretch tone.stretch
+wire tones.fall tone.fall
+wire tone.level shorter.a
+wire tones.ring shorter.b
+wire tones.in bell.in
+wire tone.out bell.freq
+wire shorter.out bell.ring
+wire tone.level loud.a
+wire shorter.out loud.b
+wire bell.out level.a
+wire loud.out level.b
+wire level.out place.in
+wire place.left tones.left
+wire place.right tones.right
+
+node hold envelope 360 260
+set hold.attack 0.001
+set hold.sustain 1
+set hold.release 3
+node vca_left multiply 60 560
+node vca_right multiply 260 560
+node level_left gain 60 680
+set level_left.gain 0.5
+node level_right gain 260 680
+set level_right.gain 0.5
+node out audio_out 120 840
+
+wire keys.gate hit.gate
+wire hit.out force.in
+wire force.out tones.in
+wire keys.freq tones.freq
+wire keys.gate hold.gate
+wire tones.left vca_left.a
+wire hold.out vca_left.b
+wire tones.right vca_right.a
+wire hold.out vca_right.b
+wire vca_left.out level_left.in
+wire vca_right.out level_right.in
+wire level_left.out out.left
+wire level_right.out out.right
+
+knob tones.copies "Tones"
+knob tones.stretch "Stretch"
+knob tones.spacing "Spacing"
+knob tones.ring "Ring"
+knob tones.fall "Dark"
+knob hold.release "Release"
+preset "String" tones.stretch 1 tones.spacing 1
+preset "Hollow" tones.stretch 1 tones.spacing 2
+preset "Bell" tones.stretch 1.35 tones.spacing 1 tones.ring 8

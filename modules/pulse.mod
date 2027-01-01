@@ -19,6 +19,7 @@ state:
     float speed;
     int started;
 init:
+    s.phase = copy_start;
     s.speed = 1.0f - expf(-1.0f / (0.005f * sr));
 block:
     if (!s.started) { s.smooth = width; s.started = 1; }

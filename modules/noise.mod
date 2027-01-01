@@ -6,7 +6,7 @@ out signal out
 state:
     uint32_t seed;
 init:
-    s.seed = 123456789u;
+    s.seed = 123456789u + copy_seed;
 sample:
       s.seed ^= s.seed << 13;
       s.seed ^= s.seed >> 17;

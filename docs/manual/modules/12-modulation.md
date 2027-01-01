@@ -4,7 +4,7 @@ Things that move other things. A knob that stands still is a sound. A knob that 
 
 ![](modulation)
 
-What comes out is an ordinary signal, so all of them can go anywhere: into a signal pin like `mod`, or into any blue param. An envelope into the size of a room, or an lfo into the ratio of an `fm`: there is no list of allowed places, and no modulation matrix.
+What comes out is an ordinary signal, so all of them can go anywhere: into a signal pin like `mod`, or into any blue param. An envelope into the size of a room, or an lfo into the ratio of an `fm`: there is no list of allowed places. When many things should move many others, `mod_matrix` has all of it in one picture.
 
 **How much?** An envelope goes from 0 to 1, and an `lfo` from -1 to 1. A cutoff wants thousands, a pitch wants a few, and a mix wants less than 1. So there is a `depth` on the slow ones, and `amount` and `scale` for the rest.
 
@@ -54,6 +54,27 @@ An envelope that you draw. Drag the corners for the times and the level, and dra
 - `high` is what the top is. With 24 it goes straight into `semitones`, and with 5000 into a cutoff.
 - When you let go, it takes `release` to get to 0, and not a little less or more.
 @more adsr
+
+## mod_matrix
+@setup lfo.out > mod_matrix.in1; audio_in.left > follower.in; follower.out > mod_matrix.in2; mod_matrix.out1 > ladder.cutoff; mod_matrix.out2 > pan.place; audio_in.left > ladder.in; ladder.out > pan.in; pan.left > audio_out.left; pan.right > audio_out.right
+@set lfo.rate=0.5 follower.amount=2 ladder.cutoff=400
+@values mod_matrix amount 0.1 0.6 0 0 0 0 0 0 0.3
+What moves what, and how much. Connect lfos, envelopes, the velocity and anything else to the top, and the knobs they should move to the bottom. There is a row for each thing that moves, and a column for each knob, with their names. Drag in a square: up or to the right is more, down is the opposite way, and a double-click is nothing. Shift goes slower.
+
+**The knobs are still there.** A wire from anything else takes over a knob. The ones from here move it from where you put it, so you can turn it while it moves, and have it on the plugin. 1 is all the way from one end to the other, and a small dot on the knob shows where it is now.
+
+**Below the squares** are a `scale` and an `offset` for each column. Leave them alone for knobs. They are for signal pins, which have no ends: `mod` on a filter wants Hz, so a scale of 2000 is a good place to begin. Drag them, and a double-click gives the usual value back.
+
+**Good to know**
+
+- To a signal pin it is as fast as sound. A `sine` in a row, and `fm` on an oscillator in a column, is frequency modulation with an amount. Knobs are moved about 750 times a second.
+- In the voices there is one for each note, so the velocity and the envelope are for that note only. Put it after `voices`, or where no notes are, and it is the same for everything.
+- `much` turns all of it up and down. Put it on a knob, or on the mod wheel.
+- Only what is connected has a row or a column. There is room for eight of each, and the output of one can go to several knobs.
+- The squares are saved with the project, but the DAW can't automate them, and presets don't change them.
+
+`matrix` is the small one, with squares that are on or off, for sending sounds to different places. The example *moves* has this one in the middle of a synth.
+@more lfolink
 
 ## lfo
 @setup notes.freq > transpose.freq; lfo.out > transpose.cents; transpose.out > saw.freq; !voice saw.out
@@ -135,3 +156,33 @@ On most synths it is called *sample and hold*.
 @setup notes.freq > saw.freq; saw.out > filter.in; notes.velocity > amount.in; amount.out > filter.mod; !voice filter.low
 @set amount.amount=4000 filter.cutoff=200
 How much something should change something else. It multiplies, that is all, but the knob goes from -10000 to 10000, so it is right for things in Hz. Below 0 it turns the movement around: an envelope that *closes* the filter.
+
+## copy
+For a container with many of the same, see [[Many of the same]]. It says which copy this is, in five ways. Connect one of them to whatever should be different in each.
+
+| out | the first | the last | good for |
+|---|---|---|---|
+| `number` | 0 | one less than how many there are | overtones, steps, delays that get longer |
+| `side` | -1 | 1 | tuning, `pan`. 0 when there is only one |
+| `part` | 0 | 1 | through `scale`, to any knob |
+| `chance` | random, 0 to 1 | random, 0 to 1 | cutoff, attack, time: like players who are not machines |
+
+`count` is the same in all of them: how many there are. `chance` is the same every time you play. Turn `set` for other random numbers, and use two with different `set` when two things should not follow each other.
+
+Example: `swarm` uses `chance` for the attack and the cutoff.
+
+## copy_tones
+Gives each copy an overtone of its own, in a container with many of the same. Connect `freq` from `notes` to it, and `out` to `freq` on a `resonator` or a `sine`.
+
+- `spacing`: 1 is all the overtones, like a saw. 2 is every other one, hollow like a clarinet. Other numbers sound like metal.
+- `stretch`: above 1 the high ones are further apart than they should be. A little is a piano string, more is a bell.
+- `fall`: how much softer the high ones are, in `level`. Multiply the sound with it.
+
+**Try this**
+
+- `level` to `ring` too, through `multiply`, so the high tones also stop first. That is what most things in the world do. See `chimes`.
+
+## copy_tune
+Tunes each copy a little differently, in a container with many of the same. It comes by itself, in front of the oscillator, when you press Ctrl+Alt+M.
+
+`cents` is how far the outer ones are from the middle: 5 is gentle, 15 is a fat synth, 50 is out of tune on purpose. `uneven` moves those between, so it sounds less like a machine. The lowest and the highest stay where they are. When there is only one copy, it is in tune.

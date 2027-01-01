@@ -6,15 +6,20 @@
   a list of things to find and use: search, groups that can be closed, and what each thing is for.
   click to use one, or drag it to where it should be. a group can be in another: "examples/effects" is effects, in examples
 
+  under the list is more about the one the mouse was on last. what it is for is always there, and above that there can be a
+  picture of it, that can be hidden. drag the line above it to make it higher. both parts scroll when there isn't room
+
   the panels "modules" and "files" are made from this. to make another one: override readItems()
 */
 
 #include <algorithm>
+#include <chrono>
 #include <map>
 #include <set>
 #include "app/smie_panel.h"
 
 #define SMIE_BROWSER_SEARCH 9       // shorter lists have no search
+#define SMIE_BROWSER_REST   0.12    // seconds. so the mouse can go over others on its way down to what is under the list
 
 //----------------------------------------------------------------------
 
@@ -31,6 +36,7 @@ struct SMIE_BrowserItem {
   std::function<void(float,float)>  drop    = nullptr;    // in the graph
   std::string                       module  = "";         // what is dropped, if it is a module or a container
   bool                              is_container = false;
+  std::string                       graph   = "";         // like examples/effects/echo, if it is one
 };
 
 typedef std::vector<SMIE_BrowserItem> SMIE_BrowserItems;
@@ -70,6 +76,26 @@ private:
   bool                  MRightGroup = false;  // the name of a group is under the mouse
   SAT_Rect              MList       = {};
 
+  // under the list
+
+  enum { PICTURE, TEXT, NUM_PARTS };
+
+  struct Part {                                 // scrolls by itself
+    SAT_Rect            rect        = {};
+    double              height      = 0.0;      // of all that is in it
+    double              scroll      = 0.0;
+  };
+
+  Part                  MParts[NUM_PARTS];
+  int                   MPartDrag   = -1;       // the one with the scroll bar that is being dragged
+  std::string           MAbout      = "";       // the item it is about, see getKey
+  std::string           MAboutNext  = "";       // the mouse is on this one, but hasn't been there for long
+  double                MAboutTime  = 0.0;      // since then
+  SAT_Rect              MSplitter   = {};
+  bool                  MSplitDrag  = false;
+  double                MSplitGrab  = 0.0;
+  bool                  MOnPicture  = false;    // the mouse is on a picture that can be clicked
+
 public:
 
   SMIE_BrowserPanel(SMIE_App* AApp)
@@ -87,6 +113,22 @@ public:
   virtual std::set<std::string>* getClosed() { return &MClosed; }
 
   virtual bool getGroupColor(const std::string& AGroup, SAT_Color* AColor) { return false; }
+
+  // a picture of what the item is, and anything else that can be hidden. AWidth and AHeight is how much room there is, and it
+  // scrolls if it gets higher. the first one is always called just before the second, with the same item
+
+  virtual bool hasPictures() { return false; }
+  virtual double getPictureHeight(const SMIE_BrowserItem& AItem, double AWidth, double AHeight) { return 0.0; }
+  virtual void drawPicture(const SMIE_BrowserItem& AItem, SAT_Rect ARect) {}
+
+  // what a click on it does. nullptr = nothing. AHint: about that, for the line at the bottom of the window
+
+  virtual std::function<void()> getPictureClick(const SMIE_BrowserItem& AItem, std::string* AHint) { return nullptr; }
+
+  // when there is nothing to show yet, and when the mouse is over the arrow that hides it
+
+  virtual const char* getPictureAdvice() { return ""; }
+  virtual const char* getPictureTitle() { return "the picture"; }
 
   void startSearch() { MWantSearch = true; }
 
@@ -107,6 +149,18 @@ public:
 
   SAT_Rect getScrollTrack() override { return MList; }
 
+  bool isMoving() override { return !MAboutNext.empty(); }
+
+  int32_t getCursorShape() override {
+    return (MSplitDrag || isHover(MSplitter)) ? SAT_CURSOR_ARROW_UP_DOWN : MOnPicture ? SAT_CURSOR_FINGER : SAT_CURSOR_DEFAULT;
+  }
+
+  void mouseWheel(double ASteps) override {
+    for (Part& part : MParts) if (isHover(part.rect)) { part.scroll -= ASteps * S(30); return; }      // kept inside when it is drawn
+    if (!isHover(MList) && (MMouse.y > MList.y)) return;
+    SMIE_Panel::mouseWheel(ASteps);
+  }
+
   void draw() override {
     if (MIsOld || (MRevision != MDocument->revision)) {
       MItems.clear();
@@ -121,6 +175,7 @@ public:
     MWantSearch = false;
     std::string search = isSearching() ? MApp->typing.edit.getText() : MSearch;
     if (!has_search) search = "";
+    bool is_chosen = (search != MLastSearch) || MShowChosen;      // with the keyboard
     if (search != MLastSearch) { MChosen = 0; MScroll = 0.0; }
     MLastSearch = search;
     std::vector<const SMIE_BrowserItem*> found = findItems(search);
@@ -128,10 +183,10 @@ public:
     if (MChosen < 0) MChosen = 0;
 
     double above = has_search ? S(33) : S(6);
-    double below = S(76);
+    double below = fmax(fmin(S(MApp->about_height[showsPictures()]),rect.h - above - S(84)),S(34));
     SAT_Rect list = SAT_Rect(rect.x,rect.y + above,rect.w,fmax(rect.h - above - below,0.0));
     MList = list;
-    const SMIE_BrowserItem* shown = (!search.empty() && !found.empty()) ? found[MChosen] : nullptr;
+    const SMIE_BrowserItem* hovered = nullptr;
     if (MShowChosen) {
       double y = MChosen * S(21);
       if (y < MScroll) MScroll = y;
@@ -145,8 +200,8 @@ public:
     MRightPlace = "";
     MRightGroup = false;
     MPainter->pushOverlappingClip(list);
-    if (search.empty()) drawTree(MGroups[0],list,&y,&shown);
-    else for (size_t i=0; i<found.size(); i++) drawItem(*found[i],SAT_Rect(rect.x + S(4),y + i * S(21),rect.w - S(8),S(21)),list,0,true,(int)i == MChosen,&shown);
+    if (search.empty()) drawTree(MGroups[0],list,&y,&hovered);
+    else for (size_t i=0; i<found.size(); i++) drawItem(*found[i],SAT_Rect(rect.x + S(4),y + i * S(21),rect.w - S(8),S(21)),list,0,true,(int)i == MChosen,&hovered);
     if (!search.empty()) y += found.size() * S(21);
     if (found.empty()) drawText(SAT_Rect(rect.x + S(10),y,rect.w - S(20),S(21)),"nothing is called that",SMIE_ColorDim);
     MPainter->popClip();
@@ -155,7 +210,8 @@ public:
     // these are on top of the list, and can be clicked first
 
     if (has_search) drawSearch(SAT_Rect(rect.x,rect.y,rect.w,above));
-    drawAbout(SAT_Rect(rect.x,rect.y + rect.h - below,rect.w,below),shown);
+    const SMIE_BrowserItem* chosen = (is_chosen && !search.empty() && !found.empty()) ? found[MChosen] : nullptr;
+    drawAbout(SAT_Rect(rect.x,rect.y + rect.h - below,rect.w,below),findAbout(hovered,chosen));
   }
 
 //------------------------------
@@ -196,27 +252,27 @@ private: // drawing
 
   // groups first, as in other lists of files
 
-  void drawTree(const Group& AGroup, SAT_Rect AList, double* AY, const SMIE_BrowserItem** AShown) {
+  void drawTree(const Group& AGroup, SAT_Rect AList, double* AY, const SMIE_BrowserItem** AHovered) {
     SAT_Rect rect = getRect();
     for (int index : AGroup.groups) {
       const Group& group = MGroups[index];
       drawGroup(SAT_Rect(rect.x + group.level * S(12),*AY,rect.w - group.level * S(12),S(21)),group,AList);
       *AY += S(21);
-      if (!isClosed(group.path)) drawTree(group,AList,AY,AShown);
+      if (!isClosed(group.path)) drawTree(group,AList,AY,AHovered);
     }
     for (int index : AGroup.items) {
-      drawItem(MItems[index],SAT_Rect(rect.x + S(4),*AY,rect.w - S(8),S(21)),AList,AGroup.level,false,false,AShown);
+      drawItem(MItems[index],SAT_Rect(rect.x + S(4),*AY,rect.w - S(8),S(21)),AList,AGroup.level,false,false,AHovered);
       *AY += S(21);
     }
   }
 
   //----------
 
-  void drawItem(const SMIE_BrowserItem& AItem, SAT_Rect ALine, SAT_Rect AList, int ALevel, bool AIsFound, bool AIsChosen, const SMIE_BrowserItem** AShown) {
+  void drawItem(const SMIE_BrowserItem& AItem, SAT_Rect ALine, SAT_Rect AList, int ALevel, bool AIsFound, bool AIsChosen, const SMIE_BrowserItem** AHovered) {
     if ((ALine.y + ALine.h < AList.y) || (ALine.y > AList.y + AList.h)) return;
     bool hover = isHover(ALine) && isHover(AList);
     double left = ALine.x + ALevel * S(12);
-    if (hover) { *AShown = &AItem; MRightClick = AItem.file; MRightOwn = AItem.own; MRightPlace = AItem.place; }
+    if (hover) { *AHovered = &AItem; MRightClick = AItem.file; MRightOwn = AItem.own; MRightPlace = AItem.place; }
     if (hover || AIsChosen) fill(ALine,hover ? SMIE_ColorHover : SMIE_ColorButton,S(3));
     if (AItem.is_open) fill(SAT_Rect(left + S(10),ALine.y + S(7),S(3),ALine.h - S(14)),SMIE_ColorSignal,S(1));
     SAT_Color color = SMIE_ColorDim;
@@ -298,30 +354,171 @@ private: // drawing
 
   //----------
 
-  // four lines
+//------------------------------
+private: // under the list
+//------------------------------
+
+  static std::string getKey(const SMIE_BrowserItem& AItem) { return AItem.group + "/" + AItem.title; }
+
+  int showsPictures() { return hasPictures() && !MApp->about_closed; }
+
+  //----------
+
+  // the one the mouse was on last, or that was chosen with the keyboard. it stays there when the mouse goes somewhere else
+
+  const SMIE_BrowserItem* findAbout(const SMIE_BrowserItem* AHovered, const SMIE_BrowserItem* AChosen) {
+    std::string before = MAbout;
+    std::string next = (AHovered && !MIsPressed && !MSplitDrag && (MPartDrag < 0)) ? getKey(*AHovered) : "";
+    double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (next == MAbout) next = "";
+    if (next != MAboutNext) MAboutTime = now;
+    MAboutNext = next;
+    if (!next.empty() && (MAbout.empty() || (now - MAboutTime >= SMIE_BROWSER_REST))) { MAbout = next; MAboutNext = ""; }
+    if (AChosen) { MAbout = getKey(*AChosen); MAboutNext = ""; }
+    if (MAbout != before) for (Part& part : MParts) part.scroll = 0.0;
+    for (const SMIE_BrowserItem& item : MItems) if (getKey(item) == MAbout) return &item;
+    return nullptr;
+  }
+
+  //----------
+
+  // the text has the room it needs, but never more than half of it when there is a picture
 
   void drawAbout(SAT_Rect ARect, const SMIE_BrowserItem* AItem) {
     fill(ARect,SMIE_ColorPanel);
-    fill(SAT_Rect(ARect.x + S(8),ARect.y,ARect.w - S(16),S(1)),SMIE_ColorButton);
+    bool on_line = MSplitDrag || isHover(MSplitter);
+    fill(SAT_Rect(ARect.x + S(8),ARect.y,ARect.w - S(16),S(1)),on_line ? SMIE_ColorDim : SMIE_ColorButton);
     addArea(ARect,[]() {});
-    if (!AItem) return;
-    double width = ARect.w - S(20);
-    double y = ARect.y + S(6);
-    std::istringstream words(AItem->text);
-    std::string line, word;
-    for (int i=0; (i < 4) && (words || !line.empty()); i++) {
-      while (words >> word) {
-        std::string longer = line.empty() ? word : line + " " + word;
-        if ((i < 3) && !line.empty() && (textWidth(longer,S(11)) > width)) break;
-        line = longer;                              // the last line gets the rest, and is cut off
-        word = "";
+    for (Part& part : MParts) { part.rect = SAT_Rect(0,0,0,0); part.height = 0.0; }
+    MOnPicture = false;
+    double bar = S(12);                                   // room for the scroll bar
+    double left = S(hasPictures() ? 21 : 10);
+    double top = ARect.y + S(3);
+    double room = ARect.y + ARect.h - top;
+    double split = 0.0;
+    if (AItem) {
+      SMIE_Strings lines = wrapText(AItem->text,ARect.w - (showsPictures() ? S(10) : left) - bar);
+      double text_height = lines.size() * S(16) + S(6);
+      if (showsPictures()) {
+        SAT_Rect inner = SAT_Rect(ARect.x + left,top,ARect.w - left - bar,0);
+        double most = fmax(room - text_height - S(1),room * 0.5);
+        inner.h = getPictureHeight(*AItem,inner.w,most - S(4));
+        if (inner.h > 0.0) split = fmin(inner.h + S(4),most);
+        beginPart(PICTURE,SAT_Rect(ARect.x,top,ARect.w,split),inner.h + S(4));
+        inner.y = top + S(2) - MParts[PICTURE].scroll;
+        if (split > 0.0) addPictureClick(*AItem,SAT_Rect(inner.x,inner.y,inner.w,inner.h));
+        if (split > 0.0) drawPicture(*AItem,inner);
+        endPart(PICTURE);
+        if (split > 0.0) fill(SAT_Rect(ARect.x + S(8),top + split,ARect.w - S(16),S(1)),SMIE_ColorButton);
       }
-      drawText(SAT_Rect(ARect.x + S(10),y,width,S(16)),line,SMIE_ColorDim,-1,S(11));
-      y += S(16);
-      line = word;
-      word = "";
+      beginPart(TEXT,SAT_Rect(ARect.x,top + split + S(1),ARect.w,room - split - S(1)),text_height);
+      double y = MParts[TEXT].rect.y + S(2) - MParts[TEXT].scroll;
+      double x = ARect.x + ((split > 0.0) ? S(10) : left);
+      for (const std::string& line : lines) {
+        drawText(SAT_Rect(x,y,ARect.x + ARect.w - bar - x + S(4),S(16)),line,SMIE_ColorDim,-1,S(11));
+        y += S(16);
+      }
+      endPart(TEXT);
     }
+    else if (hasPictures()) drawText(SAT_Rect(ARect.x + left,top + S(3),ARect.w - left - S(6),S(16)),getPictureAdvice(),SMIE_ColorLine,-1,S(11));
+    if (hasPictures()) drawChevron(SAT_Rect(ARect.x + S(3),top + S(2),S(17),S(17)));
+    MSplitter = SAT_Rect(ARect.x,ARect.y - S(3),ARect.w,S(6));
+    addArea(MSplitter,[this,ARect]() { MSplitDrag = true; MSplitGrab = MMouse.y - ARect.y; });
   }
+
+  //----------
+
+  // the hint is set before the picture is drawn, so what is in it can have others
+
+  void addPictureClick(const SMIE_BrowserItem& AItem, SAT_Rect ARect) {
+    std::string text;
+    std::function<void()> click = getPictureClick(AItem,&text);
+    bool hover = isHoverBelow(ARect);
+    if (hover && !text.empty()) MApp->hint = text;
+    if (!click) return;
+    MOnPicture = hover;
+    addArea(ARect,[this,click,ARect]() { if (isHoverBelow(ARect)) click(); });
+  }
+
+  //----------
+
+  void drawChevron(SAT_Rect ARect) {
+    bool closed = MApp->about_closed;
+    bool hover = isHover(ARect);
+    double x = ARect.x + ARect.w * 0.5, y = ARect.y + ARect.h * 0.5, r = S(4);
+    if (hover) fill(ARect,SMIE_ColorHover,S(3));
+    MPainter->setDrawColor(hover ? SMIE_ColorText : SMIE_ColorDim);
+    MPainter->setLineWidth(S(1.5));
+    if (closed) { MPainter->drawLine(x - r * 0.5,y - r,x + r * 0.5,y); MPainter->drawLine(x + r * 0.5,y,x - r * 0.5,y + r); }
+    else        { MPainter->drawLine(x - r,y - r * 0.5,x,y + r * 0.5); MPainter->drawLine(x,y + r * 0.5,x + r,y - r * 0.5); }
+    hint(ARect,std::string(closed ? "Show " : "Hide ") + getPictureTitle());
+    addArea(ARect,[this]() { MApp->about_closed = !MApp->about_closed; MApp->saveLayout(); });
+  }
+
+  //----------
+
+  static SMIE_Strings splitWords(const std::string& AText) {
+    SMIE_Strings words;
+    std::istringstream stream(AText);
+    for (std::string word; stream >> word; ) words.push_back(word);
+    return words;
+  }
+
+  SMIE_Strings wrapText(const std::string& AText, double AWidth) {
+    SMIE_Strings lines;
+    std::string line;
+    for (const std::string& word : splitWords(AText)) {
+      std::string longer = line.empty() ? word : line + " " + word;
+      if (!line.empty() && (textWidth(longer,S(11)) > AWidth)) { lines.push_back(line); longer = word; }
+      line = longer;
+    }
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+  }
+
+  //----------
+
+  void beginPart(int APart, SAT_Rect ARect, double AHeight) {
+    Part& part = MParts[APart];
+    part.rect = ARect;
+    part.height = AHeight;
+    part.scroll = fmax(fmin(part.scroll,AHeight - ARect.h),0.0);
+    MPainter->pushOverlappingClip(ARect);
+  }
+
+  void endPart(int APart) {
+    MPainter->popClip();
+    SAT_Rect thumb;
+    if (!getPartThumb(MParts[APart],&thumb)) return;
+    SAT_Rect track = MParts[APart].rect;
+    track = SAT_Rect(track.x + track.w - S(11),track.y,S(11),track.h);
+    fill(thumb,((MPartDrag == APart) || isHover(track)) ? SMIE_ColorDim : SMIE_ColorLine,S(3));
+    addArea(track,[this,APart]() { MPartDrag = APart; movePart(0.0); });
+  }
+
+  bool getPartThumb(const Part& APart, SAT_Rect* AThumb) const {
+    if ((APart.height <= APart.rect.h + 1.0) || (APart.rect.h < S(16))) return false;
+    double height = fmax(APart.rect.h * APart.rect.h / APart.height,S(12));
+    *AThumb = SAT_Rect(APart.rect.x + APart.rect.w - S(8),APart.rect.y + (APart.rect.h - height) * APart.scroll / (APart.height - APart.rect.h),S(6),height);
+    return true;
+  }
+
+  // ADelta: how far the mouse has moved. beside the thumb, it jumps to the mouse first
+
+  void movePart(double ADelta) {
+    Part& part = MParts[MPartDrag];
+    SAT_Rect thumb;
+    if (!getPartThumb(part,&thumb)) return;
+    double speed = (part.height - part.rect.h) / (part.rect.h - thumb.h);
+    if ((ADelta == 0.0) && ((MMouse.y < thumb.y) || (MMouse.y > thumb.y + thumb.h))) ADelta = MMouse.y - thumb.y - thumb.h * 0.5;
+    part.scroll = fmax(fmin(part.scroll + ADelta * speed,part.height - part.rect.h),0.0);
+  }
+
+protected:
+
+  // is the mouse on this, and can it be seen? for drawPicture
+
+  bool isHoverBelow(SAT_Rect ARect) const { return isHover(ARect) && isHover(MParts[PICTURE].rect) && (MPartDrag < 0) && !MSplitDrag; }
 
 //------------------------------
 private: // searching
@@ -521,6 +718,14 @@ private: // mouse
   //----------
 
   void mouseMove(double ADeltaX, double ADeltaY, uint32_t AState) override {
+    if (MPartDrag >= 0) { movePart(ADeltaY); return; }
+    if (MSplitDrag) {
+      SAT_Rect rect = getRect();
+      double most = rect.y + rect.h - MList.y - S(84);      // the same as in draw()
+      double height = rect.y + rect.h - (MMouse.y - MSplitGrab);
+      MApp->about_height[showsPictures()] = fmax(fmin(height,most),S(34)) / MApp->scale;
+      return;
+    }
     if (!MIsPressed || !MPressed.drop || !MApp->drag.title.empty()) return;
     if ((fabs(MMouse.x - MStart.x) < S(6)) && (fabs(MMouse.y - MStart.y) < S(6))) return;
     MApp->drag.title = MPressed.title;
@@ -534,6 +739,8 @@ private: // mouse
   // if it was dragged, the shell gives it to the panel under the mouse
 
   void mouseRelease(uint32_t AButton) override {
+    MPartDrag = -1;
+    if (MSplitDrag) { MSplitDrag = false; MApp->saveLayout(); return; }
     if (!MIsPressed || (AButton != SAT_BUTTON_LEFT)) return;
     MIsPressed = false;
     std::function<void()> use = MPressed.use;

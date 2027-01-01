@@ -53,7 +53,7 @@ state:
 init:
     s.at = s.bin = s.slice = s.other = -1;
     s.fall = expf(-1.0f / (0.0015f * sr));
-    s.seed = 7u;
+    s.seed = 7u + copy_seed;
 sample:
     const float in[2] = { left, right };
     const double beat = 60.0 / fmaxf(song_tempo,10.0f) * sr;

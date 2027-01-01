@@ -19,7 +19,7 @@ state:
     float dc, jet_dc;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 block:
     float hz = fminf(freq,0.2f * sr) * (2.0f / 3.0f);       // it is blown so hard that the third tone of the pipe is heard, so the pipe is longer
     s.pole = pipe_pole(bright,sr);

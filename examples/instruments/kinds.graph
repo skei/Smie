@@ -1,0 +1,115 @@
+smie-graph 24
+
+# four kinds of oscillators and three kinds of filters, each with a list to choose from. only the ones that are chosen use the processor
+
+plugin name        "Smie Kinds"
+plugin id          "audio.skei.smie.kinds"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+plugin mode        poly
+
+node keys notes 120 -100
+
+node oscillator container 0 20
+pin oscillator in param choice = 0 min 0 max 3 show "waves/string/bell/two saws"
+pin oscillator in param freq = 110 min 20 max 10000 unit Hz scale log
+pin oscillator in signal gate
+pin oscillator out signal out
+choose oscillator waves string1 bell two_saws
+show oscillator
+node waves wavetable 0 0 oscillator
+set waves.position 0.45
+node string1 string 190 0 oscillator
+set string1.ring 6
+node bell fm 380 0 oscillator
+set bell.ratio 3.5
+node strike envelope 380 -130 oscillator
+set strike.decay 1.5
+set strike.sustain 0.1
+node two_saws container 570 0 oscillator
+pin two_saws in param freq = 110 min 20 max 10000 unit Hz scale log
+pin two_saws out signal out
+node saw1 saw 0 80 two_saws
+node tune transpose 140 0 two_saws
+set tune.cents 9
+node saw2 saw 140 80 two_saws
+node both mix 40 160 two_saws
+node half gain 40 240 two_saws
+set half.gain 0.5
+
+node loudness envelope 330 40
+show loudness
+set loudness.attack 0.005
+set loudness.decay 1
+set loudness.sustain 0.7
+set loudness.release 0.4
+node vca multiply 120 220
+
+node tone container 120 300
+pin tone in param choice = 0 min 0 max 2 show "ladder/comb/vowel"
+pin tone in signal in
+pin tone in param cutoff = 2500 min 20 max 18000 unit Hz scale log
+pin tone in param freq = 220 min 20 max 5000 unit Hz scale log
+pin tone out signal out
+choose tone ladder1 comb1 vowel1
+show tone
+node ladder1 ladder 0 0 tone
+node comb1 comb 190 0 tone
+node vowel1 vowel 380 0 tone
+
+node volume gain 120 460
+show volume
+set volume.gain 0.3
+node out audio_out 120 640
+
+wire keys.freq oscillator.freq
+wire keys.gate oscillator.gate
+wire oscillator.freq waves.freq
+wire oscillator.freq string1.freq
+wire oscillator.freq bell.freq
+wire oscillator.freq two_saws.freq
+wire oscillator.gate string1.gate
+wire oscillator.gate strike.gate
+wire strike.out bell.mod
+wire two_saws.freq saw1.freq
+wire two_saws.freq tune.freq
+wire tune.out saw2.freq
+wire saw1.out both.a
+wire saw2.out both.b
+wire both.out half.in
+wire half.out two_saws.out
+wire waves.out oscillator.out
+wire string1.out oscillator.out
+wire bell.out oscillator.out
+wire two_saws.out oscillator.out
+wire keys.gate loudness.gate
+wire oscillator.out vca.a
+wire loudness.out vca.b
+wire vca.out tone.in
+wire keys.freq tone.freq
+wire tone.in ladder1.in
+wire tone.in comb1.in
+wire tone.in vowel1.in
+wire tone.cutoff ladder1.cutoff
+wire tone.freq comb1.freq
+wire ladder1.out tone.out
+wire comb1.out tone.out
+wire vowel1.out tone.out
+wire tone.out volume.in
+wire volume.out out.left
+
+knob oscillator.choice "Oscillator"
+knob tone.choice "Filter"
+knob waves.position "Wave"
+knob string1.ring "Ring"
+knob bell.ratio "Bell"
+knob tone.cutoff "Cutoff"
+knob vowel1.vowel "Vowel"
+knob loudness.release "Release"
+knob volume.gain "Volume"
+preset "Waves" oscillator.choice 0 tone.choice 0
+preset "Strings in a tube" oscillator.choice 1 tone.choice 1
+preset "Talking saws" oscillator.choice 3 tone.choice 2

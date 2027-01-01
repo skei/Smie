@@ -13,6 +13,8 @@ static float saw_blep(float t, float dt) {
 }
 state:
     float phase;
+init:
+    s.phase = copy_start;
 sample:
       float dt = fabsf(freq + fm) / sr;
       if (dt > 0.5f) dt = 0.5f;

@@ -23,6 +23,8 @@
 // closed in the list of files until somebody opens them. there are hundreds of setups
 
 #define SMIE_CLOSED_FOLDERS "examples/effects, examples/instruments, examples/other, examples/recipes, examples/setups"
+#define SMIE_ABOUT_HEIGHT 76.0f
+#define SMIE_ABOUT_HEIGHT_PICTURE 200.0f
 
 class SMIE_App;
 class SMIE_Panel;
@@ -163,6 +165,8 @@ public:
   int                     knob_size   = 1;        // the largest in the panel "knobs", see smie_ext_knobs.h
   std::set<std::string>   open_groups = {};       // in the list of modules
   std::set<std::string>   closed_folders = readNames(SMIE_CLOSED_FOLDERS);     // in the list of files
+  double                  about_height[2] = { SMIE_ABOUT_HEIGHT, SMIE_ABOUT_HEIGHT_PICTURE };    // of what is under those lists: only text, and with a picture of the module
+  bool                    about_closed = false;   // the picture is hidden
   bool                    can_listen  = true;     // play the files that are looked at, before they are chosen
   Popup                   popup       = {};
   Ask                     ask         = {};     // use isAsking() to see if there is one
@@ -697,6 +701,9 @@ public: // what the user changed in the layout. the config file is never changed
     if (knob_size != 1) text += "knobs = " + std::to_string(knob_size) + "\n";
     if (!open_groups.empty()) text += "groups = " + SMIE_Quote(joinNames(open_groups)) + "\n";
     if (joinNames(closed_folders) != SMIE_CLOSED_FOLDERS) text += "closed = " + SMIE_Quote(joinNames(closed_folders)) + "\n";
+    if (about_height[0] != SMIE_ABOUT_HEIGHT) text += "about = " + SMIE_FloatToText((float)about_height[0]) + "\n";
+    if (about_height[1] != SMIE_ABOUT_HEIGHT_PICTURE) text += "about_picture = " + SMIE_FloatToText((float)about_height[1]) + "\n";
+    if (about_closed) text += "about_closed = 1\n";
     text += "original = " + MOriginal + "\n";
     if (is_sound_changed) {
       own_host->sound["tempo"] = SMIE_FloatToText(own_host->tempo);
@@ -711,6 +718,9 @@ public: // what the user changed in the layout. the config file is never changed
 
   void resetLayout() {
     scale = MConfig.getFloat("app","scale",1.0f);
+    about_height[0] = SMIE_ABOUT_HEIGHT;
+    about_height[1] = SMIE_ABOUT_HEIGHT_PICTURE;
+    about_closed = false;
     loadLayout(MConfig);
     saveLayout();
   }
@@ -892,6 +902,9 @@ private:
     knob_size = (int)limit(state.getFloat("app","knobs",(float)knob_size),0.0f,9.0f);
     open_groups = readNames(state.get("app","groups"));
     closed_folders = readNames(state.get("app","closed",SMIE_CLOSED_FOLDERS));
+    about_height[0] = limit(state.getFloat("app","about",SMIE_ABOUT_HEIGHT),20.0f,2000.0f);
+    about_height[1] = limit(state.getFloat("app","about_picture",SMIE_ABOUT_HEIGHT_PICTURE),20.0f,2000.0f);
+    about_closed = (state.getFloat("app","about_closed",0.0f) != 0.0f);
     can_listen = (state.getFloat("app","listen",1.0f) != 0.0f);
     if (own_host && (state.get("sound","settings") == getSoundSettings())) {       // else the settings have changed since then
       for (auto& item : own_host->sound) item.second = state.get("sound",item.first,item.second);

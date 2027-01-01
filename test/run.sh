@@ -109,7 +109,7 @@ function part_code {
 
   # the generated c code
 
-  for f in live all synth_live lead_live container_live fast_live switch_live; do gcc -std=c99 -Wall -Werror -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -c "$TEMP/$f.c" -o "$TEMP/$f.o" || fail "$f.c"; done
+  for f in live all synth_live lead_live container_live fast_live switch_live choice_live order_live copies_live; do gcc -std=c99 -Wall -Werror -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -c "$TEMP/$f.c" -o "$TEMP/$f.o" || fail "$f.c"; done
   gcc -std=c99 -c "$TEMP/broken.c" -o "$TEMP/broken.o" 2>&1 | grep -q "broken.mod:5:" || fail "errors should point at the .mod file"
 
   build/smie-cli export examples/effects/echo.graph --target c --out "$TEMP/c" >/dev/null || fail "export c"
@@ -200,7 +200,7 @@ function part_export {
 
   [ -n "$VALIDATOR" ] || echo "skipped: clap-validator was not found"
   JOBS=$(( $(nproc) - 1 )); [ $JOBS -ge 1 ] || JOBS=1; [ $JOBS -le 6 ] || JOBS=6
-  NAMES="icicles smoke choir mael synth lead beat echo drone tabs paths talk mosaic blobs hello spiral blocks clang dream mirror tunnel flight orbit babble order draw life patchbay upside finger radio relief lava drawing stars window rain paint harp ghost pad space duck drums chords arp pattern tuned robot bells waves samples amp glitch octaves broken shadow hand dictator jump time scrub sweep multiband layers follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain"
+  NAMES="moves swarm chimes ensemble kinds pedals icicles smoke choir mael synth lead beat echo drone tabs paths talk mosaic blobs hello spiral blocks clang dream mirror tunnel flight orbit babble order draw life patchbay upside finger radio relief lava drawing stars window rain paint harp ghost pad space duck drums chords arp pattern tuned robot bells waves samples amp glitch octaves broken shadow hand dictator jump time scrub sweep multiband layers follow parts sync phases players reeds cymbal slow clouds walls places groove singer mouth skin banjo saxophone glass whistle epiano tubes show compressor gate limiter equalizer echoes shaper timeline surprise terrain"
   mkdir -p "$TEMP/said"
   for name in $NAMES; do
     while [ $(jobs -rp | wc -l) -ge $JOBS ]; do wait -n; done
@@ -245,6 +245,7 @@ function part_export {
   "$TEMP/smie_vst3_host" "$TEMP/drums/"*.vst3 outputs || fail "more outputs as vst3"
   "$TEMP/smie_host" "$TEMP/arp/"*.clap texts > "$TEMP/texts.txt"
   grep -q "^Order: names up = 1, up-down = 3, random = 5,$" "$TEMP/texts.txt" || { fail "names for the values"; cat "$TEMP/texts.txt"; }
+  "$TEMP/smie_host" "$TEMP/pedals/"*.clap texts | grep -q "^Order: names drive > phaser > echo > room = 0, drive > room > phaser > echo = 12, room > echo > phaser > drive = 23,$" || fail "the order as text"
   grep -q "^Octaves: steps 1 = 1, 3 = 3, 4 = 4,$" "$TEMP/texts.txt" && grep -q "^Hold: names off = 0, on = 1, on = 1,$" "$TEMP/texts.txt" || { fail "whole numbers in the host"; cat "$TEMP/texts.txt"; }
   "$TEMP/smie_host" "$TEMP/chords/"*.clap sends || fail "sending notes"
   "$TEMP/smie_vst3_host" "$TEMP/chords/"*.vst3 sends || fail "sending notes as vst3"
@@ -366,6 +367,23 @@ function part_window {
   ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/drop.txt" || fail "smie_window_host"
   for wire in "in.left gain1.in" "gain1.out out.left" "noise1.out out.right"; do grep -aq "^wire $wire" "$TEMP/drop_state" || { fail "dropping modules: $wire"; grep -a "^wire" "$TEMP/drop_state"; }; done
 
+  # loose pins: a wire that is let go with alt or ctrl, on to the next one, and on a wire that is there. one of them is taken away again
+
+  (
+    drag_wire() { xdotool mousemove $1 $2 mousedown 1; sleep 0.1; xdotool mousemove $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 0.1; xdotool mousemove $3 $4; sleep 0.1; [ -z "$5" ] || xdotool keydown $5; sleep 0.1; xdotool mouseup 1; sleep 0.1; [ -z "$5" ] || xdotool keyup $5; sleep 0.3; }
+    echo "show wait 1000"; sleep 2
+    drag_wire 484 209 300 280 alt
+    drag_wire 300 280 300 400 ctrl
+    drag_wire 300 400 484 461
+    xdotool keydown alt mousemove 515 330 mousedown 1 mousemove 560 320 mousemove 620 320 mouseup 1 keyup alt; sleep 0.3
+    echo "save $TEMP/pins_state"; sleep 0.3
+    xdotool mousemove 300 280 click --repeat 2 --delay 60 1; sleep 0.4
+    echo "save $TEMP/pins_state2 quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/pins.txt" || fail "smie_window_host"
+  for wire in "in.left pin1.in" "pin1.out pin2.in" "pin2.out out.left" "in.right pin3.in" "pin3.out out.right"; do grep -aq "^wire $wire" "$TEMP/pins_state" || { fail "loose pins: $wire"; grep -a "^wire" "$TEMP/pins_state"; }; done
+  grep -aq "^node pin3 thru 182 153" "$TEMP/pins_state" || fail "moving a loose pin"
+  grep -aq "^wire in.left pin2.in" "$TEMP/pins_state2" || fail "a wire that stays without its loose pin"
+
   # all the modules small. see src/graph/smie_closer.h
 
   (
@@ -466,6 +484,41 @@ function part_panels {
   tr '\n' ' ' < "$TEMP/layout1.cfg" | grep -q "\[windows\] 1 = 300 100 .*\[window.1\] root = split-v .* = tabs knobs .* = tabs modules" || { fail "dragging panels to other windows"; cat "$TEMP/layout1.cfg"; }
   grep -aq "node audio_in1" "$TEMP/windows_state" || fail "dragging a module from another window"
   grep -q "inspector knobs" "$TEMP/layout2.cfg" && ! grep -q "windows" "$TEMP/layout2.cfg" || { fail "closing a window with panels"; cat "$TEMP/layout2.cfg"; }
+  rm -f "$LAYOUT"
+
+  # under the list of modules: drag the line above it, and hide the picture
+
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 60 97 click 1 type --delay 50 "lorenz"; sleep 1.5
+    xdotool mousemove 60 498 mousedown 1 mousemove 60 450 mousemove 60 398; sleep 0.2; xdotool mouseup 1; sleep 0.3
+    cp "$LAYOUT" "$TEMP/about1.cfg"
+    xdotool mousemove 11 408 click 1; sleep 0.3
+    cp "$LAYOUT" "$TEMP/about2.cfg"
+    echo "quit"
+  ) | "$TEMP/smie_window_host" build/smie.clap > "$TEMP/about.txt" || fail "under the list of modules"
+  grep -q "^about_picture = 300$" "$TEMP/about1.cfg" && ! grep -q "about_closed" "$TEMP/about1.cfg" || { fail "making it higher under the list"; cat "$TEMP/about1.cfg"; }
+  grep -q "^about_closed = 1$" "$TEMP/about2.cfg" || { fail "hiding the picture under the list"; cat "$TEMP/about2.cfg"; }
+  rm -f "$LAYOUT"
+
+  # a click on the picture opens the manual there, each program in its own way. and under the list of files, a click on the front opens the graph
+
+  mkdir -p "$TEMP/docs" "$TEMP/tools" "$TEMP/readers" && cp tools/open_manual.sh "$TEMP/tools/" && cp docs/smie-manual.pages "$TEMP/docs/" && echo "not a book" > "$TEMP/docs/smie-manual.pdf"
+  echo 'cat "'"$TEMP"'/reader"' > "$TEMP/readers/xdg-mime"
+  for name in xreader okular firefox xdg-open; do echo 'echo "'$name' $*" >> "'"$TEMP"'/read.txt"' > "$TEMP/readers/$name"; done
+  sed -i '1i #!/bin/bash' "$TEMP"/readers/*; chmod +x "$TEMP"/readers/*
+  (
+    echo "show wait 1000"; sleep 2
+    xdotool mousemove 60 97 click 1 type --delay 50 "lorenz"; sleep 1.5
+    xdotool mousemove 50 560; sleep 0.3
+    for name in xreader okularApplication_pdf firefox something; do echo $name.desktop > "$TEMP/reader"; xdotool click 1; sleep 0.5; done
+    xdotool mousemove 103 70 click 1; sleep 0.5; xdotool mousemove 60 97 click 1 type --delay 50 "epiano"; sleep 1.5
+    xdotool mousemove 80 520; sleep 0.3; xdotool click 1; sleep 1
+    echo "save $TEMP/front_state quit"
+  ) | PATH="$TEMP/readers:$PATH" "$TEMP/smie_window_host" build/smie.clap > "$TEMP/manual.txt" || fail "opening the manual"
+  PAGE=$(grep "^lorenz " docs/smie-manual.pages | cut -d' ' -f2)
+  printf '%s\n' "xreader --named-dest=module-lorenz $TEMP/docs/smie-manual.pdf" "okular --page $PAGE $TEMP/docs/smie-manual.pdf" "firefox file://$TEMP/docs/smie-manual.pdf#page=$PAGE" "xdg-open $TEMP/docs/smie-manual.pdf" | cmp -s - "$TEMP/read.txt" || { fail "opening the manual at a module"; cat "$TEMP/read.txt"; }
+  grep -aq "Electric Piano" "$TEMP/front_state" || { fail "a click on the front under the list of files"; grep -a "^plugin" "$TEMP/front_state"; }
   rm -f "$LAYOUT"
 
   # a graph from another folder, chosen with the keys. it is saved there too
@@ -726,13 +779,17 @@ function part_programs {
 
   # the standalone program. it saves what is open when it stops, and has it next time
 
-  if command -v jackd >/dev/null; then
-    export JACK_DEFAULT_SERVER="smie_test_$$"
+  # never to the real speakers, or from a microphone or a keyboard that is there: pipewire has a libjack of its own, that doesn't care about the name of the server
+
+  JACK_FOLDER=$(ldconfig -p | grep "libjack.so.0 .*x86-64" | grep -v pipewire | head -1 | sed 's/.*=> //; s|/[^/]*$||')
+  if command -v jackd >/dev/null && [ -n "$JACK_FOLDER" ]; then
+    export LD_LIBRARY_PATH="$JACK_FOLDER" JACK_NO_START_SERVER=1 JACK_DEFAULT_SERVER="smie_test_$$"
     jackd -r -d dummy -r 44100 -p 256 > "$TEMP/jackd.txt" 2>&1 &
     JACKD=$!
     sleep 1
   else echo "skipped: jackd is not installed"; fi
-  build/smie examples/other/drone.graph > "$TEMP/standalone.txt" 2>&1 &
+  SILENT=; [ -n "$JACKD" ] || SILENT=--no-connect
+  build/smie $SILENT examples/other/drone.graph > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
   [ -n "$JACKD" ] && { jack_lsp -c 2>/dev/null | grep -q "Smie:out_left" || fail "the standalone program and jack"; jack_lsp | grep -q "Smie:midi_in" || fail "midi through jack"; jack_lsp | grep -q "Smie:out8_right" || fail "more outputs through jack"; jack_lsp | grep -q "Smie:midi_out" || fail "midi out through jack"; }
@@ -777,12 +834,13 @@ function part_programs {
   sleep 10                                                # it saves every ten seconds
   kill -0 $SMIE || fail "the standalone program stopped"
   kill $SMIE $JACKD
+  SILENT=--no-connect                                     # the server is gone, and no other one should be used
   wait $SMIE 2>/dev/null
   grep -aq "Smie Drone" "$TEMP/home/.local/state/smie/audio.skei.smie.session" || fail "the standalone program should save what is open"
 
   # write a new module, without a file to begin with. then the program is killed before a change is saved
 
-  build/smie > "$TEMP/standalone.txt" 2>&1 &
+  build/smie $SILENT > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
   K="xdotool key --delay 40"
@@ -802,7 +860,7 @@ function part_programs {
   UNSAVED="$TEMP/home/.local/state/smie/unsaved"
   mkdir "$TEMP/keep" && mv "$UNSAVED"/*louder.mod "$TEMP/keep/"
   echo "module x" > "$UNSAVED/%2Fsome%2Fmodules%2Fknob.mod"
-  build/smie examples/other/drone.graph > "$TEMP/standalone.txt" 2>&1 &
+  build/smie $SILENT examples/other/drone.graph > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
   xdotool mousemove 203 12 click 1; sleep 0.3; xdotool mousemove 260 130; sleep 0.2; xdotool click 1; sleep 0.5
@@ -812,7 +870,7 @@ function part_programs {
 
   # and with the text editor, which has another name and id, it comes back
 
-  build/smie --config text_editor "$TEMP/modules/louder.mod" > "$TEMP/standalone.txt" 2>&1 &
+  build/smie $SILENT --config text_editor "$TEMP/modules/louder.mod" > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
   xdotool mousemove 300 300 click 1; $K ctrl+s; sleep 1
@@ -825,7 +883,7 @@ function part_programs {
   mkdir "$TEMP/tabs"
   for i in 1 2 3; do echo "file $i" > "$TEMP/tabs/number$i.txt"; done
   printf '%0200d\n' 0 > "$TEMP/tabs/number2.txt"
-  build/smie --config text_editor "$TEMP/tabs/number1.txt" > "$TEMP/standalone.txt" 2>&1 &
+  build/smie $SILENT --config text_editor "$TEMP/tabs/number1.txt" > "$TEMP/standalone.txt" 2>&1 &
   SMIE=$!
   sleep 2
   xdotool mousemove 300 300 click 1; sleep 0.2                    # there is no window manager here, so a new window has no keys until it is clicked

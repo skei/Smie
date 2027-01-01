@@ -25,6 +25,15 @@
 | `song_tempo` {^song_tempo} | beats per minute |
 | `song_playing` {^song_playing} | 1 or 0 |
 
+**Which copy it is** (in a container with many of the same, see [[Many of the same]])
+
+| name | what it is |
+|---|---|
+| `copy_number` {^copy_number} | 0 in the first, 1 in the next. 0 outside of such a container |
+| `copy_count` {^copy_count} | how many are on. In `init:` the most there can be. 1 outside |
+| `copy_start` {^copy_start} | 0 to 1, spread out evenly: where a wave should begin |
+| `copy_seed` {^copy_seed} | a whole number to add to the seed of something random |
+
 **About this note** (only in the voices, else 0)
 
 | name | what it is |

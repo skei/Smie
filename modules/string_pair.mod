@@ -27,7 +27,7 @@ state:
     uint32_t seed;
     int was_open;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 block:
     float hz = fminf(freq,0.2f * sr);
     float cents = powf(2.0f,apart / 2400.0f);

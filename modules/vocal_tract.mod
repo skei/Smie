@@ -96,7 +96,7 @@ state:
     float out0, out1;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
     for (int i=1; i<tract_nose; i++) {
       float one = tract_nose_width(i - 1), two = tract_nose_width(i);
       s.tract.nose_bend[i] = (one * one - two * two) / (one * one + two * two);

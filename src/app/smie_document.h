@@ -21,6 +21,8 @@
 #include "core/smie_theme.h"
 #include "export/smie_export.h"
 #include "front/smie_knob_sign.h"
+#include "graph/smie_order.h"
+#include "graph/smie_copies.h"
 #include "graph/smie_container.h"
 #include "graph/smie_closer.h"
 #include "graph/smie_drop.h"
@@ -306,7 +308,9 @@ public: // changing the graph
   // AName: changes in a row with the same name are undone together (like dragging a knob)
 
   void changed(const std::string& AName="", bool ACompile=true) {
+    graph.updateChoices();
     const std::string& AEdit = edit_group.empty() ? AName : edit_group;
+    graph.fitThrus(library);
     std::string now = graph.toText();
     if (now == MSaved) return;
     if (!hasFile()) { MPath = ""; MPathUndo = 0; }        // the way forward to it is gone
@@ -343,6 +347,7 @@ public: // changing the graph
 
   bool compile() {
     revision++;
+    graph.fitThrus(library);
     if (graph.knobs.size() > SMIE_MAX_KNOBS) {
       fail("there can't be more than " + std::to_string(SMIE_MAX_KNOBS) + " knobs");
       return false;
@@ -435,7 +440,14 @@ public: // copying
 
   void insert(const SMIE_Graph& APart, float AMoveX, float AMoveY) {
     insertPart(APart,AMoveX,AMoveY);
+    if (selection.size() == 1) join(selection[0]);
     changed();
+  }
+
+  // what comes into a container that chooses, or with any order, is one of them
+
+  void join(const std::string& AName) {
+    if (!SMIE_Order::join(&graph,library,AName)) SMIE_Choice::join(&graph,library,AName);
   }
 
   void insertPart(const SMIE_Graph& APart, float AMoveX, float AMoveY) {
@@ -456,6 +468,7 @@ public: // copying
     for (size_t i=first; i<graph.nodes.size(); i++) {
       std::string* parent = &graph.nodes[i].parent;
       *parent = parent->empty() ? scope : names[*parent];
+      for (std::string& name : graph.nodes[i].choices) name = names[name];
     }
     for (const SMIE_Wire& wire : part.wires) {
       graph.wires.push_back({ names[wire.from_node], wire.from_pin, names[wire.to_node], wire.to_pin });
@@ -479,6 +492,7 @@ public: // nodes
     if (!error.empty()) { fail(error); return; }
     graph.nodes.back().parent = scope;
     showAll(&graph.nodes.back());
+    join(name);
     select(name);
     changed();
   }
@@ -508,10 +522,36 @@ public: // nodes
 
   //----------
 
+  // a loose pin, that holds a wire in place. AWire: one that is there, or a new one where the end that is empty goes to the pin
+
+  void addLoosePin(const SMIE_Wire& AWire, float AXpos, float AYpos) {
+    SMIE_Graph before = graph;
+    std::string name = findFreeName("pin1");
+    std::string error;
+    if (!AWire.from_node.empty() && !AWire.to_node.empty()) error = graph.addThru(name,AWire,AXpos,AYpos);
+    else {
+      SMIE_Wire wire = AWire;
+      if (wire.to_node.empty()) { wire.to_node = name; wire.to_pin = "in"; }
+      else { wire.from_node = name; wire.from_pin = "out"; }
+      if (findKnob(wire.to_node,wire.to_pin) >= 0) error = "this is a knob on the plugin. remove the knob first";
+      if (error.empty()) error = graph.addNode(name,"thru",AXpos,AYpos);
+      if (error.empty()) {
+        graph.nodes.back().parent = scope;
+        error = graph.connect(library,wire);
+      }
+    }
+    if (!error.empty()) { graph = before; fail(error); return; }
+    select(name);
+    changed();
+  }
+
+  //----------
+
   void removeSelected() {
     if (selection.empty()) return;
     size_t knobs = graph.knobs.size();
-    for (const std::string& name : selection) graph.removeNode(name);
+    for (const std::string& name : selection) if (!graph.isThru(name)) graph.removeNode(name);
+    for (const std::string& name : selection) graph.removeThru(name);         // the wire is still there, without the pin
     selection.clear();
     if (graph.knobs.size() != knobs) MKnobsChanged = true;
     changed();
@@ -520,10 +560,9 @@ public: // nodes
   //----------
 
   void connect(const SMIE_Wire& AWire) {
-    const SMIE_Wire* old = graph.findInputWire(AWire.to_node,AWire.to_pin);
-    if (old && (old->from_node == AWire.from_node) && (old->from_pin == AWire.from_pin)) return;
+    if (hasWire(AWire)) return;
     int knob = findKnob(AWire.to_node,AWire.to_pin);
-    if (knob >= 0) { fail("this is a knob on the plugin. remove the knob first"); return; }
+    if ((knob >= 0) && !graph.isMover(library,AWire)) { fail("this is a knob on the plugin. remove the knob first"); return; }
     std::string error = graph.connect(library,AWire);
     if (!error.empty()) { fail(error); return; }
     changed();
@@ -534,7 +573,7 @@ public: // nodes
   // would this wire make a loop, that a module like delay1 makes possible?
 
   bool needsDelay(const SMIE_Wire& AWire, const std::string& AModule) const {
-    if (findKnob(AWire.to_node,AWire.to_pin) >= 0) return false;
+    if ((findKnob(AWire.to_node,AWire.to_pin) >= 0) && !graph.isMover(library,AWire)) return false;
     SMIE_Graph test = graph;
     return !test.connect(library,AWire).empty() && putBetween(&test,AWire,AModule,0,0).empty();
   }
@@ -557,30 +596,29 @@ public: // nodes
 
   //----------
 
+  bool hasWire(const SMIE_Wire& AWire) const {
+    for (const SMIE_Wire& wire : graph.wires) if ((wire.from_node == AWire.from_node) && (wire.from_pin == AWire.from_pin) && (wire.to_node == AWire.to_node) && (wire.to_pin == AWire.to_pin)) return true;
+    return false;
+  }
+
   void disconnect(const std::string& ANode, const std::string& APin) {
-    for (size_t i=0; i<graph.wires.size(); i++) {
-      if ((graph.wires[i].to_node == ANode) && (graph.wires[i].to_pin == APin)) {
-        graph.wires.erase(graph.wires.begin() + i);
-        changed();
-        return;
-      }
-    }
+    const SMIE_Wire* wire = graph.findInputWire(ANode,APin);
+    if (wire) disconnect(SMIE_Wire(*wire));
+  }
+
+  void disconnect(const SMIE_Wire& AWire) {
+    graph.disconnect(AWire);
+    changed();
   }
 
   // from one input to another. everything stays as it was if it can't be done
 
   void moveWire(const SMIE_Wire& AOld, const SMIE_Wire& ANew) {
     if ((AOld.to_node == ANew.to_node) && (AOld.to_pin == ANew.to_pin)) return;
-    std::vector<SMIE_Wire> previous = graph.wires;
-    for (size_t i=0; i<graph.wires.size(); i++) {
-      if ((graph.wires[i].to_node == AOld.to_node) && (graph.wires[i].to_pin == AOld.to_pin)) {
-        graph.wires.erase(graph.wires.begin() + i);
-        break;
-      }
-    }
+    SMIE_Graph previous = graph;
+    graph.disconnect(AOld);
     connect(ANew);
-    if (!graph.findInputWire(ANew.to_node,ANew.to_pin)) graph.wires = previous;
-    else if (graph.findInputWire(ANew.to_node,ANew.to_pin)->from_node != ANew.from_node) graph.wires = previous;
+    if (!hasWire(ANew)) graph = previous;
     changed();
   }
 
@@ -650,10 +688,173 @@ public: // containers
   void packSelected() {
     if (selection.empty()) return;
     std::string name = findFreeName("container1");
-    SMIE_Containers::pack(&graph,library,selection,name);
-    showAll(&graph.nodes.back());
+    const int around = graph.findNode(scope);
+    if ((around >= 0) && graph.nodes[around].is_order) SMIE_Order::putTogether(&graph,library,selection,name);      // with the order they have now
+    else SMIE_Containers::pack(&graph,library,selection,name);
+    showAll(&graph.nodes[graph.findNode(name)]);
     select(name);
     changed();
+  }
+
+  //----------
+
+  // the same, but only one of them is on, and the container has a list to choose from
+
+  void chooseSelected() {
+    if (selection.empty()) return;
+    SMIE_Graph before = graph;
+    std::string name = findFreeName("choice1");
+    bool was_ok = graph.check(library).empty();
+    std::string error = SMIE_Choice::pack(&graph,library,selection,name);
+    SMIE_Strings errors = graph.check(library);
+    if (error.empty() && was_ok && !errors.empty()) error = errors[0];
+    if (!error.empty()) { graph = before; fail(error); return; }
+    graph.nodes[graph.findNode(name)].show = true;
+    select(name);
+    MKnobsChanged = true;
+    changed();
+  }
+
+  // a container that is there
+
+  void changeChoice(const std::string& AContainer) {
+    if (!isContainer(AContainer)) return;
+    SMIE_Graph before = graph;
+    bool was_ok = graph.check(library).empty();
+    std::string error;
+    if (graph.nodes[graph.findNode(AContainer)].is_choice) SMIE_Choice::turnOff(&graph,library,AContainer);
+    else error = SMIE_Choice::turnOn(&graph,AContainer);
+    SMIE_Strings errors = graph.check(library);
+    if (error.empty() && was_ok && !errors.empty()) error = errors[0];
+    if (!error.empty()) { graph = before; fail(error); return; }
+    MKnobsChanged = true;
+    changed();
+  }
+
+  // the same, but all of them run, and the container has blocks that say which one comes first. a container is used as it is
+
+  void orderSelected() {
+    if (selection.empty()) return;
+    SMIE_Graph before = graph;
+    std::string name = getSelected();
+    const bool was_ok = graph.check(library).empty();
+    const bool is_there = isContainer(name) && !graph.nodes[graph.findNode(name)].hasChoices();
+    std::string error;
+    if (is_there) error = SMIE_Order::turnOn(&graph,library,name);
+    else {
+      name = findFreeName("order1");
+      error = SMIE_Order::pack(&graph,library,selection,name);
+    }
+    if (!finishOrder(before,was_ok,error)) return;
+    graph.nodes[graph.findNode(name)].show = true;
+    select(name);
+    changed();
+  }
+
+  // a container that is there
+
+  void changeOrder(const std::string& AContainer) {
+    if (!isContainer(AContainer)) return;
+    SMIE_Graph before = graph;
+    const bool was_ok = graph.check(library).empty();
+    std::string error;
+    if (graph.nodes[graph.findNode(AContainer)].is_choice) error = AContainer + " chooses one of them. turn that off first";
+    else if (graph.nodes[graph.findNode(AContainer)].is_order) SMIE_Order::turnOff(&graph,library,AContainer);
+    else error = SMIE_Order::turnOn(&graph,library,AContainer);
+    if (finishOrder(before,was_ok,error)) changed();
+  }
+
+  bool finishOrder(const SMIE_Graph& ABefore, bool AWasOk, std::string AError) {
+    SMIE_Strings errors = AError.empty() ? graph.check(library) : SMIE_Strings();
+    if (AWasOk && !errors.empty()) AError = errors[0];
+    if (!AError.empty()) { graph = ABefore; fail(AError); return false; }
+    MKnobsChanged = true;
+    return true;
+  }
+
+  // where it is in the container, from 0. -1 = it can't be moved, or something is connected to the order, so nobody knows
+
+  int getPlace(const std::string& ANode) const {
+    const int chooser = graph.findChooser(ANode);
+    if ((chooser < 0) || !graph.nodes[chooser].is_order || graph.findDecider(library,graph.nodes[chooser].name,"order")) return -1;
+    const SMIE_Strings names = SMIE_Graph::getOrder(graph.nodes[chooser]);
+    return std::find(names.begin(),names.end(),ANode) - names.begin();
+  }
+
+  // ASteps: -1 = earlier
+
+  void moveInOrder(const std::string& ANode, int ASteps) {
+    const int chooser = graph.findChooser(ANode), place = getPlace(ANode);
+    if ((chooser < 0) || !graph.nodes[chooser].is_order) return;
+    const SMIE_Node& node = graph.nodes[chooser];
+    if (place < 0) { fail("something is connected to " + node.name + ".order, and that is what moves them"); return; }
+    if ((place + ASteps < 0) || (place + ASteps >= (int)node.choices.size())) return;
+    const SMIE_Strings names = SMIE_Order::moveTo(SMIE_Graph::getOrder(node),ANode,place + ASteps);
+    const SMIE_Pin pin = node.box.inputs[SMIE_Module::findPin(node.box.inputs,"order")];
+    setValue(std::string(node.name),pin,(float)SMIE_Graph::getOrderNumber(names,node.choices));
+    endEdit();
+  }
+
+  // several copies of what is selected. a container that is there already is used as it is
+
+  void copySelectedInside() {
+    if (selection.empty()) return;
+    SMIE_Graph before = graph;
+    std::string name = getSelected();
+    bool was_ok = graph.check(library).empty();
+    if (!isContainer(name) || (graph.nodes[graph.findNode(name)].copies > 1)) {
+      name = findFreeName("copies1");
+      SMIE_Containers::pack(&graph,library,selection,name);
+    }
+    if (!changeCopies(before,was_ok,name,SMIE_USUAL_COPIES)) return;
+    graph.nodes[graph.findNode(name)].show = true;
+    select(name);
+    changed();
+  }
+
+  // a container that is there. 1 = only one of them, as usual
+
+  void changeCopies(const std::string& AContainer, int ACopies) {
+    if (!isContainer(AContainer) || (graph.nodes[graph.findNode(AContainer)].copies == ACopies)) return;
+    SMIE_Graph before = graph;
+    if (changeCopies(before,graph.check(library).empty(),AContainer,ACopies)) changed();
+  }
+
+  // the order in the list. ASteps: -1 = earlier
+
+  void moveChoice(const std::string& ANode, int ASteps) {
+    int number = 0;
+    int chooser = graph.findChooser(ANode,&number);
+    if (chooser < 0) return;
+    SMIE_Strings names = graph.nodes[chooser].choices;
+    int other = number + ASteps;
+    if ((other < 0) || (other >= (int)names.size())) return;
+    std::swap(names[number],names[other]);
+    graph.setChoices(graph.nodes[chooser].name,names);
+    MKnobsChanged = true;
+    changed();
+  }
+
+  // the one that is heard now
+
+  void chooseNode(const std::string& ANode) {
+    int number = 0;
+    int chooser = graph.findChooser(ANode,&number);
+    if ((chooser < 0) || !graph.nodes[chooser].is_choice) return;
+    const SMIE_Node& node = graph.nodes[chooser];
+    const SMIE_Pin pin = node.box.inputs[SMIE_Module::findPin(node.box.inputs,"choice")];
+    if (graph.findInputWire(node.name,pin.name)) { fail("something is connected to " + node.name + ".choice, and that is what chooses"); return; }
+    setValue(std::string(node.name),pin,(float)number);
+    endEdit();
+  }
+
+  // false: it is one of those that can be chosen, but another one is. if something is connected, nobody knows
+
+  bool isHeard(const std::string& ANode) const {
+    int number = 0;
+    int chooser = graph.findChooser(ANode,&number);
+    if ((chooser < 0) || !graph.nodes[chooser].is_choice || graph.findInputWire(graph.nodes[chooser].name,"choice")) return true;
+    return SMIE_Choice::getChosen(graph.nodes[chooser]) == number;
   }
 
   //----------
@@ -663,8 +864,10 @@ public: // containers
     if (!isContainer(name)) return;
     SMIE_Strings inside;
     for (const SMIE_Node& node : graph.nodes) if (node.parent == name) inside.push_back(node.name);
+    const SMIE_Graph before = graph;
+    if (graph.nodes[graph.findNode(name)].is_order) SMIE_Order::turnOff(&graph,library,name);       // as they are now
     std::string error = SMIE_Containers::unpack(&graph,library,name);
-    if (!error.empty()) { fail(error); return; }
+    if (!error.empty()) { graph = before; fail(error); return; }
     selection = inside;
     MKnobsChanged = true;
     changed();
@@ -683,6 +886,9 @@ public: // containers
 
   void removePin(const std::string& AContainer, const std::string& APin) {
     if (!isContainer(AContainer)) return;
+    if (graph.nodes[graph.findNode(AContainer)].is_choice && (APin == "choice")) { fail("this is how one of them is chosen. turn off 'Chooses one' first"); return; }
+    if (graph.nodes[graph.findNode(AContainer)].is_order && (APin == "order")) { fail("this is the order of what is inside. turn off 'Any order' first"); return; }
+    if ((graph.nodes[graph.findNode(AContainer)].copies > 1) && (APin == "copies")) { fail("this is how many copies there are. choose one under 'Copies' first"); return; }
     SMIE_Containers::removePin(&graph,library,AContainer,APin);
     MKnobsChanged = true;
     changed();
@@ -712,10 +918,11 @@ public: // containers
   // how a param looks on the container: the next kind each time
 
   void changeFace(const std::string& AContainer, const std::string& APin) {
-    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "list", "none" };
+    static const SMIE_Strings all = { "knob", "slider", "number", "switch", "button", "list", "none" };
     if (!isContainer(AContainer)) return;
     for (SMIE_Pin& pin : graph.nodes[graph.findNode(AContainer)].box.inputs) {
       if ((pin.name != APin) || (pin.type != SMIE_PIN_PARAM)) continue;
+      const SMIE_Strings faces = SMIE_IsOrder(pin) ? SMIE_Strings{ "order", "knob", "slider", "number", "none" } : all;
       size_t index = std::find(faces.begin(),faces.end(),pin.face) - faces.begin();
       pin.face = faces[(index + 1) % faces.size()];
     }
@@ -1244,7 +1451,7 @@ public: // values and knobs
     int node = graph.findNode(ANode);
     if ((node < 0) || (ADepth > 20)) return false;
     if (graph.nodes[node].isContainer()) {
-      for (const SMIE_Wire& wire : graph.wires) if ((wire.from_node == ANode) && (wire.from_pin == APin) && getShown(wire.to_node,wire.to_pin,AValue,ADepth + 1)) return true;
+      for (const SMIE_Wire& wire : graph.findTargets(ANode,APin)) if (getShown(wire.to_node,wire.to_pin,AValue,ADepth + 1)) return true;
       return false;
     }
     SMIE_SharedValues::const_iterator it = MValues.find(ANode + ".v." + APin);
@@ -1260,14 +1467,14 @@ public: // values and knobs
   void toggleShown() {
     bool any_hidden = false, any_main = false, can_main = false;
     for (const SMIE_Node& node : graph.nodes) {
-      if (!isSelected(node.name)) continue;
+      if (!isSelected(node.name) || node.isThru()) continue;
       if (!node.show) any_hidden = true;
       else if (node.show_main) any_main = true;
       if (hasMain(node)) can_main = true;
     }
     bool show = any_hidden, main = !any_hidden && !any_main && can_main;      // all, main, none, and all again
     for (SMIE_Node& node : graph.nodes) {
-      if (!isSelected(node.name)) continue;
+      if (!isSelected(node.name) || node.isThru()) continue;
       node.show_main = main && hasMain(node);
       if (main) continue;
       node.show = show;
@@ -1288,12 +1495,12 @@ public: // values and knobs
 
   void toggleSmall(const std::map<std::string,float>& AHeights) {
     bool small = false;
-    for (const SMIE_Node& node : graph.nodes) if (isSelected(node.name) && !node.is_small) small = true;
+    for (const SMIE_Node& node : graph.nodes) if (isSelected(node.name) && !node.isThru() && !node.is_small) small = true;
     SMIE_Closer closer;
     for (SMIE_Node& node : graph.nodes) {
       std::map<std::string,float>::const_iterator height = AHeights.find(node.name);
       if ((node.parent != scope) || (height == AHeights.end())) continue;
-      bool changes = isSelected(node.name) && (node.is_small != small);
+      bool changes = isSelected(node.name) && !node.isThru() && (node.is_small != small);
       closer.add(node.ypos,(node.is_small && !changes) ? SMIE_ICON_SIZE : height->second,changes);
       if (changes) node.is_small = small;
     }
@@ -1319,6 +1526,7 @@ public: // values and knobs
   }
 
   void showAll(SMIE_Node* ANode) const {
+    if (ANode->isThru()) return;
     const SMIE_Module* module = findModule(*ANode);
     ANode->show = ANode->show_picture = true;
     ANode->picture_asked = module && module->is_new_picture;
@@ -1341,7 +1549,7 @@ public: // values and knobs
     if (index >= 0) graph.knobs.erase(graph.knobs.begin() + index);
     else {
       if (graph.knobs.size() >= SMIE_MAX_KNOBS) { fail("there can't be more than " + std::to_string(SMIE_MAX_KNOBS) + " knobs"); return; }
-      if (graph.findInputWire(ANode,APin)) { fail("something is connected to it"); return; }
+      if (graph.findDecider(library,ANode,APin)) { fail("something is connected to it"); return; }
       graph.knobs.push_back({ANode,APin,ANode + " " + APin});
       const SMIE_Pin* pin = getKnobPin(graph.knobs.size() - 1);
       if (pin) graph.knobs.back().presets.assign(graph.presets.size(),SMIE_Graph::getValue(graph.nodes[graph.findNode(ANode)],*pin));     // so the presets sound as they did
@@ -2013,12 +2221,25 @@ private:
 
   //----------
 
+  // ABefore comes back if it can't be done
+
+  bool changeCopies(const SMIE_Graph& ABefore, bool AWasOk, const std::string& AContainer, int ACopies) {
+    std::string error = SMIE_Copies::change(&graph,library,AContainer,ACopies);
+    SMIE_Strings errors = graph.check(library);
+    if (error.empty() && AWasOk && !errors.empty()) error = errors[0];
+    if (!error.empty()) { graph = ABefore; fail(error); return false; }
+    MKnobsChanged = true;
+    return true;
+  }
+
+  //----------
+
   // the same as the code generator does
 
   void findParamNodes() {
     SMIE_Graph flat = graph;
     param_nodes.clear();
-    if (graph.hasContainers() && !graph.flatten(&flat).empty()) return;
+    if (graph.needsFlatten() && !graph.flatten(library,&flat).empty()) return;
     flat.useParams(library);
     for (const SMIE_Node& node : flat.nodes) if (node.is_param) param_nodes.insert(node.name);
   }

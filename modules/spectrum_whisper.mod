@@ -12,7 +12,7 @@ state:
     fft_spectrum made;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 sample:
     if (in) {
       const float most = 3.1415927f * amount, first = from * (float)in->size / sr;

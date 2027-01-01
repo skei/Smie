@@ -21,12 +21,19 @@
   double-click background   show everything
   a module as an icon       rest the mouse on it, and it opens as long as the mouse is there. a wire can be let go on it
   double-click container    open it. the names above the graph go back out
+  let go of a wire with alt  a loose pin, that holds the wire there. only to tidy the wires. drag from it to go on
+                            with the wire. when it has wires on both sides, it can be moved, and alt makes one more wire.
+                            ctrl is the same as alt, because some desktops use alt and the mouse themselves
+  alt-click a wire          puts a loose pin on it, and so does a double-click. double-click the pin, or delete it, and the
+                            wire goes straight again
 
   inside a container there are two more boxes, 'in' and 'out', with the pins it has on the outside.
   drag a wire to the box itself to make a new pin
 */
 
+#include "app/smie_manual.h"
 #include "app/smie_panel.h"
+#include "app/smie_preview.h"
 #include "front/smie_front.h"
 #include "extensions/smie_ext_browser.h"
 #include "extensions/smie_ext_pictures.h"
@@ -34,6 +41,8 @@
 
 #define SMIE_MIN_ZOOM  0.2
 #define SMIE_MAX_ZOOM  3.0
+#define SMIE_DOT_SIZE  16.0     // where the mouse can hold a loose pin. what is drawn is smaller
+#define SMIE_PIN_KEYS  (SAT_STATE_ALT | SAT_STATE_CTRL)
 
 //----------------------------------------------------------------------
 
@@ -58,6 +67,7 @@ private:
     std::string   meter;        // the variable, or empty. then it is a param
     bool          is_view = false;    // a picture. pin is the param that is turned in it, if there is one
     bool          is_wired = false;           // something else decides the value
+    bool          is_moved = false;           // something moves it, but the knob is still there
     SMIE_Pin      pin;
     SAT_Rect      rect;
   };
@@ -70,8 +80,14 @@ private:
     bool                is_voice = false;     // runs once for each note
     double              height   = 0.0;       // in units, when it is large
     bool                is_icon  = false;     // small, and not opened. the wires go to the middle of it
+    bool                is_dot   = false;     // a loose pin (thru): the wires go through it
+    SAT_Point           way      = {0,1};     // a loose pin: which way the wire goes through it. the length is 1
     int                 edge     = 0;         // 1 = 'in', 2 = 'out' of the container we are inside. then name is the container
   };
+
+  // from a to d, and it leaves towards b, and arrives from c
+
+  struct Curve { SAT_Point a, b, c, d; };
 
   enum Action { NOTHING, SCROLL, MOVE_NODE, DRAG_WIRE, SELECT, SCROLL_BAR };
 
@@ -95,6 +111,8 @@ private:
   SAT_Rect          MPictureRect  = {};
   SMIE_PictureMouse MPicture      = {};
   SMIE_PictureDrawing MPictureDrawing = {};
+  SMIE_OrderDrag    MOrder        = {};       // the block being dragged, when MDragPin has things in any order
+  SAT_Rect          MOrderRect    = {};
   uint32_t          MWindow       = 0;        // see SMIE_App::window
   SMIE_Pin              MPushPin    = {};
   std::vector<float>    MMeters     = {};     // how they were drawn last time
@@ -115,6 +133,7 @@ private:
   std::string           MIconWait   = "";     // the one that the mouse rests on, and since when
   double                MIconTime   = 0.0;
   double                MEdgeTime   = 0.0;    // when it was scrolled last time. 0 = it isn't at the edge
+  const SMIE_Preview*   MPreview    = nullptr; // only while this one is drawn, instead of the graph
 
 public:
 
@@ -146,24 +165,33 @@ public: // drawing
     if (openIcon()) layout();
     for (const SMIE_Wire& wire : MDocument->graph.wires) {
       if (MDocument->graph.getScope(wire) != MDocument->scope) continue;
-      if ((MAction == DRAG_WIRE) && MWireIsOld && (wire.to_node == MOldWire.to_node) && (wire.to_pin == MOldWire.to_pin)) continue;
+      if ((MAction == DRAG_WIRE) && MWireIsOld && (wire.to_node == MOldWire.to_node) && (wire.to_pin == MOldWire.to_pin) && (wire.from_node == MOldWire.from_node)) continue;
       drawWire(wire);
     }
     for (const NodeBox& box : MBoxes) {
       if (box.edge) drawEdge(box);
-      else drawNode(box);
+      else drawNode(box,MDocument->graph.nodes[MDocument->graph.findNode(box.name)]);
     }
     if (MAction == DRAG_WIRE) {
       const PinBox* pin = findPin(MWireNode,MWirePin,MWireFromInput);
       if (pin) {
-        if (MWireFromInput) drawCurve(MMouse,pin->point,pin->type,true);
-        else drawCurve(pin->point,MMouse,pin->type,true);
+        const NodeBox* fixed = findBox(MWireNode);
+        if (MWireFromInput) drawCurve(getCurve(MMouse,pin->point,nullptr,fixed),pin->type,true);
+        else drawCurve(getCurve(pin->point,MMouse,fixed,nullptr),pin->type,true);
         std::string node, name;
         const NodeBox* over = nullptr;
         const PinBox* over_pin = nullptr;
         if (!findMousePin(&over,&over_pin) && findIconPin(&node,&name)) {
-          frame(findBox(node)->rect,SMIE_ColorSignal,3.0 * Z(),4.0 * Z());
-          MApp->hint = "Let go to connect it to " + node + "." + name + ", or wait, and choose another pin";
+          frame(findBox(node)->rect,SMIE_ColorSignal,3.0 * Z(),(findBox(node)->is_dot ? SMIE_DOT_SIZE * 0.5 : 4.0) * Z());
+          MApp->hint = "Let go to connect it to " + node + "." + name + (findBox(node)->is_dot ? "" : ", or wait, and choose another pin");
+        }
+        else if (!over_pin && MHasMoved) {
+          if (MState & SMIE_PIN_KEYS) {
+            MPainter->setFillColor(getPinColor(pin->type));
+            MPainter->fillCircle(MMouse.x,MMouse.y,5.0 * Z());
+            MApp->hint = "Let go to pin the wire here";
+          }
+          else MApp->hint = "Hold Alt or Ctrl when you let go, to pin the wire here";
         }
       }
     }
@@ -195,6 +223,58 @@ public: // drawing
       }
     }
     return SMIE_ValuePanel::isMoving();
+  }
+
+//------------------------------
+public: // one module that isn't in the graph. only for a panel that is never shown itself, so there is no mouse in it
+//------------------------------
+
+  // AWidth, AHeight: the largest it can be, in pixels. returns the size it gets
+
+  SAT_Point measurePreview(SAT_Painter* APainter, const SMIE_Preview& APreview, double AWidth, double AHeight) {
+    MPainter = APainter;
+    MZoom = 1.0;
+    NodeBox box = layoutPreview(APreview,0,0);
+    MZoom = fmin(fmin(AWidth / box.rect.w,AHeight / box.rect.h),1.0);
+    box = layoutPreview(APreview,0,0);                      // small letters aren't exactly as wide as they should be
+    MZoom *= fmin(AWidth / box.rect.w,1.0);
+    box = layoutPreview(APreview,0,0);
+    MPainter = nullptr;
+    return SAT_Point(box.rect.w,box.rect.h);
+  }
+
+  // as large as it was measured
+
+  void drawPreview(SAT_Painter* APainter, const SMIE_Preview& APreview, double AXpos, double AYpos) {
+    MPainter = APainter;
+    if (MApp->window != MWindow) MPictureDrawing.forget();
+    MWindow = MApp->window;
+    MPictureDrawing.begin(MPainter);
+    MAreas.clear();
+    MMeters.clear();
+    MWatched.clear();
+    MPreview = &APreview;
+    drawNode(layoutPreview(APreview,AXpos,AYpos),APreview.node);
+    MPreview = nullptr;
+    MPainter = nullptr;
+  }
+
+  SAT_Color getWireColor(SMIE_PinType AType) { return getPinColor(AType); }
+
+//------------------------------
+private:
+//------------------------------
+
+  NodeBox layoutPreview(const SMIE_Preview& APreview, double AXpos, double AYpos) {
+    static const SMIE_Pins none = {};
+    const SMIE_Node& node = APreview.node;
+    const SMIE_Module* module = MDocument->findModule(node);
+    NodeBox box;
+    box.name = node.name;
+    box.rect.x = AXpos;
+    box.rect.y = AYpos;
+    layoutBox(&box,box.name,module ? module->inputs : none,module ? module->outputs : none,module,node.show ? (node.show_main ? 1 : 2) : 0,MDocument->showsPicture(node));
+    return box;
   }
 
 //------------------------------
@@ -397,7 +477,8 @@ private:
       box.rect.y = panel.y + (nodes[i].ypos + MOffset.y) * z;
       layoutBox(&box,box.name,module ? module->inputs : none,module ? module->outputs : none,module,nodes[i].show ? (nodes[i].show_main ? 1 : 2) : 0,MDocument->showsPicture(nodes[i]));
       box.height = box.rect.h / z;
-      if (nodes[i].is_small) makeIcon(&box,box.name == MOpenIcon);
+      if (nodes[i].isThru()) makeDot(&box);
+      else if (nodes[i].is_small) makeIcon(&box,box.name == MOpenIcon);
       x1 = fmin(x1,box.rect.x);
       y1 = fmin(y1,box.rect.y);
       y2 = fmax(y2,box.rect.y + box.rect.h);
@@ -407,7 +488,7 @@ private:
       if (MBoxes[i].name == MOpenIcon) { std::rotate(MBoxes.begin() + i,MBoxes.begin() + i + 1,MBoxes.end()); break; }
     }
     int container = MDocument->graph.findNode(MDocument->scope);
-    if (container < 0) return;
+    if (container < 0) { turnDots(); return; }
     if (y2 < y1) {                                        // it is empty
       x1 = panel.x + MOffset.x * z;
       y1 = panel.y + MOffset.y * z;
@@ -427,6 +508,7 @@ private:
     layoutBox(&out,"out",nodes[container].box.outputs,none);
     MBoxes.push_back(in);
     MBoxes.push_back(out);
+    turnDots();
   }
 
   //----------
@@ -497,6 +579,57 @@ private:
     }
   }
 
+  // a loose pin. the corner is set, and the wires go to the middle
+
+  void makeDot(NodeBox* ABox) {
+    double size = SMIE_DOT_SIZE * Z();
+    ABox->is_dot = true;
+    ABox->rect.w = ABox->rect.h = size;
+    ABox->faces.clear();
+    for (PinBox& pin : ABox->pins) pin.point = SAT_Point(ABox->rect.x + size * 0.5,ABox->rect.y + size * 0.5);
+  }
+
+  // when everything has a place: the wire goes through a loose pin in the direction from what is before it to what is after it,
+  // as a cable would. where a new wire can be dragged from it is beside it, where it comes in and goes out
+
+  void turnDots() {
+    double z = Z();
+    for (NodeBox& box : MBoxes) {
+      if (!box.is_dot) continue;
+      const SMIE_Wire* wire = MDocument->graph.findInputWire(box.name,"in");
+      SAT_Point from, to;
+      SMIE_PinType type;
+      SAT_Point middle = SAT_Point(box.rect.x + box.rect.w * 0.5,box.rect.y + box.rect.h * 0.5);
+      SAT_Point before = middle, after = middle;
+      if (wire && findWireEnds(*wire,&from,&to,&type)) before = from;
+      double x = 0.0, y = 0.0;
+      int count = 0;
+      for (const SMIE_Wire& next : MDocument->graph.wires) {
+        if ((next.from_node != box.name) || !findWireEnds(next,&from,&to,&type)) continue;
+        x += to.x;
+        y += to.y;
+        count++;
+      }
+      if (count > 0) after = SAT_Point(x / count,y / count);
+      double length = hypot(after.x - before.x,after.y - before.y);
+      box.way = (length > 1.0) ? SAT_Point((after.x - before.x) / length,(after.y - before.y) / length) : SAT_Point(0,1);
+      for (PinBox& pin : box.pins) {
+        double away = (pin.is_input ? -11.0 : 11.0) * z;
+        pin.rect = SAT_Rect(middle.x + box.way.x * away - 5.0 * z,middle.y + box.way.y * away - 5.0 * z + (pin.is_input ? 6.0 * z : 0.0),10.0 * z,4.0 * z);   // see findMousePin
+        pin.type = getDotType(box.name,pin.type);
+      }
+    }
+  }
+
+  // the color of what comes in. a module that only gets params gives a param
+
+  SMIE_PinType getDotType(const std::string& AName, SMIE_PinType AType) const {
+    const SMIE_Wire* wire = MDocument->graph.findInputWire(AName,"in");
+    const SMIE_Wire* source = wire ? MDocument->graph.findSource(*wire) : nullptr;
+    if (!source || (source->from_node == MDocument->scope)) return AType;
+    return MDocument->param_nodes.count(source->from_node) ? SMIE_PIN_PARAM : AType;
+  }
+
   // the action was used. it is done here, because the heights are known
 
   void finishSmall() {
@@ -551,7 +684,7 @@ private:
 
   bool findIconPin(std::string* ANode, std::string* APin) {
     const NodeBox* box = (MAction == DRAG_WIRE) ? findMouseNode() : nullptr;
-    if (!box || box->edge || !MDocument->graph.nodes[MDocument->graph.findNode(box->name)].is_small) return false;
+    if (!box || box->edge || (!box->is_dot && !MDocument->graph.nodes[MDocument->graph.findNode(box->name)].is_small)) return false;
     SMIE_Wire wire;
     if (MWireFromInput) wire = { "", "", MWireNode, MWirePin };
     else wire = { MWireNode, MWirePin, "", "" };
@@ -574,12 +707,14 @@ private:
       if ((AKnobs == 1) && !AModule.main_params.empty() && !AModule.isMain(pin.name)) continue;
       FaceBox face;
       face.pin = pin;
-      face.is_wired = MDocument->graph.findInputWire(ABox->name,pin.name);
+      face.is_wired = MDocument->graph.findDecider(MDocument->library,ABox->name,pin.name);
+      face.is_moved = !face.is_wired && MDocument->graph.findInputWire(ABox->name,pin.name);
       face.rect = SAT_Rect(x,y,50.0 * z,34.0 * z);
       if (pin.face == "knob") face.rect.h = 52.0 * z;
       if (pin.face == "slider") face.rect.w = 130.0 * z;
       if (pin.face == "number") face.rect.w = 70.0 * z;
       if (pin.face == "list") face.rect.w = 96.0 * z;
+      if (pin.face == "order") face.rect.w = (SMIE_CountOrderNames(SMIE_GetShow(pin)) * 72.0 + 8.0) * z;
       x += face.rect.w;
       height = fmax(height,face.rect.h);
       ABox->faces.push_back(face);
@@ -589,7 +724,7 @@ private:
     if (APicture && AModule.hasView()) {
       FaceBox face;
       int pin = AModule.findDrawnPin();
-      if ((pin >= 0) && !MDocument->graph.findInputWire(ABox->name,AModule.inputs[pin].name)) face.pin = AModule.inputs[pin];
+      if ((pin >= 0) && !MDocument->graph.findDecider(MDocument->library,ABox->name,AModule.inputs[pin].name)) face.pin = AModule.inputs[pin];
       face.is_view = true;
       face.rect = SAT_Rect(ABox->rect.x,y + height + 2.0 * z,AModule.width * z,AModule.height * z);
       height += (AModule.height + 6.0) * z;
@@ -642,19 +777,20 @@ private:
 
   //----------
 
-  void drawNode(const NodeBox& ABox) {
+  void drawNode(const NodeBox& ABox, const SMIE_Node& ANode) {
     double z = Z();
-    const SMIE_Node& node = MDocument->graph.nodes[MDocument->graph.findNode(ABox.name)];
+    const SMIE_Node& node = ANode;
     bool missing = !MDocument->findModule(node);
     bool selected = MDocument->isSelected(ABox.name);
     bool has_inputs = !ABox.pins.empty() && ABox.pins[0].is_input;
     bool container = node.isContainer();
-    for (int i=2; ABox.is_voice && (i>0); i--) {          // looks like there are several of them
+    for (int i=(node.copies > 1) ? 3 : ABox.is_voice ? 2 : 0; i>0; i--) {          // looks like there are several of them
       SAT_Rect behind = SAT_Rect(ABox.rect.x + i * 3.0 * z,ABox.rect.y + i * 3.0 * z,ABox.rect.w,ABox.rect.h);
       fill(behind,SMIE_ColorPanel,4.0 * z);
       frame(behind,SMIE_ColorLine,1.0 * z,4.0 * z);
     }
     addArea(ABox.rect,nullptr);             // what is behind this one can't be clicked
+    if (ABox.is_dot) { drawDot(ABox,selected); return; }
     if (ABox.is_icon) { drawIcon(ABox,node,selected); return; }
     fill(ABox.rect,SMIE_ColorNode,4.0 * z);
     frame(ABox.rect,missing ? SMIE_ColorError : (selected ? SMIE_ColorText : SMIE_ColorLine),(selected ? 2.0 : 1.0) * z,4.0 * z);
@@ -667,8 +803,10 @@ private:
     title.w -= 16.0 * z;
     title.y += has_inputs ? 16.0 * z : 0.0;
     title.h = 20.0 * z;
-    if (MAction == NOTHING) hint(ABox.rect,ABox.name + ": " + (container ? std::string("a container") + ((node.fast > 1) ? ", " + std::to_string(node.fast) + " times as fast" : "") + ". double-click to open it" : missing ? "there is no module called " + node.module : node.module + ". " + MDocument->findModule(node)->about));
-    drawText(title,missing ? node.module + " ?" : ABox.name,missing ? SMIE_ColorError : SMIE_ColorText,0,13.0 * z);
+    if (MAction == NOTHING) hint(ABox.rect,ABox.name + ": " + (container ? std::string("a container") + ((node.fast > 1) ? ", " + std::to_string(node.fast) + " times as fast" : "") + (node.is_choice ? " that chooses between what is inside" : node.is_order ? " with effects in any order" : "") + ((node.copies > 1) ? (node.is_choice ? ", with up to " : " with up to ") + std::to_string(node.copies) + " copies of what is inside" : "") + ". double-click to open it" : missing ? "there is no module called " + node.module : node.module + ". " + MDocument->findModule(node)->about));
+    drawText(title,missing ? node.module + " ?" : ABox.name,missing ? SMIE_ColorError : MDocument->isHeard(ABox.name) ? SMIE_ColorText : SMIE_ColorDim,0,13.0 * z);
+    const int place = MPreview ? -1 : MDocument->getPlace(ABox.name);
+    if (place >= 0) drawText(SAT_Rect(title.x - 3.0 * z,title.y,14.0 * z,title.h),std::to_string(place + 1),SMIE_ColorParam,-1,12.0 * z);      // the first, the second ..
     for (const FaceBox& face : ABox.faces) if (face.is_view) drawView(node,face);
     for (const FaceBox& face : ABox.faces) {
       if (face.is_view) continue;
@@ -676,6 +814,36 @@ private:
       else drawMeter(ABox.name,face);
     }
     drawPins(ABox);
+  }
+
+  //----------
+
+  // the pins are only shown when the mouse is there
+
+  void drawDot(const NodeBox& ABox, bool ASelected) {
+    if (ABox.pins.size() != 2) return;
+    double z = Z();
+    SAT_Point p = ABox.pins[0].point;
+    MPainter->setFillColor(getPinColor(ABox.pins[0].type));
+    MPainter->fillCircle(p.x,p.y,5.0 * z);
+    if (ASelected || (isHover(ABox.rect) && (MAction == NOTHING))) {
+      MPainter->setDrawColor(ASelected ? SMIE_ColorText : SMIE_ColorDim);
+      MPainter->setLineWidth(1.5 * z);
+      MPainter->drawCircle(p.x,p.y,7.5 * z);
+    }
+    const SMIE_Wire* wire = MDocument->graph.findInputWire(ABox.name,"in");
+    const SMIE_Wire* source = wire ? MDocument->graph.findSource(*wire) : nullptr;
+    const std::string what = source ? source->from_node + "." + source->from_pin : "nothing comes in";
+    if (MAction != NOTHING) return;
+    const NodeBox* node = nullptr;
+    const PinBox* pin = nullptr;
+    if (findMousePin(&node,&pin) && (node == &ABox)) {
+      double away = (pin->is_input ? -10.0 : 10.0) * z;
+      MPainter->setFillColor(SMIE_ColorText);
+      MPainter->fillCircle(p.x + ABox.way.x * away,p.y + ABox.way.y * away,3.0 * z);
+      MApp->hint = ABox.name + ": " + what + (pin->is_input ? ". drag to move the wire that comes in" : ". drag for one more wire from here");
+    }
+    else hint(ABox.rect,ABox.name + ": " + what + ". a loose pin, it only holds the wire. " + (isFinished(ABox.name) ? "drag to move it, or with Alt or Ctrl for one more wire. double-click to take it away" : "drag to go on with the wire"));
   }
 
   //----------
@@ -736,6 +904,16 @@ private:
 
   //----------
 
+  // a picture from a file, that a module draws
+
+  SMIE_PicturePtr getViewPicture(int AWhich) {
+    if (!MPreview) return MApp->getViewPicture(AWhich);
+    std::string file = MPreview->program ? MPreview->program->getPicture(AWhich) : "";
+    return file.empty() ? nullptr : MApp->getPicture(file);
+  }
+
+  //----------
+
   // what the module itself has drawn
 
   void drawView(const SMIE_Node& ANode, const FaceBox& AFace) {
@@ -743,16 +921,22 @@ private:
     SAT_Rect rect = AFace.rect;
     MPainter->pushOverlappingClip(rect);
     {
-      SMIE_PainterCanvas canvas(MPainter,rect.x,rect.y,z,SMIE_GetGraphTheme(&MApp->document.signs),&MPictureDrawing,[this](int AWhich) { return MApp->getViewPicture(AWhich); });
+      SMIE_PainterCanvas canvas(MPainter,rect.x,rect.y,z,SMIE_GetGraphTheme(&MApp->document.signs),&MPictureDrawing,[this](int AWhich) { return getViewPicture(AWhich); });
       SMIE_Canvas functions = canvas.getCanvas();
       functions.mouse_x = (float)((MMouse.x - rect.x) / z);
       functions.mouse_y = (float)((MMouse.y - rect.y) / z);
       functions.mouse_over = isHover(rect) && (MAction == NOTHING) && MDragPin.empty();
       functions.mouse_down = (MPictureNode == ANode.name);
       if (functions.mouse_down) memcpy(functions.mouse_keep,MPicture.keep,sizeof(functions.mouse_keep));
-      MDocument->engine.draw(ANode.name,&functions,rect.w / z,rect.h / z);
+      if (!MPreview) MDocument->engine.draw(ANode.name,&functions,rect.w / z,rect.h / z);
+      else if (MPreview->program) {
+        functions.time = 1.0f;                              // it stands still
+        MPreview->program->draw(MPreview->draws,&functions,rect.w / z,rect.h / z);
+      }
+      else fill(rect,SMIE_ColorBack);
     }
     MPainter->popClip();
+    if (MPreview) return;
     if (MDocument->hasMouse(ANode.name)) {
       std::string name = ANode.name;
       if (MPictureNode == name) MPictureRect = rect;
@@ -799,6 +983,7 @@ private:
     SMIE_Pin pin = MDocument->getShownPin(node,AFace.pin);
     float value = SMIE_Graph::getValue(ANode,pin);
     if (AFace.is_wired) { drawWired(ANode,AFace,ACount); return; }
+    if ((pin.face == "order") && SMIE_IsOrder(pin)) { drawOrder(node,pin,AFace.rect,value,ACount > 1); return; }
     bool is_list = (pin.face == "list") && (SMIE_GetSteps(pin) > 0);
     bool is_number = (pin.face == "number") || ((pin.face == "list") && !is_list);     // without steps there is nothing to choose from
     if (!is_number) hint(AFace.rect,describePin(node,pin,true));
@@ -812,7 +997,14 @@ private:
 
     if (pin.face == "knob") {
       double r = 17.0 * z;
-      drawDial(cx,rect.y + (rect.h - 13.0 * z) * 0.5 + 1.0 * z,r,amount,bright);
+      double cy = rect.y + (rect.h - 13.0 * z) * 0.5 + 1.0 * z;
+      drawDial(cx,cy,r,amount,bright);
+      float moved = 0.0f;
+      if (AFace.is_moved && getWatched(node,pin.name,&moved)) {         // a dot where it is now
+        double angle = M_PI * (0.75 + 1.5 * SMIE_ValueToKnob(pin,moved));
+        MPainter->setFillColor(SMIE_ColorSignal);
+        MPainter->fillCircle(cx + cos(angle) * r * 0.9,cy + sin(angle) * r * 0.9,2.6 * z);
+      }
       label.y = rect.y + rect.h - 14.0 * z;
       if (bright) drawText(label,formatPin(pin,value),SMIE_ColorText,0,10.0 * z);
       else if (has_name) drawText(label,pin.name,SMIE_ColorDim,0,10.0 * z);
@@ -877,6 +1069,73 @@ private:
 
   //----------
 
+  // blocks to drag, for what can come in any order. the value only shows if something is connected
+
+  SMIE_OrderBlocks getOrderBlocks(SAT_Rect ARect, const SMIE_Pin& APin) {
+    const double z = Z();
+    SMIE_OrderBlocks result;
+    result.x = ARect.x + 8.0 * z;
+    result.y = ARect.y + 13.0 * z;
+    result.w = ARect.w - 16.0 * z;
+    result.h = 18.0 * z;
+    result.gap = 11.0 * z;
+    result.count = SMIE_CountOrderNames(SMIE_GetShow(APin));
+    return result;
+  }
+
+  void drawOrder(const std::string& ANode, const SMIE_Pin& APin, SAT_Rect ARect, float AValue, bool AHasName, bool AIsWired=false) {
+    const double z = Z();
+    const SMIE_OrderBlocks blocks = getOrderBlocks(ARect,APin);
+    int list[SMIE_MAX_ORDER];
+    SMIE_GetOrder((int)(AValue - APin.min_value + 0.5f),blocks.count,list);
+    const bool is_mine = (MOrder.which >= 0) && (MDragNode == ANode) && (MDragPin == APin.name);
+    const int over = (!AIsWired && isHover(ARect) && (MAction == NOTHING) && MDragPin.empty()) ? blocks.find(MMouse.x,MMouse.y) : -1;
+    if (!is_mine) hint(ARect,describePin(ANode,APin,true) + (AIsWired ? "" : ". drag a block to another place"));
+    if (AHasName) drawText(SAT_Rect(ARect.x + 2.0 * z,ARect.y,ARect.w - 4.0 * z,12.0 * z),APin.name,SMIE_ColorDim,0,10.0 * z);
+    for (int layer=0; layer<2; layer++) {                       // the one that is dragged is over the others
+      for (int i=0; i<blocks.count; i++) {
+        const bool is_held = is_mine && (list[i] == MOrder.which);
+        SAT_Rect rect;
+        blocks.getBlock(i,&rect.x,&rect.y,&rect.w,&rect.h);
+        if ((layer == 0) && (i + 1 < blocks.count)) {
+          const double x = rect.x2() + blocks.gap * 0.5, y = rect.y + rect.h * 0.5;
+          MPainter->setDrawColor(SMIE_ColorDim);
+          MPainter->setLineWidth(1.5 * z);
+          for (double side : { -3.0 * z, 3.0 * z }) MPainter->drawLine(x - 1.5 * z,y + side,x + 1.5 * z,y);
+        }
+        if (is_held != (layer == 1)) continue;
+        if (is_held) blocks.getBlock(MOrder.at,&rect.x,&rect.y,&rect.w,&rect.h);
+        const bool bright = is_held || (i == over);
+        const char* name;
+        const int length = SMIE_GetOrderName(SMIE_GetShow(APin),list[i],&name);
+        fill(rect,is_held ? SMIE_ColorHover : SMIE_ColorBack,3.0 * z);
+        frame(rect,bright ? SMIE_ColorSignal : SMIE_ColorLine,1.0 * z,3.0 * z);
+        drawText(SAT_Rect(rect.x + 2.0 * z,rect.y,rect.w - 4.0 * z,rect.h),std::string(name,length),bright ? SMIE_ColorSignal : AIsWired ? SMIE_ColorDim : SMIE_ColorText,0,11.0 * z);
+      }
+    }
+    if (AIsWired) return;
+    addArea(ARect,[this,ANode,APin,ARect,AValue,blocks]() {
+      int order[SMIE_MAX_ORDER];
+      SMIE_GetOrder((int)(AValue - APin.min_value + 0.5f),blocks.count,order);
+      startDrag(ANode,APin,AValue,S(200),true);
+      MOrder.press(blocks,order,MMouse.x,MMouse.y);
+      MOrderRect = ARect;
+    });
+  }
+
+  void dragOrder() {
+    const SMIE_Pin* found = findInput(MDragNode,MDragPin);
+    const int node = MDocument->graph.findNode(MDragNode);
+    if (!found || (node < 0)) return;
+    const SMIE_Pin pin = *found;
+    const SMIE_OrderBlocks blocks = getOrderBlocks(MOrderRect,pin);
+    int order[SMIE_MAX_ORDER];
+    SMIE_GetOrder((int)(SMIE_Graph::getValue(MDocument->graph.nodes[node],pin) - pin.min_value + 0.5f),blocks.count,order);
+    if (MOrder.move(blocks,order,MMouse.x,MMouse.y)) MDocument->setValue(std::string(MDragNode),pin,pin.min_value + (float)SMIE_GetOrderNumber(order,blocks.count));
+  }
+
+  //----------
+
   // a param that something is connected to. it shows the value, but can't be turned
 
   void drawWired(const SMIE_Node& ANode, const FaceBox& AFace, size_t ACount) {
@@ -886,6 +1145,7 @@ private:
     bool has_name = (ACount > 1);
     float value = 0.0f;
     bool known = getWatched(ANode.name,pin.name,&value);
+    if ((pin.face == "order") && SMIE_IsOrder(pin)) { drawOrder(ANode.name,pin,rect,value,has_name,true); return; }
     double amount = known ? SMIE_ValueToKnob(pin,value) : 0.0;
     std::string text = known ? formatPin(pin,value) : "-";
     hint(rect,describePin(ANode.name,pin,true));
@@ -948,10 +1208,10 @@ private:
   //----------
 
   void drawWire(const SMIE_Wire& AWire) {
-    SAT_Point p1, p2;
+    Curve curve;
     SMIE_PinType type;
-    if (!findWireEnds(AWire,&p1,&p2,&type)) return;
-    drawCurve(p1,p2,type,MDocument->isSelected(AWire.from_node) || MDocument->isSelected(AWire.to_node));
+    if (!findCurve(AWire,&curve,&type)) return;
+    drawCurve(curve,type,MDocument->isSelected(AWire.from_node) || MDocument->isSelected(AWire.to_node));
   }
 
   bool findWireEnds(const SMIE_Wire& AWire, SAT_Point* AFrom, SAT_Point* ATo, SMIE_PinType* AType) const {
@@ -968,43 +1228,61 @@ private:
 
   //----------
 
-  // always leaves downwards, and arrives from above
+  bool findCurve(const SMIE_Wire& AWire, Curve* ACurve, SMIE_PinType* AType) {
+    SAT_Point from, to;
+    if (!findWireEnds(AWire,&from,&to,AType)) return false;
+    *ACurve = getCurve(from,to,findBox(AWire.from_node),findBox(AWire.to_node));
+    return true;
+  }
 
-  void findBend(SAT_Point AFrom, SAT_Point ATo, double* ABend, double* ASide) {
+  // leaves downwards, and arrives from above. but at a loose pin it goes the way of the pin. the boxes can be nullptr
+
+  Curve getCurve(SAT_Point AFrom, SAT_Point ATo, const NodeBox* AFromBox, const NodeBox* AToBox) {
     double z = Z();
-    *ABend = fmin(fmax(fabs(ATo.y - AFrom.y) * 0.5,20.0 * z),150.0 * z);
-    *ASide = (ATo.y < AFrom.y) ? -90.0 * z : 0.0;         // a loop goes around the modules, on the left
+    double bend = fmin(fmax(fabs(ATo.y - AFrom.y) * 0.5,20.0 * z),150.0 * z);
+    double side = (ATo.y < AFrom.y) ? -90.0 * z : 0.0;    // a loop goes around the modules, on the left
+    const bool from_pin = AFromBox && AFromBox->is_dot, to_pin = AToBox && AToBox->is_dot;
+    if (from_pin || to_pin) {                             // the loose pins say where it goes
+      side = 0.0;
+      if (ATo.y < AFrom.y) bend = fmin(bend,60.0 * z);
+    }
+    double length = hypot(ATo.x - AFrom.x,ATo.y - AFrom.y) * 0.35;
+    SAT_Point b = from_pin ? SAT_Point(AFrom.x + AFromBox->way.x * length,AFrom.y + AFromBox->way.y * length) : SAT_Point(AFrom.x + side,AFrom.y + bend);
+    SAT_Point c = to_pin ? SAT_Point(ATo.x - AToBox->way.x * length,ATo.y - AToBox->way.y * length) : SAT_Point(ATo.x + side,ATo.y - bend);
+    return { AFrom, b, c, ATo };
   }
 
   // AT: how far along the wire, from 0 to 1
 
-  static SAT_Point getCurvePoint(SAT_Point AFrom, SAT_Point ATo, double ABend, double ASide, double AT) {
+  static SAT_Point getCurvePoint(const Curve& ACurve, double AT) {
     double u = 1.0 - AT;
     double c1 = 3.0 * u * u * AT;
     double c2 = 3.0 * u * AT * AT;
     SAT_Point p;
-    p.x = u*u*u * AFrom.x + c1 * (AFrom.x + ASide) + c2 * (ATo.x + ASide) + AT*AT*AT * ATo.x;
-    p.y = u*u*u * AFrom.y + c1 * (AFrom.y + ABend) + c2 * (ATo.y - ABend) + AT*AT*AT * ATo.y;
+    p.x = u*u*u * ACurve.a.x + c1 * ACurve.b.x + c2 * ACurve.c.x + AT*AT*AT * ACurve.d.x;
+    p.y = u*u*u * ACurve.a.y + c1 * ACurve.b.y + c2 * ACurve.c.y + AT*AT*AT * ACurve.d.y;
     return p;
   }
 
-  void drawCurve(SAT_Point AFrom, SAT_Point ATo, SMIE_PinType AType, bool ABright) {
+  void drawBezier(const Curve& ACurve) {
+    MPainter->drawCurveBezier(ACurve.a.x,ACurve.a.y,ACurve.d.x,ACurve.d.y,ACurve.b.x,ACurve.b.y,ACurve.c.x,ACurve.c.y);
+  }
+
+  void drawCurve(const Curve& ACurve, SMIE_PinType AType, bool ABright) {
     double z = Z();
-    double bend, side;
-    findBend(AFrom,ATo,&bend,&side);
     SAT_Color color = getPinColor(AType);
     if (!ABright) color.a = 0.65;
     MPainter->setDrawColor(color);
     MPainter->setLineWidth(((ABright ? 2.5 : 1.8) + (SMIE_IsPointer(AType) ? 1.2 : 0.0)) * z);
     if (AType != SMIE_PIN_PARAM) {
-      MPainter->drawCurveBezier(AFrom.x,AFrom.y,ATo.x,ATo.y,AFrom.x + side,AFrom.y + bend,ATo.x + side,ATo.y - bend);
+      drawBezier(ACurve);
       return;
     }
     double dash = 6.0 * z;                    // and just as much between them
     double walked = 0.0;
-    SAT_Point previous = AFrom;
+    SAT_Point previous = ACurve.a;
     for (int i=1; i<=48; i++) {
-      SAT_Point p = getCurvePoint(AFrom,ATo,bend,side,i / 48.0);
+      SAT_Point p = getCurvePoint(ACurve,i / 48.0);
       drawDashes(previous,p,dash,&walked);
       previous = p;
     }
@@ -1100,9 +1378,36 @@ private: // mouse
     const NodeBox* node = findMouseNode();
     if (node && node->edge) return;
     if (node && MDocument->isContainer(node->name)) { MAction = NOTHING; MDocument->openContainer(std::string(node->name)); }
+    else if (node && node->is_dot) { MAction = NOTHING; MDocument->select(std::string(node->name)); MDocument->removeSelected(); }
     else if (node) MApp->actions.run("module.edit");
-    else MDocument->show_all = true;
+    else if (!pinMouseWire()) MDocument->show_all = true;
+    else MAction = NOTHING;
   }
+
+  // a loose pin on the wire under the mouse. false if there is none
+
+  bool pinMouseWire() {
+    SMIE_Wire wire;
+    if (!findMouseWire(&wire)) return false;
+    MDocument->addLoosePin(wire,getDotX(),getDotY());
+    return true;
+  }
+
+  // does the loose pin have wires on both sides?
+
+  bool isFinished(const std::string& AName) const {
+    return MDocument->graph.findInputWire(AName,"in") && hasWireFrom(AName);
+  }
+
+  bool hasWireFrom(const std::string& AName) const {
+    for (const SMIE_Wire& wire : MDocument->graph.wires) if (wire.from_node == AName) return true;
+    return false;
+  }
+
+  // the corner of a loose pin, with the mouse in the middle
+
+  float getDotX() { return (float)round((MMouse.x - getRect().x) / Z() - MOffset.x - SMIE_DOT_SIZE * 0.5); }
+  float getDotY() { return (float)round((MMouse.y - getRect().y) / Z() - MOffset.y - SMIE_DOT_SIZE * 0.5); }
 
   //----------
 
@@ -1133,6 +1438,18 @@ private: // mouse
     node = findMouseNode();
     if (node && node->edge) node = nullptr;
     bool shift = (AState & SAT_STATE_SHIFT);
+    bool alt = (AState & SMIE_PIN_KEYS);
+    if (node && node->is_dot && !shift && (alt || !isFinished(node->name))) {          // go on with the wire
+      const bool from_input = !alt && hasWireFrom(node->name);
+      const std::string name = node->name;
+      for (const PinBox& box : node->pins) if (box.is_input == from_input) { startWire(name,box); break; }
+      MDocument->select(name);
+      return;
+    }
+    if (!node && alt && pinMouseWire()) {                 // and it can be moved at once
+      MAction = MOVE_NODE;
+      return;
+    }
     if (node) {
       MAction = MOVE_NODE;
       if (shift) MDocument->toggleSelected(node->name);
@@ -1154,7 +1471,11 @@ private: // mouse
     MWirePin = APin.name;
     MWireFromInput = APin.is_input;
     MWireIsOld = false;
-    const SMIE_Wire* wire = APin.is_input ? MDocument->graph.findInputWire(ANode,APin.name) : nullptr;
+    const SMIE_Wire* wire = nullptr;
+    if (APin.is_input) for (const SMIE_Wire& other : MDocument->graph.wires) {
+      if ((other.to_node != ANode) || (other.to_pin != APin.name)) continue;
+      if (!wire || MDocument->isHeard(other.from_node)) wire = &other;           // there can be several, in a container that chooses
+    }
     if (!wire) return;
     MOldWire = *wire;
     MWireIsOld = true;
@@ -1171,6 +1492,7 @@ private: // mouse
       sendPicture();
       return;
     }
+    if (!MDragPin.empty() && (MOrder.which >= 0)) { dragOrder(); return; }
     if (!MDragPin.empty()) { SMIE_ValuePanel::mouseMove(ADeltaX,ADeltaY,AState); return; }
     if (MAction == SCROLL_BAR) {
       if (MBar == 0) MOffset.x -= ADeltaX * MBarSpeed[0] / Z();
@@ -1234,11 +1556,13 @@ private: // mouse
       MPushNode = "";
       return;
     }
+    MOrder.which = -1;
     if (!MDragPin.empty()) { SMIE_ValuePanel::mouseRelease(AButton); return; }
     if (AButton != MButton) return;
     Action action = MAction;
     std::string icon, icon_pin;
     bool on_icon = findIconPin(&icon,&icon_pin);
+    bool on_dot = on_icon && MDocument->graph.isThru(icon);
     MAction = NOTHING;
     if (action == MOVE_NODE) {
       if (MHasMoved && !dropMoved()) MDocument->changed("",false);
@@ -1248,14 +1572,20 @@ private: // mouse
     if (action != DRAG_WIRE) return;
     const NodeBox* node = nullptr;
     const PinBox* pin = nullptr;
-    if (!findMousePin(&node,&pin) && on_icon) {
+    if (on_dot && (icon == MWireNode)) return;
+    if (!on_dot && MHasMoved && (MState & SMIE_PIN_KEYS) && !findMousePin(&node,&pin)) {
+      const SMIE_Wire wire = MWireIsOld ? MOldWire : MWireFromInput ? SMIE_Wire({ "", "", MWireNode, MWirePin }) : SMIE_Wire({ MWireNode, MWirePin, "", "" });
+      MDocument->addLoosePin(wire,getDotX(),getDotY());
+      return;
+    }
+    if (on_dot || (!findMousePin(&node,&pin) && on_icon)) {
       if (!MWireIsOld || (icon != MOldWire.to_node)) connectWire(icon,icon_pin);
       return;
     }
     if (!pin) {
       node = findMouseNode();
       if (node && !MWireIsOld && (node->edge == (MWireFromInput ? 1 : 2))) { MDocument->addPin(MWireNode,MWirePin,MWireFromInput); return; }
-      if (MWireIsOld) MDocument->disconnect(MOldWire.to_node,MOldWire.to_pin);
+      if (MWireIsOld) MDocument->disconnect(MOldWire);
       else if (!node) suggest();
       return;
     }
@@ -1306,7 +1636,7 @@ private: // mouse
     if (index < 0) return;
     SMIE_Pin pin = pins[index];
     bool is_param = (pin.type == SMIE_PIN_PARAM);
-    bool has_range = is_param && MWireFromInput && !inside;
+    bool has_range = is_param && MWireFromInput && !inside && !MDocument->graph.isThru(MWireNode);
     double x = (MMouse.x - getRect().x) / Z() - MOffset.x;
     double y = (MMouse.y - getRect().y) / Z() - MOffset.y;
     SMIE_MenuItems items;
@@ -1348,6 +1678,12 @@ private: // mouse
     }
     names.insert(names.end(),more.begin(),more.end());
     for (size_t i=0; i<names.size(); i++) if (std::find(names.begin(),names.begin() + i,names[i]) == names.begin() + i) addSuggestion(&items,names[i],pin,has_range,x,y);
+    SMIE_MenuItem dot;
+    SMIE_Wire wire = MWireFromInput ? SMIE_Wire({ "", "", MWireNode, MWirePin }) : SMIE_Wire({ MWireNode, MWirePin, "", "" });
+    dot.title = "Loose pin";
+    dot.about = "only holds the wire here, to tidy it. the same as Alt or Ctrl when you let go of the wire";
+    dot.run = [this,wire,dx = getDotX(),dy = getDotY()]() { MDocument->addLoosePin(wire,dx,dy); };
+    items.push_back(dot);
     bool first = true;
     for (const std::string& group : SMIE_GetGroups(MDocument->library)) {
       SMIE_MenuItem item;
@@ -1416,7 +1752,8 @@ private: // mouse
     }
     if (node) {
       if (!MDocument->isSelected(node->name)) MDocument->select(node->name);
-      SMIE_Strings names = { "edit.cut", "edit.copy", "edit.duplicate", "edit.delete", "module.small", "module.show", "module.show_picture", "container.pack" };
+      if (MDocument->graph.isThru(MDocument->getSelected())) { MApp->openPopup(MMouse.x,MMouse.y,MApp->makeItems({ "edit.cut", "edit.copy", "edit.duplicate", "edit.delete" })); return; }
+      SMIE_Strings names = { "edit.cut", "edit.copy", "edit.duplicate", "edit.delete", "module.small", "module.show", "module.show_picture", "container.pack", "container.choose" };
       if (MDocument->isContainer(MDocument->getSelected())) names.insert(names.end(),{ "container.open", "container.unpack", "container.save" });
       else names.insert(names.end(),{ "module.edit", "module.copy", "module.uses", "module.setup" });
       MApp->openPopup(MMouse.x,MMouse.y,MApp->makeItems(names));
@@ -1425,6 +1762,14 @@ private: // mouse
     double x = round((MMouse.x - getRect().x) / Z() - MOffset.x);
     double y = round((MMouse.y - getRect().y) / Z() - MOffset.y);
     SMIE_MenuItems items;
+    SMIE_Wire wire;
+    if (findMouseWire(&wire)) {
+      SMIE_MenuItem dot;
+      dot.title = "Loose pin on the wire";
+      dot.about = "only to tidy the wires: drag it to where the wire should go. a double-click or Alt-click on the wire does the same";
+      dot.run = [this,wire,dx = getDotX(),dy = getDotY()]() { MDocument->addLoosePin(wire,dx,dy); };
+      items.push_back(dot);
+    }
     for (const std::string& group : SMIE_GetGroups(MDocument->library)) {
       SMIE_MenuItem part;
       part.title = SMIE_GetGroupTitle(group);
@@ -1544,14 +1889,12 @@ private: // modules that are dropped on something. see graph/smie_drop.h
     bool found = false;
     for (const SMIE_Wire& wire : MDocument->graph.wires) {
       if (MDocument->graph.getScope(wire) != MDocument->scope) continue;
-      SAT_Point p1, p2;
+      Curve curve;
       SMIE_PinType type;
-      if (!findWireEnds(wire,&p1,&p2,&type)) continue;
-      double bend, side;
-      findBend(p1,p2,&bend,&side);
-      SAT_Point a = p1;
+      if (!findCurve(wire,&curve,&type)) continue;
+      SAT_Point a = curve.a;
       for (int i=1; i<=48; i++) {
-        SAT_Point b = getCurvePoint(p1,p2,bend,side,i / 48.0);
+        SAT_Point b = getCurvePoint(curve,i / 48.0);
         double dx = b.x - a.x, dy = b.y - a.y;
         double length = dx * dx + dy * dy;
         double t = (length > 0.0) ? fmin(fmax(((MMouse.x - a.x) * dx + (MMouse.y - a.y) * dy) / length,0.0),1.0) : 0.0;
@@ -1589,14 +1932,12 @@ private: // modules that are dropped on something. see graph/smie_drop.h
       if (MDocument->graph.getScope(wire) != MDocument->scope) continue;
       const SMIE_Wire* after = MDropAfter.findInputWire(wire.to_node,wire.to_pin);
       if (after && (after->from_node == wire.from_node) && (after->from_pin == wire.from_pin)) continue;
-      SAT_Point p1, p2;
+      Curve curve;
       SMIE_PinType type;
-      if (!findWireEnds(wire,&p1,&p2,&type)) continue;
-      double bend, side;
-      findBend(p1,p2,&bend,&side);
+      if (!findCurve(wire,&curve,&type)) continue;
       MPainter->setDrawColor(SMIE_ColorText);
       MPainter->setLineWidth(4.0 * z);
-      MPainter->drawCurveBezier(p1.x,p1.y,p2.x,p2.y,p1.x + side,p1.y + bend,p2.x + side,p2.y - bend);
+      drawBezier(curve);
     }
     std::string ends;
     for (const SMIE_Wire& wire : MDropAfter.wires) {        // and the pins it is connected to
@@ -1786,11 +2127,99 @@ private: // modules that are dropped on something. see graph/smie_drop.h
 class SMIE_ModulesPanel
 : public SMIE_BrowserPanel {
 
+private:
+
+  SMIE_Previews         MPreviews;
+  SMIE_GraphPanel       MDrawer;              // draws the module, in the same way as in the graph
+  const SMIE_Preview*   MShownNow   = nullptr;  // from getPictureHeight to drawPicture
+  SAT_Point             MSize       = {0,0};
+  double                MPinsLeft   = 0.0;
+  SMIE_Manual           MManual;
+
 public:
 
   SMIE_ModulesPanel(SMIE_App* AApp)
-  : SMIE_BrowserPanel(AApp) {
+  : SMIE_BrowserPanel(AApp)
+  , MDrawer(AApp) {
   }
+
+  bool isMoving() override { return MPreviews.isNew() || SMIE_BrowserPanel::isMoving(); }
+
+  void timer() override {
+    SMIE_BrowserPanel::timer();
+    MManual.read(MDocument->getHome());
+  }
+
+//------------------------------
+private: // under the list: the module, and its pins beside it
+//------------------------------
+
+  bool hasPictures() override { return true; }
+  const char* getPictureAdvice() override { return "point at a module"; }
+  const char* getPictureTitle() override { return "the module and its pins"; }
+
+  // the manual, at that module
+
+  std::function<void()> getPictureClick(const SMIE_BrowserItem& AItem, std::string* AHint) override {
+    std::string name = AItem.module;
+    int page = MManual.getPage(name);
+    if (page == 0) { if (!MManual.isEmpty()) *AHint = name + " isn't in the manual"; return nullptr; }
+    *AHint = "Click to read about " + name + " in the manual, page " + std::to_string(page);
+    return [this,name,page]() {
+      MManual.open(name);
+      MDocument->say("the manual: " + name + " is on page " + std::to_string(page));
+    };
+  }
+
+  double getPictureHeight(const SMIE_BrowserItem& AItem, double AWidth, double AHeight) override {
+    MShownNow = MPreviews.get(MDocument,AItem.module,AItem.is_container,true);
+    const SMIE_Module* module = MShownNow ? MDocument->findModule(MShownNow->node) : nullptr;
+    if (!module) { MShownNow = nullptr; return 0.0; }
+    double widest = textWidth("outputs:",S(11));
+    for (const SMIE_Pins* pins : { &module->inputs, &module->outputs }) for (const SMIE_Pin& pin : *pins) widest = fmax(widest,textWidth(pin.name,S(11)));
+    widest = fmin(widest + S(2),AWidth * 0.5);
+    double room = AWidth - widest - S(10);
+    MSize = MDrawer.measurePreview(MPainter,*MShownNow,room,fmax(AHeight - S(6),S(60)));
+    MPinsLeft = MSize.x + S(10);
+    double lines = 0.0;
+    for (const SMIE_Pins* pins : { &module->inputs, &module->outputs }) if (!pins->empty()) lines += S(15) * (pins->size() + 1) + S(4);
+    return fmax(MSize.y + S(6),lines);
+  }
+
+  void drawPicture(const SMIE_BrowserItem& AItem, SAT_Rect ARect) override {
+    if (!MShownNow) return;
+    const SMIE_Module* module = MDocument->findModule(MShownNow->node);
+    MDrawer.drawPreview(MPainter,*MShownNow,ARect.x,ARect.y + S(3));
+    double y = ARect.y;
+    for (int side=0; side<2; side++) {
+      const SMIE_Pins& pins = side ? module->outputs : module->inputs;
+      if (pins.empty()) continue;
+      SAT_Rect line = SAT_Rect(ARect.x + MPinsLeft,y,ARect.w - MPinsLeft,S(15));
+      drawText(line,side ? "outputs:" : "inputs:",SMIE_ColorText,-1,S(11));
+      for (const SMIE_Pin& pin : pins) {
+        line.y += S(15);
+        bool hover = isHoverBelow(line);
+        if (hover) { fill(line,SMIE_ColorHover,S(2)); MApp->hint = describePin(pin,side == 0); }
+        drawText(line,pin.name,MDrawer.getWireColor(pin.type),-1,S(11));
+      }
+      y = line.y + S(19);
+    }
+  }
+
+  // "speed: param in, 0.0001 to 3. what the module says about it"
+
+  static std::string describePin(const SMIE_Pin& APin, bool AIsInput) {
+    std::string text = APin.name + ": " + SMIE_GetPinTypeName(APin.type) + (AIsInput ? " in" : " out");
+    if (AIsInput && (APin.type == SMIE_PIN_PARAM)) {
+      if (SMIE_HasNames(APin)) text += std::string(", ") + SMIE_GetShow(APin);
+      else text += ", " + SMIE_FloatToText(APin.min_value) + " to " + SMIE_FloatToText(APin.max_value) + (APin.unit.empty() ? "" : " " + APin.unit);
+    }
+    return APin.about.empty() ? text : text + ". " + APin.about;
+  }
+
+//------------------------------
+public:
+//------------------------------
 
   std::set<std::string>* getOpened() override { return &MApp->open_groups; }
 
@@ -1906,7 +2335,7 @@ private:
 
   void drawSeveral() {
     drawText(nextLine(14,10),std::to_string(MDocument->selection.size()) + " modules are selected",SMIE_ColorDim);
-    for (const SMIE_MenuItem& item : MApp->makeItems({ "container.pack", "module.small", "module.show", "module.show_picture", "edit.duplicate", "edit.copy", "edit.delete" })) {
+    for (const SMIE_MenuItem& item : MApp->makeItems({ "container.pack", "container.choose", "module.small", "module.show", "module.show_picture", "edit.duplicate", "edit.copy", "edit.delete" })) {
       drawButton(nextLine(22),item.title,item.run);
     }
   }
@@ -1915,6 +2344,7 @@ private:
 
   void drawNode(const SMIE_Node& ANode) {
     std::string name = ANode.name;
+    if (ANode.isThru()) { drawDot(name); return; }
     drawText(nextLine(14),ANode.isContainer() ? "Container" : "Module: " + ANode.module,SMIE_ColorDim);
     drawEdit(nextLine(24,10),"node",name,[this,name](const std::string& AText) { MDocument->renameNode(name,AText); });
     const SMIE_Module* module = MDocument->findModule(ANode);
@@ -1936,6 +2366,21 @@ private:
     if (ANode.isContainer()) names = { "module.small", "module.show", "container.open", "container.unpack", "container.save" };
     for (const SMIE_MenuItem& item : MApp->makeItems(names)) drawButton(nextLine(22),item.title,item.run,false,0,item.enabled);
     drawButton(nextLine(22),"Delete",[this]() { MDocument->removeSelected(); });
+  }
+
+  //----------
+
+  // a loose pin
+
+  void drawDot(const std::string& AName) {
+    const SMIE_Wire* wire = MDocument->graph.findInputWire(AName,"in");
+    const SMIE_Wire* source = wire ? MDocument->graph.findSource(*wire) : nullptr;
+    drawText(nextLine(14),"Loose pin",SMIE_ColorDim);
+    drawEdit(nextLine(24,10),"node",AName,[this,AName](const std::string& AText) { MDocument->renameNode(AName,AText); });
+    drawText(nextLine(14,2),source ? "from " + source->from_node + "." + source->from_pin : "nothing comes in",SMIE_ColorDim);
+    for (const SMIE_Wire& target : MDocument->graph.findTargets(AName,"out")) drawText(nextLine(14,2),"to " + target.to_node + "." + target.to_pin,SMIE_ColorDim);
+    nextLine(4);
+    drawButton(nextLine(22),"Take it away",[this]() { MDocument->removeSelected(); });
   }
 
   //----------
@@ -2042,6 +2487,60 @@ private:
     title = (ANode.can_switch == SMIE_SWITCH_NONE) ? "On and off: always on" : (ANode.can_switch == SMIE_SWITCH_PASS) ? "On and off: sound passes by" : "On and off: silent when off";
     hint(line,"gives it a param called on. when that is 0, what is inside isn't calculated, and the sound stops or goes past it");
     drawButton(line,title,[this,name]() { MDocument->changeSwitch(name); });
+    line = nextLine(22);
+    hint(line,"only one of the things inside is on, and a list on the container has their names. the others use almost nothing of the processor");
+    drawButton(line,ANode.is_choice ? "Chooses one: yes" : "Chooses one: no, all of it runs",[this,name]() { MDocument->changeChoice(name); });
+    line = nextLine(22);
+    hint(line,"the effects inside come after each other, and blocks on the container say which one is first. they can be dragged while it plays");
+    drawButton(line,ANode.is_order ? "Any order: yes" : "Any order: no, as the wires say",[this,name]() { MDocument->changeOrder(name); });
+    const int copies = ANode.copies;
+    SMIE_MenuItems items;
+    for (int count : { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16 }) {
+      SMIE_MenuItem item;
+      item.title = (count == 1) ? "one, as usual" : std::to_string(count);
+      item.checked = (count == copies);
+      item.run = [this,name,count]() { MDocument->changeCopies(name,count); };
+      items.push_back(item);
+    }
+    line = nextLine(22);
+    hint(line,"runs several of what is inside at the same time, for a fat sound, or many filters that ring. the param copies says how many of them are on. 'copy' modules make them different");
+    drawButton(line,(copies > 1) ? "Copies: up to " + std::to_string(copies) : "Copies: one",[this,items]() { MApp->openPopup(MMouse.x,MMouse.y,items); });
+  }
+
+  // the effects in a container with any order, as they are now
+
+  void drawOrders(const SMIE_Node& ANode) {
+    drawHeading("In any order");
+    const SMIE_Strings names = SMIE_Graph::getOrder(ANode);
+    for (const std::string& name : names) {
+      SAT_Rect line = nextLine(20,4);
+      hint(line,"the arrows move " + name + " earlier or later. click on the name to select it");
+      drawArrow(SAT_Rect(line.x,line.y,S(15),line.h),true,[this,name]() { MDocument->moveInOrder(name,-1); });
+      drawArrow(SAT_Rect(line.x + S(17),line.y,S(15),line.h),false,[this,name]() { MDocument->moveInOrder(name,1); });
+      line.x += S(35);
+      line.w -= S(35);
+      drawButton(line,name,[this,name]() { MDocument->select(name); });
+    }
+    drawText(nextLine(14,2),names.empty() ? "put effects in here, and they" : "one more: put an effect in here.",SMIE_ColorDim);
+    drawText(nextLine(14,14),names.empty() ? "can come in any order" : "it gets the last place",SMIE_ColorDim);
+  }
+
+  // what a container chooses between. inside it, because there they can be seen
+
+  void drawChoices(const SMIE_Node& ANode) {
+    drawHeading("Chooses between");
+    const SMIE_Strings names = ANode.choices;
+    for (const std::string& name : names) {
+      SAT_Rect line = nextLine(20,4);
+      hint(line,"click on the name to hear " + name + ". the arrows change the order in the list");
+      drawArrow(SAT_Rect(line.x,line.y,S(15),line.h),true,[this,name]() { MDocument->moveChoice(name,-1); });
+      drawArrow(SAT_Rect(line.x + S(17),line.y,S(15),line.h),false,[this,name]() { MDocument->moveChoice(name,1); });
+      line.x += S(35);
+      line.w -= S(35);
+      drawButton(line,name,[this,name]() { MDocument->chooseNode(name); },MDocument->isHeard(name));
+    }
+    drawText(nextLine(14,2),names.empty() ? "put modules in here, and each" : "one more: put a module in here,",SMIE_ColorDim);
+    drawText(nextLine(14,14),names.empty() ? "of them can be chosen" : "or connect it to 'out'",SMIE_ColorDim);
   }
 
   //----------
@@ -2054,6 +2553,8 @@ private:
     drawText(nextLine(14),"Inside the container",SMIE_ColorDim);
     drawEdit(nextLine(24,10),"container",name,[this,name](const std::string& AText) { MDocument->renameNode(name,AText); });
     drawFast(MDocument->graph.nodes[MDocument->graph.findNode(name)]);
+    if (MDocument->graph.nodes[MDocument->graph.findNode(name)].is_choice) drawChoices(MDocument->graph.nodes[MDocument->graph.findNode(name)]);
+    if (MDocument->graph.nodes[MDocument->graph.findNode(name)].is_order) drawOrders(MDocument->graph.nodes[MDocument->graph.findNode(name)]);
     for (int side=0; side<2; side++) {
       const SMIE_Pins& pins = (side == 0) ? box.inputs : box.outputs;
       drawHeading((side == 0) ? "Pins in" : "Pins out");
@@ -2176,7 +2677,7 @@ private:
     std::string name = APin.name;
     SAT_Rect label = nextLine(15,1);
     const SMIE_Wire* wire = MDocument->graph.findInputWire(node,name);
-    if (wire) {
+    if (wire && !MDocument->graph.isMover(MDocument->library,*wire)) {
       float value = 0.0f;
       std::string text = getWatched(node,name,&value) ? formatPin(APin,value) + (APin.unit.empty() ? "" : " " + APin.unit) : "-";
       drawText(SAT_Rect(label.x,label.y,label.w * 0.6,label.h),ALabel,SMIE_ColorDim);
@@ -2344,6 +2845,9 @@ inline void SMIE_SetupGraph(SMIE_App* AApp) {
 
   std::function<bool()> container = [document]() { return document->isContainer(document->getSelected()); };
   AApp->actions.add({ "container.pack",   "Put in a container",  "Container", "Ctrl+G",       [document]() { document->packSelected(); }, any });
+  AApp->actions.add({ "container.choose", "Choose between them",  "Container", "Ctrl+Alt+G",   [document]() { document->chooseSelected(); }, any });
+  AApp->actions.add({ "container.copies", "Many of these",        "Container", "Ctrl+Alt+M",   [document]() { document->copySelectedInside(); }, any });
+  AApp->actions.add({ "container.order",  "In any order",         "Container", "Ctrl+Alt+O",   [document]() { document->orderSelected(); }, any });
   AApp->actions.add({ "container.unpack", "Take out of it",      "Container", "Ctrl+Shift+G", [document]() { document->unpackSelected(); }, container });
   AApp->actions.add({ "container.open",   "Open container",      "Container", "Ctrl+Enter",   [document]() { document->openContainer(document->getSelected()); }, container });
   AApp->actions.add({ "container.leave",  "Leave container",     "Container", "Escape",       [document]() { document->leaveContainer(); }, [document]() { return !document->scope.empty(); } });

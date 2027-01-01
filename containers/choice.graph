@@ -1,0 +1,8 @@
+smie-graph 24
+
+# chooses one of several modules, and only that one runs. open it, and put the modules in. the list on it has their names
+
+node choice container 0 0
+pin choice in param choice = 0 min 0 max 1 show none/none
+choose choice
+show choice

@@ -108,6 +108,7 @@ The file is read when Smie starts, or when the plugin is added in the DAW.
 | connect something new | drag from a pin, and drop it on nothing. You get a list of modules that fit. A knob gets the range of the value it is for |
 | put a module in the middle of something | drag it from the list to a **wire**, and it goes in between. On a **pin**, it is connected to it. On another **module**, it takes its place, with the wires, values and knobs that fit. What will happen is lit up before you let go, and undo takes it back. A module that is in the graph already can be moved to a wire too, if it has no wires yet |
 | move or remove a wire | drag it away from the input. Drop it on nothing to remove it |
+| tidy the wires | let go of a wire with Alt or Ctrl held, and a loose pin holds it there. Drag from the pin to go on. Alt-click or double-click a wire to put a pin on it, and double-click the pin to take it away. The sound is the same |
 | select several | drag a box on the background, or shift-click. Ctrl+A is all |
 | cut, copy, paste, duplicate | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D. Also between two Smies. It is ordinary text, so it can be sent to others too |
 | remove | Delete or Backspace. The menu on the right mouse button has it too |
@@ -116,7 +117,7 @@ The file is read when Smie starts, or when the plugin is added in the DAW.
 | reach something far away | drag the wire, the modules or the box to the edge of the graph, or past it. It scrolls, faster further out. The wheel zooms while you drag too |
 | zoom | the wheel. There are scroll bars when something is outside. F, or double-click the background, shows everything |
 
-The lists of modules and files show what each thing is for, at the bottom. The search looks there too. The modules are in groups that are closed at first, and each has a color. Click the name of a group to open or close it, or right-click for all of them. Smie remembers which ones are open. The colors are in `[groups]` in the files in `themes/`, and a group of your own can be there too.
+The lists of modules and files show what each thing is for, at the bottom. The search looks there too. For a module you also see how it looks in the graph, and its pins in the colors of their wires: point at one to see what it is for. Click on the picture to read about the module in the manual. For a graph you see the front, and a click opens it. Drag the line above to make room for more, or click the small arrow to only have the text. The modules are in groups that are closed at first, and each has a color. Click the name of a group to open or close it, or right-click for all of them. Smie remembers which ones are open. The colors are in `[groups]` in the files in `themes/`, and a group of your own can be there too.
 Right-click to delete one of your own. It is moved to `~/.local/state/smie/deleted/`, so you can get it back.
 
 The line at the bottom tells about what is under the mouse: what kind of pin it is, its range, its value now, and what the module is for.
@@ -219,7 +220,7 @@ Do you have scripts for Reaper (JSFX)? `tools/jsfx_to_mod.py` makes modules of t
 `rain`, `paint`, `harp`, `ghost` and `upside` in the same folder do more with it: octaves that play backwards and change places, echoes where each frequency has its own time, a filter that you paint, anything at all tuned to a chord, and tones and noise taken apart. The pictures in them are modules too: `spectrum_echo`, `spectrum_paint` and `spectrum_tune`.
 `examples/instruments/icicles.graph` and `examples/instruments/smoke.graph` are made of partials: a tone as a list of up to 512 sines, in a wire. `partials` makes the list, `partials_sound` plays it, and what is between them can light them one by one, let them ring, blur them until they are breath, or move them. Take the modules in another order, and it is another sound. In `examples/effects/choir.graph` you sing into it, and the notes you play get your voice. See [modules.md](docs/modules.md#wires-with-partials-built).
 `examples/instruments/draw.graph` is all drawn: the melody with `bars`, the sound with `overtones`, and `bent_envelope` for how each note begins and ends. `in_key` keeps the melody in the scale you click on. In `examples/other/life.graph` the squares live their own life and pluck strings, and in `examples/effects/patchbay.graph` a `matrix` decides what moves what.
-In `examples/effects/order.graph` you drag three effects into another order, like the tabs in an editor: is the equalizer best before the compressor, or after it? `effect_order` does that for any effects you connect to it.
+In `examples/effects/order.graph` you drag three effects into another order, like the tabs in an editor: is the equalizer best before the compressor, or after it? `effect_order` does that for any effects you connect to it. `examples/effects/pedals.graph` is a pedal board where the order is a container's, see *In any order* under containers.
 `examples/effects/glitch.graph` cuts up what comes in, in time with the song, and is made for drums. `stutter` does the cutting: hold the button *Now* to do it yourself, and try other numbers in *Pattern*.
 `examples/effects/surprise.graph` does that too, and each piece gets a filter of its own, or gets rough. `chance_filter` chooses them, and its picture shows what comes in the next steps. `round_wave` is the last bar around a circle, with another color where the sound is cut up. Both can be used without `stutter`.
 `examples/effects/octaves.graph` is nine octaves to drag in, and knobs that turn the hits in a sound up or down against the rest. `examples/effects/broken.graph` makes a sound fall apart like a bad file, one octave at a time. Both are made with wavelets, which are as quick as the high tones are, and as slow as the low ones. `examples/effects/mosaic.graph` lets the octaves take turns, after bars that you draw.
@@ -299,7 +300,23 @@ A container is a box with modules in it, and with its own pins. Use it to keep a
 - **Oversampling:** select the container, and click on *Oversampling* in the inspector for 2x, 4x or 8x. Distortion of bright sounds gets much cleaner, and 4x is usually enough. It costs about that many times more for what is inside.
   `clean_drive` in the list of containers uses it.
 - **On and off:** click on *On and off* in the inspector, and the container gets a switch. When it is off, what is inside uses almost nothing of the processor, and the sound stops, or goes past it.
-- **Use it in other graphs:** give it a good name, and choose *Save for other graphs*. Then it is in the list of modules, under *containers*. `two_saws`, `stereo_ladder`, `clean_drive` and `expression` are there already.
+- **Choose one of several:** select the modules you want to choose between, for example a wavetable and a string, and press Ctrl+Alt+G (*Choose between them*). They are put in a container with a list of their names.
+  Only the one that is chosen runs, and the others use almost nothing of the processor. Click on `knob` for `choice`, and the plugin gets the list too.
+  - To add one more, open the container and put a module in. It is connected by itself, and is last in the list. Or start with `choice` from the list of containers, which is empty.
+  - Modules that are connected to each other count as one, and get a container of their own.
+  - Inside, the inspector shows all of them. Click on a name to hear it, and use the arrows to change the order. A name in the list is the name of the module, so give it a new name there.
+  - `examples/instruments/kinds.graph` has four kinds of oscillators and three kinds of filters.
+- **Many of the same:** select an oscillator, or more of the sound, and press Ctrl+Alt+M (*Many of these*). Up to 16 of what is inside now run at the same time. Turn `copies` to hear from one to all of them, and choose the highest number under *Copies* in the inspector.
+  - An oscillator gets a `copy_tune` in front of it, so they are a little out of tune. Other things get a `copy`, with numbers that are different in each: connect them to what should be different.
+  - `copy_pan`, last in the container, puts them from left to right. `copy_tones` gives each of them its own overtone, for bells.
+  - They don't get louder when there are more of them, and there is no click when one comes or goes. But each of them costs as much as the first.
+  - `swarm` and `chimes` (instruments) and `ensemble` (effect) are made like this, and `unison` in the list of containers is a fat saw.
+- **In any order:** select some effects that are after each other, and press Ctrl+Alt+O (*In any order*). They are put in a container with a block for each of them. Drag a block to another place, also while it plays, and that one comes earlier or later.
+  - It sounds like before until you move something. Click on `knob` for `order`, and the blocks are on the front of the plugin too.
+  - To add one more, open the container and put an effect in. It is connected by itself, and gets the last place. Or start with `order` from the list of containers, which is empty.
+  - Modules that belong together, like a mix of clean and dirty, move as one.
+  - `examples/effects/pedals.graph` has four effects.
+- **Use it in other graphs:** give it a good name, and choose *Save for other graphs*. Then it is in the list of modules, under *containers*. `two_saws`, `stereo_ladder`, `clean_drive`, `expression`, `choice`, `order` and `unison` are there already.
   You get a copy each time. Changing one doesn't change the others.
 - **Vibrato from the mod wheel:** put `expression` between `freq` on `notes`, and the modules that need the pitch. The instruments in the examples have it. It also gives you `wheel`, 0 to 1, for something else, like how open a filter is.
 - **Each finger, with MPE:** keyboards like Push 3 have bend, pressure and slide for each finger. The bend is in `freq` from `notes` already. Put `left` and `right` on `expression` last in the voice, right before `voices`, and pressing harder is louder and brighter, and sliding is

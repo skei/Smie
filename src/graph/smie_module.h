@@ -52,6 +52,7 @@
 #include <map>
 #include <mutex>
 #include "core/smie_file_tree.h"
+#include "front/smie_front_item.h"
 #include "graph/smie_icons.h"
 #include "graph/smie_links.h"
 #include "graph/smie_text.h"
@@ -185,6 +186,7 @@ struct SMIE_Pin {
   bool          is_log      = false;  // knobs move faster at the top (frequencies)
   std::string   about       = "";     // the comment after it
   std::string   face        = "knob"; // params: how it looks on the module: knob, slider, number, switch, button, none, or gfx (the module draws it)
+  bool          moves       = false;  // signals out: a param that it is connected to keeps its knob, and is moved from there. 1 is as far as the knob goes
   std::string   show        = "";     // params: whole (it snaps to them), rounded (only the text), or a name for each step: "off/on"
 };
 
@@ -192,10 +194,13 @@ typedef std::vector<SMIE_Pin> SMIE_Pins;
 
 //----------
 
+// or the names of what can come in any order, "drive>filter>echo". see smie_front_item.h
+
 static const char* const SMIE_SHOW_ERROR = "show is whole, rounded, or names with / between them, like off/on";
 
 inline bool SMIE_IsShow(const std::string& AText) {
   if ((AText == "whole") || (AText == "rounded")) return true;
+  if (SMIE_IsOrder(AText.c_str())) return (AText.front() != '>') && (AText.back() != '>') && (AText.find(">>") == std::string::npos) && (std::count(AText.begin(),AText.end(),'>') < SMIE_MAX_ORDER);
   return (AText.find('/') != std::string::npos) && (AText.front() != '/') && (AText.back() != '/') && (AText.find("//") == std::string::npos);
 }
 
@@ -206,12 +211,14 @@ inline const char* SMIE_GetShow(const SMIE_Pin& APin) {
   return ((APin.face == "switch") || (APin.face == "button")) ? "off/on" : "";
 }
 
-inline bool SMIE_HasNames(const SMIE_Pin& APin) { return strchr(SMIE_GetShow(APin),'/') != nullptr; }
+inline bool SMIE_HasNames(const SMIE_Pin& APin) { return strpbrk(SMIE_GetShow(APin),"/>") != nullptr; }
+inline bool SMIE_IsOrder(const SMIE_Pin& APin) { return SMIE_IsOrder(SMIE_GetShow(APin)); }
 
 // what a param looks like when nobody has said it: names are easiest to choose from a list, and off and on is a switch
 
 inline const char* SMIE_GetUsualFace(const SMIE_Pin& APin) {
   if ((APin.show == "off/on") || (APin.show == "false/true")) return "switch";
+  if (SMIE_IsOrder(APin)) return "order";
   return (APin.show.find('/') != std::string::npos) ? "list" : "knob";
 }
 
@@ -221,9 +228,12 @@ inline bool SMIE_IsWhole(const SMIE_Pin& APin) { return (APin.show == "whole") |
 
 inline int SMIE_GetSteps(const SMIE_Pin& APin) {
   if (APin.show == "whole") return (int)(APin.max_value - APin.min_value);
-  int steps = 0;
-  for (const char* c = SMIE_GetShow(APin); *c; c++) if (*c == '/') steps++;
-  return steps;
+  int steps = 0, others = 0;
+  for (const char* c = SMIE_GetShow(APin); *c; c++) {
+    if (*c == '/') steps++;
+    if (*c == '>') others++;
+  }
+  return ((steps == 0) && (others > 0)) ? SMIE_CountOrders(std::min(others + 1,SMIE_MAX_ORDER)) - 1 : steps;
 }
 
 inline float SMIE_SnapValue(const SMIE_Pin& APin, float AValue) {
@@ -239,6 +249,11 @@ inline float SMIE_SnapValue(const SMIE_Pin& APin, float AValue) {
 // "3" or "off". empty if it is shown like other numbers
 
 inline std::string SMIE_ShowValue(const SMIE_Pin& APin, float AValue) {
+  if (SMIE_IsOrder(APin)) {
+    char text[512];
+    SMIE_ShowOrder(SMIE_GetShow(APin),(int)(SMIE_SnapValue(APin,AValue) - APin.min_value + 0.5f),text,sizeof(text));
+    return text;
+  }
   if (SMIE_HasNames(APin)) {
     float range = APin.max_value - APin.min_value;
     int number = (int)((SMIE_SnapValue(APin,AValue) - APin.min_value) / range * (float)SMIE_GetSteps(APin) + 0.5f);
@@ -257,6 +272,12 @@ inline std::string SMIE_ShowValue(const SMIE_Pin& APin, float AValue) {
 
 inline bool SMIE_ReadShown(const SMIE_Pin& APin, const std::string& AText, float* AValue) {
   if (!SMIE_HasNames(APin) || AText.empty()) return false;
+  if (SMIE_IsOrder(APin)) {
+    int number = 0;
+    if (!SMIE_ReadOrder(SMIE_GetShow(APin),AText.c_str(),&number)) return false;
+    *AValue = APin.min_value + (float)number;
+    return true;
+  }
   float step = (APin.max_value - APin.min_value) / (float)SMIE_GetSteps(APin);
   for (bool whole_name : { true, false }) {
     std::istringstream names(SMIE_GetShow(APin));
@@ -715,6 +736,7 @@ public:
 
   // in  signal|param <name> [= <value>] [min <value>] [max <value>] [unit <text>] [scale log] [face <how>] [show whole|rounded|off/on] [smooth <seconds>]
   // out signal|param <name>
+  // out signal <name> moves
   // in  spectrum <name>
   // out spectrum <name>
   // in  picture <name>
@@ -732,6 +754,12 @@ public:
     const bool can_like = (pin.type >= SMIE_PIN_VALUES);        // what it is meant for. only a hint
     if (can_like && (AWords.size() == 5) && (AWords[3] == "like") && SMIE_IsName(AWords[4])) pin.like = AWords[4];
     else if (can_like && (AWords.size() > 3)) return AWords[1] + " has only a name, and maybe what it is like: " + AWords[0] + " " + AWords[1] + " " + pin.name + " like path";
+    else if (!is_input && (AWords.size() == 4) && (AWords[3] == "moves")) {
+      if (pin.type != SMIE_PIN_SIGNAL) return "only a signal can move a param";
+      pin.moves = true;
+      outputs.push_back(pin);
+      return "";
+    }
     else if (!is_input && (AWords.size() > 3)) return "an output has only a type and a name";
     else if (SMIE_IsPointer(pin.type) && (AWords.size() > 3)) return SMIE_GetPinType(pin.type).one + std::string(" has only a type and a name");
     bool has_face = false;
@@ -746,7 +774,7 @@ public:
         continue;
       }
       if (key == "face") {
-        static const char* faces[] = { "knob", "slider", "number", "switch", "button", "list", "none", "gfx" };
+        static const char* faces[] = { "knob", "slider", "number", "switch", "button", "list", "order", "none", "gfx" };
         if (pin.type != SMIE_PIN_PARAM) return "only params have a face";
         bool found = false;
         for (const char* face : faces) if (text == face) found = true;
@@ -934,7 +962,7 @@ public:
 
   std::string add(const SMIE_Module& AModule) {
     const SMIE_Module* other = find(AModule.name);
-    if (AModule.name == "container") return SMIE_Error(AModule.file,1,"'container' means something else, choose another name");
+    if ((AModule.name == "container") || (AModule.name == "thru")) return SMIE_Error(AModule.file,1,"'" + AModule.name + "' means something else, choose another name");
     if (other) return SMIE_Error(AModule.file,1,"module '" + AModule.name + "' is already defined in " + other->file);
     MModules[AModule.name] = AModule;
     return "";

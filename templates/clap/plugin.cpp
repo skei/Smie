@@ -18,6 +18,7 @@
 #include "plugin/sat_parameter.h"
 #include "plugin/processor/sat_interleaved_processor.h"
 
+#include "front/smie_front_item.h"
 #ifndef SAT_NO_GUI
   #include "front/smie_front_widget.h"
 #endif
@@ -61,6 +62,10 @@ clap_plugin_descriptor_t smie_descriptor = {
 
 static void smie_show_value(const @PREFIX@_knob* AKnob, double AValue, int ADecimals, char* AText, size_t ASize) {
   const char* unit = AKnob->unit;
+  if (SMIE_IsOrder(AKnob->names)) {
+    SMIE_ShowOrder(AKnob->names,(int)(AValue - AKnob->min_value + 0.5),AText,ASize);
+    return;
+  }
   if (AKnob->names[0]) {
     double range = AKnob->max_value - AKnob->min_value;
     int number = (int)((AValue - AKnob->min_value) / range * AKnob->steps + 0.5);
@@ -77,6 +82,8 @@ static void smie_show_value(const @PREFIX@_knob* AKnob, double AValue, int ADeci
 
 static double smie_read_value(const @PREFIX@_knob* AKnob, const char* AText) {
   size_t length = strlen(AText);
+  int order = 0;
+  if (SMIE_IsOrder(AKnob->names) && SMIE_ReadOrder(AKnob->names,AText,&order)) return AKnob->min_value + order;
   for (int pass=0; (pass < 2) && AKnob->names[0] && length; pass++) {        // first the whole name
     const char* name = AKnob->names;
     for (int i=0; name; i++) {
@@ -1201,7 +1208,7 @@ std::string smie_window::getKnobText(int AKnob, double AValue) {
   const @PREFIX@_knob* knob = @PREFIX@_get_knob(AKnob);
   double value = knob->is_log ? knob->min_value * pow(knob->max_value / knob->min_value,AValue) : knob->min_value + AValue * (knob->max_value - knob->min_value);
   double size = fabs(value);
-  char text[64];
+  char text[512];
   smie_show_value(knob,value,(size >= 1000.0) ? 0 : (size >= 100.0) ? 1 : (size >= 1.0) ? 2 : 3,text,sizeof(text));
   return text;
 }
@@ -1217,7 +1224,7 @@ std::string smie_window::getTyped(int AKnob) {
     number << (knob->is_whole ? floor(value + 0.5) + 0.0 : value);
     return number.str();
   }
-  char text[64];
+  char text[512];
   smie_show_value(knob,value,0,text,sizeof(text));
   return text;
 }
@@ -1225,10 +1232,12 @@ std::string smie_window::getTyped(int AKnob) {
 void smie_window::typeKnob(int AKnob, const std::string& AText) {
   const @PREFIX@_knob* knob = @PREFIX@_get_knob(AKnob);
   if (AText.empty()) return;
-  char shown[64];
+  char shown[512];
+  int order = 0;
   float value = smie_read_value(knob,AText.c_str());                  // first the names
   smie_show_value(knob,value,0,shown,sizeof(shown));
-  if (!knob->names[0] || (strncasecmp(shown,AText.c_str(),AText.size()) != 0)) {
+  const bool is_order = SMIE_IsOrder(knob->names) && SMIE_ReadOrder(knob->names,AText.c_str(),&order);
+  if (!is_order && (!knob->names[0] || (strncasecmp(shown,AText.c_str(),AText.size()) != 0))) {
     std::string text = AText.substr(0,AText.find(' '));
     for (char& c : text) if (c == ',') c = '.';
     std::istringstream number(text);

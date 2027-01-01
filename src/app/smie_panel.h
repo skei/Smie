@@ -40,6 +40,7 @@ protected:
   SAT_Painter*      MPainter    = nullptr;    // only while painting
   std::vector<Area> MAreas      = {};         // what can be clicked, where it was drawn last time
   SAT_Point         MMouse      = {-1,-1};
+  uint32_t          MState      = 0;        // the keys that were held when the mouse moved, or was let go: SAT_STATE_ALT and so on
 
 protected:
 
@@ -268,8 +269,9 @@ public: // from the shell
     else mouseDoubleClick();
   }
 
-  void release(double AXpos, double AYpos, uint32_t AButton) {
+  void release(double AXpos, double AYpos, uint32_t AButton, uint32_t AState) {
     MMouse = SAT_Point(AXpos,AYpos);
+    MState = AState;
     MTextDrag = false;
     if (MScrollDrag) { MScrollDrag = false; return; }
     mouseRelease(AButton);
@@ -279,6 +281,7 @@ public: // from the shell
     double dx = AXpos - MMouse.x;
     double dy = AYpos - MMouse.y;
     MMouse = SAT_Point(AXpos,AYpos);
+    MState = AState;
     if (MScrollDrag) moveScrollBar();
     else if (MTextDrag) { MTextClick = AXpos; MTextSelect = true; }
     else mouseMove(dx,dy,AState);
@@ -600,13 +603,15 @@ protected:
       int node = MDocument->graph.findNode(ANode);
       float value = 0.0f;
       if (!wire && (node >= 0)) text += ", is " + formatPin(APin,SMIE_Graph::getValue(MDocument->graph.nodes[node],APin)) + unit;
+      const bool is_moved = wire && !MDocument->graph.findDecider(MDocument->library,ANode,APin.name);
+      if (is_moved && (node >= 0)) text += ", the knob is at " + formatPin(APin,SMIE_Graph::getValue(MDocument->graph.nodes[node],APin)) + unit;
       if (wire && getWatched(ANode,APin.name,&value)) text += ", is " + formatPin(APin,value) + unit;
     }
     if (AIsInput && !wire && (APin.type == SMIE_PIN_SIGNAL)) {
       int node = MDocument->graph.findNode(ANode);
       if (node >= 0) text += ", is " + formatSignal(MDocument->graph.nodes[node],APin);
     }
-    if (wire) text += ", from " + wire->from_node + "." + wire->from_pin;
+    if (wire) text += std::string(MDocument->graph.isMover(MDocument->library,*wire) ? ", moved by " : ", from ") + wire->from_node + "." + wire->from_pin;
     if (!APin.about.empty()) text += ". " + APin.about;
     return text;
   }

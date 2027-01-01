@@ -27,6 +27,7 @@ state:
     int started;
     uint32_t pos;
 init:
+    s.phase = copy_start;
     s.speed = 1.0f - expf(-1.0f / (0.02f * sr));
 block:
     if (!s.started) { s.depth = depth; s.mix = mix; s.started = 1; }

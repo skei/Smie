@@ -7,9 +7,14 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <memory>
+#include <set>
 #include <unistd.h>
+#include "graph/smie_container.h"
+#include "graph/smie_copies.h"
+#include "graph/smie_order.h"
 #include "live/smie_engine.h"
 
 static int failed = 0;
@@ -2196,6 +2201,550 @@ static void testSwitch() {
   std::string text = wrong.toText();
   SMIE_Graph again;
   CHECK((text.find("smie-graph 5\n") == 0) && (text.find("\nswitch box silent\n") != std::string::npos) && (again.parse("g",text) == "") && (again.toText() == text));
+}
+
+//----------------------------------------------------------------------
+
+// containers that choose between what is inside
+
+static void testChoice() {
+  const std::string pins = "node box container 0 0\npin box in signal i\npin box out signal o\nwire box.o out.left\nwire in.left box.i\n";
+  const std::string three = pins + "node low gain 0 0 box\nset low.gain 0.25\nnode y container 0 0 box\npin y in signal i\npin y out signal o\nnode high gain 0 0 y\nset high.gain 0.5\nnode echo reverb 0 0 box\nset echo.time 4\n"
+    "choose box low y echo\nwire box.i low.in\nwire low.out box.o\nwire box.i y.i\nwire y.i high.in\nwire high.out y.o\nwire y.o box.o\nwire box.i echo.left\nwire echo.left_out box.o\n";
+  for (int times : { 1, 4 }) {
+    Player p(three + "oversample box " + std::to_string(times) + "\n");
+    const double levels[4] = { 0.2, 0.4, 0.2, 0.4 };
+    for (int i=0; i<4; i++) {
+      p.set("box.choice",(float)(i & 1));
+      p.play(4800,sine(100.0,0.8));
+      CHECK(biggestStep(p.left) < 0.02f);
+      p.play(4800,sine(100.0,0.8));
+      CHECK(fabs(partial(p.left,100.0) - levels[i]) < 0.01);
+    }
+  }
+
+  // the echo is gone when it is chosen again, and a number that is too high is silent
+
+  Player echo(three + "set box.choice 2\n");
+  echo.play(48000,sine(300.0,0.5));
+  echo.play(4800);
+  CHECK(loudness(echo.left,2400) > 0.01);
+  echo.set("box.choice",0.0f);
+  echo.play(4800);
+  CHECK(loudness(echo.left,2400) == 0.0);
+  echo.set("box.choice",2.0f);
+  echo.play(96000);
+  CHECK(loudness(echo.left) < 1e-9);
+
+  // values, not only sound. and something that two of them use isn't turned off, but what only one uses is
+
+  Player values("node box container 0 0\npin box out param o\nnode a number 0 0 box\nset a.value 0.25\nnode b number 0 0 box\nset b.value 0.75\nchoose box a b\nwire a.out box.o\nwire b.out box.o\nnode g gain 0 0\nset g.in 1\nwire box.o g.gain\nwire g.out out.left\n");
+  values.play(4800);
+  CHECK(fabsf(values.left[4799] - 0.25f) < 0.001f);
+  values.set("box.choice",1.0f);
+  values.play(4800);
+  CHECK(fabsf(values.left[4799] - 0.75f) < 0.001f);
+
+  const std::string helpers = pins + "node a gain 0 0 box\nnode b gain 0 0 box\nnode both gain 0 0 box\nnode one gain 0 0 box\nchoose box a b\nwire box.i both.in\nwire both.out a.in\nwire both.out one.in\nwire one.out b.in\nwire a.out box.o\nwire b.out box.o\n";
+  SMIE_Graph graph, flat;
+  CHECK(graph.parse("g","smie-graph 24\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + helpers) == "");
+  CHECK(graph.check(library).empty() && graph.flatten(library,&flat).empty());
+  auto getSwitches = [&](const char* AName) { return flat.nodes[flat.findNode(AName)].switches; };
+  CHECK((getSwitches("a") == SMIE_Strings{ "a_picked" }) && (getSwitches("one") == SMIE_Strings{ "b_picked" }) && (getSwitches("b") == SMIE_Strings{ "b_picked" }) && getSwitches("both").empty());
+
+  // in a voice: both kinds of sound, and the other one when a note is playing. a string that is chosen again is silent until then
+
+  const std::string synth = "node n notes 0 0\nnode osc container 0 0\npin osc in param freq = 440 min 20 max 5000\npin osc in signal gate\npin osc out signal o\nnode w sine 0 0 osc\nnode pluck string 0 0 osc\nset pluck.ring 20\nchoose osc w pluck\n"
+    "wire osc.freq w.freq\nwire osc.freq pluck.freq\nwire osc.gate pluck.gate\nwire w.out osc.o\nwire pluck.out osc.o\nwire n.freq osc.freq\nwire n.gate osc.gate\nnode e envelope 0 0\nset e.sustain 1\nnode a multiply 0 0\nwire n.gate e.gate\nwire osc.o a.a\nwire e.out a.b\nwire a.out out.left\n";
+  auto play = [](Player* APlayer, int AKey) {
+    SMIE_NoteEvent on;
+    on.type = SMIE_NoteEvent::ON;
+    on.value = 1.0f;
+    on.key = AKey;
+    APlayer->engine.note(on);
+    APlayer->play(12000);
+    return loudness(APlayer->left,6000);
+  };
+  Player v(synth);
+  CHECK((play(&v,57) > 0.02) && (partial(v.left,220.0) > 0.05) && (partial(v.left,660.0) < 0.001));
+  v.set("osc.choice",1.0f);
+  v.play(24000);
+  CHECK((loudness(v.left,12000) > 0.001) && (partial(v.left,660.0) > 1e-5));
+  v.set("osc.choice",0.0f);
+  v.play(24000);
+  CHECK((biggestStep(v.left) < 0.3f) && (partial(v.left,660.0) < 0.001));
+
+  // the way out of the plugin inside one of them, and a choice in a choice, in one that is turned off
+
+  Player ends("node box container 0 0\npin box in signal i\nwire in.left box.i\nnode a container 0 0 box\npin a in signal i\nnode g gain 0 0 a\nset g.gain 0.5\nnode o audio_out 0 0 a\nnode b container 0 0 box\npin b in signal i\nnode h gain 0 0 b\nset h.gain 0.25\nnode q audio_out 0 0 b\nchoose box a b\n"
+    "wire box.i a.i\nwire box.i b.i\nwire a.i g.in\nwire g.out o.left\nwire b.i h.in\nwire h.out q.left\n");
+  for (int i=0; i<2; i++) {
+    ends.set("box.choice",(float)i);
+    ends.play(4800,sine(100.0,0.8));
+    CHECK(biggestStep(ends.left) < 0.02f);
+    ends.play(4800,sine(100.0,0.8));
+    CHECK(fabs(partial(ends.left,100.0) - (i ? 0.2 : 0.4)) < 0.01);
+  }
+  const std::string nested = pins + "pin box in param on = 1 min 0 max 1\nswitch box pass\nnode x gain 0 0 box\nset x.gain 0.5\nnode y container 0 0 box\npin y in signal i\npin y out signal o\npin y in param on = 1 min 0 max 1\nswitch y silent\nnode c gain 0 0 y\nset c.gain 0.25\nnode d gain 0 0 y\nset d.gain 0.75\nchoose y c d\nchoose box x y\n"
+    "wire box.i x.in\nwire x.out box.o\nwire box.i y.i\nwire y.i c.in\nwire y.i d.in\nwire c.out y.o\nwire d.out y.o\nwire y.o box.o\n";
+  for (int i=0; i<16; i++) {
+    Player p(nested + "set box.on " + std::to_string(i & 1) + "\nset box.choice " + std::to_string((i >> 1) & 1) + "\nset y.on " + std::to_string((i >> 2) & 1) + "\nset y.choice " + std::to_string(i >> 3) + "\n");
+    p.play(4800,[](int) { return 0.4f; });
+    float hope = !(i & 1) ? 1.0f : !(i & 2) ? 0.5f : !(i & 4) ? 0.0f : (i & 8) ? 0.75f : 0.25f;
+    CHECK(fabsf(p.left[4799] - 0.4f * hope) < 0.001f);
+  }
+
+  // spectrums and pictures go through it too
+
+  Player s("node t to_spectrum 0 0\nnode f from_spectrum 0 0\nnode box container 0 0\npin box in spectrum i\npin box out spectrum o\nnode a spectrum_whisper 0 0 box\nnode b spectrum_shift 0 0 box\nchoose box a b\nset box.choice 1\n"
+    "wire in.left t.in\nwire t.out box.i\nwire box.i a.in\nwire box.i b.in\nwire a.out box.o\nwire b.out box.o\nwire box.o f.in\nwire f.out out.left\n");
+  s.play(48000,sine(1000.0,0.5));
+  CHECK(loudness(s.left,24000) > 0.01);
+
+  // the file, and what is wrong in one
+
+  std::string text = graph.toText();
+  SMIE_Graph again;
+  CHECK((text.find("smie-graph 24\n") == 0) && (text.find("\nchoose box a b\n") != std::string::npos) && (text.find("show \"a/b\"") != std::string::npos) && (again.parse("g",text) == "") && (again.toText() == text));
+  CHECK(again.parse("g","smie-graph 24\nnode b container 0 0\nnode x gain 0 0\nchoose b x\n").find("isn't inside") != std::string::npos);
+  CHECK(again.parse("g","smie-graph 24\nnode b container 0 0\npin b out signal o\nnode x gain 0 0 b\nnode y gain 0 0 b\nchoose b x\nwire x.out b.o\nwire y.out b.o\n") == "");
+  SMIE_Strings errors = again.check(library);
+  CHECK((errors.size() == 1) && (errors[0].find("y isn't one of") != std::string::npos));
+
+  // changing it: what is chosen stays chosen, also in a preset
+
+  CHECK(again.parse("g","smie-graph 24\nnode b container 0 0\npin b out signal o\nnode x1 gain 0 0 b\nnode y1 gain 0 0 b\nnode z1 gain 0 0 b\nnode z2 gain 0 0 b\nchoose b x1 y1 z1\nset b.choice 2\nknob b.choice \"Kind\"\npreset \"One\" b.choice 1\n") == "");
+  const SMIE_Node& b = again.nodes[0];
+  CHECK((b.box.inputs[0].show == "x/y/z") && (SMIE_Graph::getValue(b,b.box.inputs[0]) == 2.0f) && (b.box.inputs[0].face == "list"));
+  again.setChoices("b",{ "z1", "x1", "y1" });
+  CHECK((b.box.inputs[0].show == "z/x/y") && (SMIE_Graph::getValue(b,b.box.inputs[0]) == 0.0f) && (again.knobs[0].getPreset(0) == 2.0f));
+  CHECK((again.connect(library,{ "z2", "out", "b", "o" }) == "") && (again.connect(library,{ "x1", "out", "b", "o" }) == "") && (again.wires.size() == 2) && (b.box.inputs[0].show == "z1/x/y/z2"));
+  again.removeNode("x1");
+  again.renameNode("y1","bright_bell");
+  again.updateChoices();
+  CHECK((b.choices == SMIE_Strings{ "z1", "bright_bell", "z2" }) && (b.box.inputs[0].show == "z1/bright bell/z2") && (again.knobs[0].getPreset(0) == 1.0f) && (b.box.inputs[0].max_value == 2.0f));
+}
+
+//----------------------------------------------------------------------
+
+// containers where the effects can come in any order
+
+static void testOrder() {
+
+  // the numbers: one for each order, and a new one that comes last doesn't change them
+
+  int list[SMIE_MAX_ORDER];
+  std::set<std::string> seen;
+  for (int i=0; i<24; i++) {
+    SMIE_GetOrder(i,4,list);
+    std::string text;
+    for (int j=0; j<4; j++) text += std::to_string(list[j]);
+    seen.insert(text);
+    CHECK(SMIE_GetOrderNumber(list,4) == i);
+    if (i < 6) CHECK(list[3] == 3);
+  }
+  CHECK((seen.size() == 24) && (*seen.begin() == "0123") && (SMIE_CountOrders(8) == 40320));
+  SMIE_GetOrder(0,4,list);
+  CHECK((list[0] == 0) && (list[3] == 3));
+
+  // every order sounds the same as ordinary wires do, sample for sample. one of them runs faster, and one only has the left side
+
+  const std::string pins = "node box container 0 0\npin box in signal l\npin box in signal r\npin box out signal lo\npin box out signal ro\nwire in.left box.l\nwire in.right box.r\nwire box.lo out.left\nwire box.ro out.right\n";
+  auto makeEffects = [](const std::string& AParent) {
+    return "node a filter 0 0" + AParent + "\nset a.cutoff 700\nnode b container 0 0" + AParent + "\npin b in signal i\npin b out signal o\noversample b 4\nnode d drive 0 0 b\nset d.drive 6\nwire b.i d.in\nwire d.out b.o\nnode c reverb 0 0" + AParent + "\nset c.time 1\n";
+  };
+  const std::string three = pins + makeEffects(" box") + "order box a b c\nwire box.l a.in\nwire a.low box.lo\nwire box.l b.i\nwire b.o box.lo\nwire box.l c.left\nwire box.r c.right\nwire c.left_out box.lo\nwire c.right_out box.ro\n";
+  const char* in[3] = { "a.in", "b.i", "c.left" };
+  const char* out[3] = { "a.low", "b.o", "c.left_out" };
+  auto input = [](int i) { return 0.5f * sinf((float)i * 0.03f) + ((i % 3000) < 20 ? 0.4f : 0.0f); };
+  for (int i=0; i<6; i++) {
+    SMIE_GetOrder(i,3,list);
+    std::string text = makeEffects("") + "wire in.right c.right\nwire c.right_out out.right\n", from = "in.left";
+    for (int j=0; j<3; j++) { text += "wire " + from + " " + in[list[j]] + "\n"; from = out[list[j]]; }
+    Player hand(text + "wire " + from + " out.left\n"), any(three + "set box.order " + std::to_string(i) + "\n");
+    hand.play(9600,input);
+    any.play(9600,input);
+    float most = 0.0f;
+    for (size_t j=0; j<hand.left.size(); j++) most = fmaxf(most,fmaxf(fabsf(hand.left[j] - any.left[j]),fabsf(hand.right[j] - any.right[j])));
+    CHECK(most < 1e-5f);
+    CHECK(loudness(any.left) > 0.02);
+  }
+
+  // the modulation matrix moves the order from where it is
+
+  const std::string matrix = three + "node half number 0 0\nset half.value 1\nset c.time 0.1\nnode m mod_matrix 0 0\nvalues m amount 0.4 0.5\nwire half.out m.in1\nwire m.out1 box.order\n";
+  for (int i=0; i<4; i++) {
+    Player any(three + "set c.time 0.1\nset box.order " + std::to_string(i + 2) + "\n"), moved(matrix + "set box.order " + std::to_string(i) + "\n");
+    any.play(9600,input);
+    moved.play(9600,input);
+    any.play(48000,input);
+    moved.play(48000,input);
+    float most = 0.0f;
+    for (size_t j=40000; j<any.left.size(); j++) most = fmaxf(most,fabsf(any.left[j] - moved.left[j]));
+    CHECK(most < 0.001f);
+  }
+
+  // it can change while it plays, without a click, and then it is the other one
+
+  const std::string one = "node box container 0 0\npin box in signal i\npin box out signal o\nwire in.left box.i\nwire box.o out.left\n";
+  const std::string two = one + "node loud gain 0 0 box\nset loud.gain 4\nnode hard drive 0 0 box\nset hard.drive 1\norder box loud hard\nwire box.i loud.in\nwire loud.out box.o\nwire box.i hard.in\nwire hard.out box.o\n";
+  for (int times : { 1, 4 }) {
+    Player p(two + "oversample box " + std::to_string(times) + "\n");
+    double level[2];
+    for (int i=0; i<6; i++) {
+      p.set("box.order",(float)(i & 1));
+      p.play(4800,sine(100.0,0.2));
+      CHECK(biggestStep(p.left) < 0.05f);
+      p.play(4800,sine(100.0,0.2));
+      if (i < 2) level[i] = partial(p.left,100.0);
+      else CHECK(fabs(partial(p.left,100.0) - level[i & 1]) < 0.001);
+    }
+    CHECK(level[1] > level[0] * 1.1);                     // drive first: it isn't loud enough there to get much of it
+  }
+
+  // many changes at once, as when somebody drags
+
+  Player drag(three);
+  for (int i=0; i<200; i++) {
+    drag.set("box.order",(float)((i * 7) % 6));
+    drag.play(100 + i * 5,sine(100.0,0.3));
+    CHECK((biggestStep(drag.left) < 0.1f) && (largest(drag.left) < 2.0f));
+  }
+
+  // nothing inside, one thing, and something that only makes a sound
+
+  Player none(one + "order box\n"), single(one + "node g gain 0 0 box\nset g.gain 0.5\norder box g\nwire box.i g.in\nwire g.out box.o\n");
+  none.play(4800,[](int) { return 0.4f; });
+  single.play(4800,[](int) { return 0.4f; });
+  CHECK((fabsf(none.left[4799] - 0.4f) < 0.001f) && (fabsf(single.left[4799] - 0.2f) < 0.001f));
+
+  // it can be turned off, be in another one, or in one of several, and have several copies
+
+  const std::string nested = one + "pin box in param on = 1 min 0 max 1\nswitch box pass\nnode x container 0 0 box\npin x in signal i\npin x out signal o\nnode x1 gain 0 0 x\nset x1.gain 3\nnode x2 drive 0 0 x\nset x2.drive 1\norder x x1 x2\nwire x.i x1.in\nwire x1.out x.o\nwire x.i x2.in\nwire x2.out x.o\n"
+    "node y gain 0 0 box\nset y.gain 0.5\norder box x y\nwire box.i x.i\nwire x.o box.o\nwire box.i y.in\nwire y.out box.o\n";
+  auto isFlat = [](Player* APlayer, double AHope) { APlayer->play(4800,[](int) { return 0.4f; }); return isNear(APlayer->left[4799],AHope,0.001); };
+  for (int i=0; i<8; i++) {
+    Player p(nested + "set box.on " + std::to_string(i & 1) + "\nset box.order " + std::to_string((i >> 1) & 1) + "\nset x.order " + std::to_string(i >> 2) + "\n");
+    const double x = (i & 2) ? 0.2 : 0.4, y = (i & 4) ? 3.0 * tanh(x) : tanh(3.0 * x);
+    CHECK(isFlat(&p,!(i & 1) ? 0.4 : (i & 2) ? y : y * 0.5));
+  }
+  Player copies(two + "copies box 4\nset box.copies 4\nset box.order 1\n");
+  copies.play(4800);
+  CHECK(isFlat(&copies,4.0 * tanh(0.4) * 2.0));
+  Player chosen("node some container 0 0\npin some in signal i\npin some out signal o\nwire in.left some.i\nwire some.o out.left\nnode g gain 0 0 some\nset g.gain 0.1\nnode box container 0 0 some\npin box in signal i\npin box out signal o\nnode loud gain 0 0 box\nset loud.gain 4\nnode hard drive 0 0 box\nset hard.drive 1\norder box loud hard\nwire box.i loud.in\nwire loud.out box.o\nwire box.i hard.in\nwire hard.out box.o\n"
+    "choose some g box\nwire some.i g.in\nwire some.i box.i\nwire g.out some.o\nwire box.o some.o\nset some.choice 1\nset box.order 1\n");
+  CHECK(isFlat(&chosen,4.0 * tanh(0.4)));
+  chosen.set("some.choice",0.0f);
+  CHECK(isFlat(&chosen,0.04));
+
+  // what moves a knob is made before all of them, and works in every order
+
+  Player helped(two + "node n number 0 0 box\nset n.value 2\nwire n.out loud.gain\n");
+  for (int i=0; i<2; i++) {
+    helped.set("box.order",(float)i);
+    helped.play(4800,[](int) { return 0.4f; });
+    CHECK(isFlat(&helped,i ? 2.0 * tanh(0.4) : tanh(0.8)));
+  }
+
+  // in a voice, each note has its own
+
+  Player v("node n notes 0 0\nnode w saw 0 0\nnode e envelope 0 0\nset e.sustain 1\nnode a multiply 0 0\nnode box container 0 0\npin box in signal i\npin box out signal o\nnode f filter 0 0 box\nset f.cutoff 300\nnode d drive 0 0 box\nset d.drive 8\norder box f d\n"
+    "wire n.freq w.freq\nwire n.gate e.gate\nwire w.out box.i\nwire box.i f.in\nwire f.low box.o\nwire box.i d.in\nwire d.out box.o\nwire box.o a.a\nwire e.out a.b\nwire a.out out.left\n");
+  SMIE_NoteEvent on;
+  on.type = SMIE_NoteEvent::ON;
+  on.value = 1.0f;
+  for (int key : { 57, 64 }) { on.key = key; v.engine.note(on); }
+  v.play(24000);
+  const double bright = partial(v.left,1100.0);
+  v.set("box.order",1.0f);
+  v.play(24000);
+  v.play(24000);
+  CHECK((bright > 0.01) && (partial(v.left,1100.0) < bright * 0.5) && (partial(v.left,220.0) > 0.05));
+
+  // spectrums change places too
+
+  Player s("node t to_spectrum 0 0\nnode f from_spectrum 0 0\nnode box container 0 0\npin box in spectrum i\npin box out spectrum o\nnode a spectrum_whisper 0 0 box\nnode b spectrum_shift 0 0 box\norder box a b\n"
+    "wire in.left t.in\nwire t.out box.i\nwire box.i a.in\nwire box.i b.in\nwire a.out box.o\nwire b.out box.o\nwire box.o f.in\nwire f.out out.left\n");
+  for (int i=0; i<2; i++) {
+    s.set("box.order",(float)i);
+    s.play(48000,sine(1000.0,0.5));
+    CHECK(loudness(s.left,24000) > 0.01);
+  }
+
+  // the file, and what is wrong in one
+
+  SMIE_Graph graph, again;
+  CHECK(graph.parse("g","smie-graph 27\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + two) == "");
+  const std::string text = graph.toText();
+  CHECK((text.find("smie-graph 27\n") == 0) && (text.find("\norder box loud hard\n") != std::string::npos) && (again.parse("g",text) == "") && (again.toText() == text) && again.check(library).empty());
+  CHECK(again.parse("g","smie-graph 27\nnode b container 0 0\nnode x gain 0 0\norder b x\n").find("isn't inside") != std::string::npos);
+  CHECK((again.parse("g","smie-graph 27\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + two + "node x gain 0 0 box\nwire x.out box.o\n") == "") && (again.check(library).size() == 1));
+  CHECK((again.parse("g","smie-graph 27\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + one + "node x gain 0 0 box\nnode y compressor 0 0 box\norder box x y\nwire box.i x.in\nwire x.out box.o\nwire box.i y.left\nwire y.left_out box.o\nwire x.out y.listen_left\n") == ""));
+  SMIE_Strings errors = again.check(library);
+  CHECK((errors.size() == 1) && (errors[0].find("can't change places") != std::string::npos));
+
+  // the same order when the list changes, also in a preset
+
+  CHECK(again.parse("g","smie-graph 27\nnode b container 0 0\npin b in signal i\npin b out signal o\nnode x gain 0 0 b\nnode y gain 0 0 b\nnode z gain 0 0 b\nnode w gain 0 0 b\norder b x y z\nset b.order 5\nknob b.order \"Order\"\npreset \"One\" b.order 1\n") == "");
+  const SMIE_Node& b = again.nodes[0];
+  CHECK((b.box.inputs[0].show == "x>y>z") && (b.box.inputs[0].face == "order"));
+  const SMIE_Strings before = SMIE_Graph::getOrder(b);
+  again.addChoice("w");
+  SMIE_Strings longer = before;
+  longer.push_back("w");
+  CHECK((SMIE_Graph::getOrder(b) == longer) && (b.box.inputs[0].max_value == 23.0f));
+  again.setChoices("b",{ "w", "z", "y", "x" });
+  CHECK(SMIE_Graph::getOrder(b) == longer);
+  again.removeNode("y");
+  again.updateChoices();
+  longer.erase(std::find(longer.begin(),longer.end(),"y"));
+  CHECK((SMIE_Graph::getOrder(b) == longer) && (b.box.inputs[0].max_value == 5.0f));
+}
+
+//----------------------------------------------------------------------
+
+// making one from effects that are connected already, and back again. it sounds as it did before
+
+static void testOrderPack() {
+  auto input = [](int i) { return 0.4f * sinf((float)i * 0.03f) + ((i % 3000) < 20 ? 0.3f : 0.0f); };
+  auto getSound = [&](const SMIE_Graph& AGraph) {
+    std::string text = AGraph.toText();
+    text = text.substr(text.find("\n\nnode") + 2);
+    for (const char* line : { "node in audio_in 0 0\n", "node out audio_out 900 0\n" }) if (text.find(line) != std::string::npos) text.erase(text.find(line),strlen(line));
+    Player p(text);
+    p.play(4800,input);
+    Sound both = p.left;
+    both.insert(both.end(),p.right.begin(),p.right.end());
+    return both;
+  };
+  auto isSame = [](const Sound& a, const Sound& b) {
+    float most = (a.size() == b.size()) ? 0.0f : 1.0f;
+    for (size_t i=0; (most < 1.0f) && (i<a.size()); i++) most = fmaxf(most,fabsf(a[i] - b[i]));
+    return most < 1e-5f;
+  };
+  auto getGraph = [](const std::string& AText) {
+    SMIE_Graph graph;
+    CHECK(graph.parse("g","smie-graph 27\nplugin name \"T\"\nnode in audio_in 0 0\nnode out audio_out 900 0\n" + AText) == "");
+    return graph;
+  };
+  auto getShow = [](const SMIE_Graph& AGraph, const char* AName) { const SMIE_Node& node = AGraph.nodes[AGraph.findNode(AName)]; return node.box.inputs[SMIE_Module::findPin(node.box.inputs,"order")].show; };
+
+  // what is selected, and what there is to move afterwards
+
+  const std::string mono = "node d drive 200 0\nset d.drive 5\nnode r reverb 400 0\nknob d.drive \"Drive\"\nwire in.left d.in\nwire d.out r.left\nwire r.left_out out.left\nwire r.right_out out.right\n";
+  const std::string twins = "node d1 drive 200 0\nnode d2 drive 200 100\nset d2.drive 6\nnode f1 filter 400 0\nnode f2 filter 400 100\nnode r reverb 600 0\nnode l lfo 200 200\nwire in.left d1.in\nwire in.right d2.in\nwire d1.out f1.in\nwire d2.out f2.in\nwire l.out f1.mod\nwire l.out f2.mod\n"
+    "wire f1.low r.left\nwire f2.low r.right\nwire r.left_out out.left\nwire r.right_out out.right\n";
+  const std::string dry = "node d drive 200 0\nset d.drive 9\nnode m mix 400 0\nnode f filter 600 0\nwire in.left d.in\nwire in.left m.a\nwire d.out m.b\nwire m.out f.in\nwire f.low out.left\n";
+  const std::string side = "node g gain 100 0\nset g.gain 2\nnode c compressor 300 0\nset c.threshold -40\nnode d drive 500 0\nwire in.left g.in\nwire g.out c.left\nwire in.right c.listen_left\nwire c.left_out d.in\nwire d.out out.left\n";
+  const std::string spectrums = "node t to_spectrum 100 0\nnode a spectrum_shift 200 0\nnode b spectrum_shift 300 0\nset a.shift 300\nset b.shift -120\nnode f from_spectrum 400 0\nwire in.left t.in\nwire t.out a.in\nwire a.out b.in\nwire b.out f.in\nwire f.out out.left\n";
+  struct Case { const std::string& text; SMIE_Strings names; std::string show; };
+  const Case cases[] = {
+    { mono, { "d", "r" }, "d>r" }, { mono, { "r", "d" }, "d>r" }, { mono, { "d" }, "d>none" },
+    { twins, { "d1", "d2", "f1", "f2", "r", "l" }, "drives>filters>r" }, { twins, { "d1", "d2", "f1", "f2" }, "drives>filters" }, { twins, { "d1", "f1", "r" }, "d>f>r" }, { twins, { "d2", "f2" }, "d>f" },
+    { dry, { "d", "m", "f" }, "container>f" }, { dry, { "m", "f" }, "m>f" }, { side, { "g", "c", "d" }, "g>c>d" },
+    { spectrums, { "a", "b" }, "a>b" },
+  };
+  for (const Case& one : cases) {
+    SMIE_Graph graph = getGraph(one.text), before = graph;
+    const std::string error = SMIE_Order::pack(&graph,library,one.names,"any");
+    SMIE_Strings errors = graph.check(library);
+    if (!error.empty() || !errors.empty()) printf("%s: %s\n",one.show.c_str(),errors.empty() ? error.c_str() : errors[0].c_str());
+    CHECK(error.empty() && errors.empty());
+    if (!error.empty() || !errors.empty()) continue;
+    if (getShow(graph,"any") != one.show) printf("%s should be %s\n",getShow(graph,"any").c_str(),one.show.c_str());
+    CHECK(getShow(graph,"any") == one.show);
+    const Sound sound = getSound(before);
+    CHECK((loudness(sound) > 0.001) && isSame(getSound(graph),sound));
+    SMIE_Graph back = graph;
+    SMIE_Order::turnOff(&back,library,"any");
+    CHECK(back.check(library).empty() && isSame(getSound(back),sound));
+    CHECK((SMIE_Order::turnOn(&back,library,"any") == "") && back.check(library).empty() && (getShow(back,"any") == one.show) && isSame(getSound(back),sound));
+    if (graph.nodes[graph.findNode("any")].choices.size() < 2) continue;
+    SMIE_Graph moved = graph;                                       // the last one comes first, and then it is turned off
+    moved.setValue(moved.findNode("any"),"order",(float)SMIE_CountOrders((int)graph.nodes[graph.findNode("any")].choices.size()) - 1.0f);
+    const Sound other = getSound(moved);
+    SMIE_Order::turnOff(&moved,library,"any");
+    CHECK(moved.check(library).empty() && isSame(getSound(moved),other));
+    if (isSame(other,sound)) printf("%s: no difference\n",one.show.c_str());
+    CHECK(!isSame(other,sound));
+    CHECK(SMIE_Order::turnOn(&moved,library,"any") == "");
+    CHECK(moved.check(library).empty());
+  }
+
+  // not connected: from left to right. and what can't be done
+
+  SMIE_Graph loose = getGraph("node b drive 300 0\nnode c reverb 100 0\nnode a filter 200 0\nnode o sine 0 0\nnode n notes 0 0\nnode l lfo 0 0\n");
+  SMIE_Graph graph = loose;
+  CHECK((SMIE_Order::pack(&graph,library,{ "a", "b", "c" },"any") == "") && graph.check(library).empty() && (getShow(graph,"any") == "c>a>b"));
+  graph = loose;
+  CHECK(SMIE_Order::pack(&graph,library,{ "a", "n" },"any").find("always on") != std::string::npos);
+  CHECK(SMIE_Order::pack(&graph,library,{ "l", "o" },"any").find("nothing here has sound") != std::string::npos);
+  CHECK((graph.connect(library,{ "o", "out", "a", "in" }) == "") && (SMIE_Order::pack(&graph,library,{ "o", "a" },"any").find("no sound in") != std::string::npos));
+
+  // a knob on something deep inside is for both sides when it gets two of them
+
+  graph = getGraph("node box container 200 0\npin box in signal in\npin box out signal out\nnode d drive 0 0 box\nset d.drive 3\nwire box.in d.in\nwire d.out box.out\nknob d.drive \"Drive\"\nnode r reverb 400 0\nwire in.left box.in\nwire box.out r.left\nwire r.left_out out.left\nwire r.right_out out.right\n");
+  const Sound deep = getSound(graph);
+  CHECK((SMIE_Order::pack(&graph,library,{ "box", "r" },"any") == "") && graph.check(library).empty() && (graph.knobs.size() == 1) && (graph.knobs[0].node == "box") && isSame(getSound(graph),deep));
+
+  // more comes in: it gets the last place, and two sides if the others have that. an lfo is only there
+
+  graph = getGraph(mono);
+  CHECK(SMIE_Order::pack(&graph,library,{ "d", "r" },"any") == "");
+  auto add = [&](const char* AName, const char* AModule) { graph.addNode(AName,AModule,600.0f,0.0f); graph.nodes.back().parent = "any"; return SMIE_Order::join(&graph,library,AName); };
+  SMIE_Order::setOrder(&graph,"any",{ "r", "d" });
+  CHECK(add("f","filter") && !add("l","lfo") && graph.check(library).empty() && (SMIE_Graph::getOrder(graph.nodes[graph.findNode("any")]) == SMIE_Strings{ "r", "d", "f" }) && graph.nodes[graph.findNode("f")].isContainer());
+  CHECK(loudness(getSound(graph)) > 0.01);
+
+  // an empty one gets its pins from the first one
+
+  graph = getGraph("node any container 200 0\norder any\n");
+  CHECK(add("f","filter") && (graph.nodes[graph.findNode("any")].box.outputs.size() == 1) && add("d","drive") && graph.check(library).empty() && (getShow(graph,"any") == "f>d"));
+
+  // two of them become one thing, and any order in any order
+
+  graph = getGraph("node a gain 100 0\nset a.gain 3\nnode b drive 200 0\nset b.drive 1\nnode c filter 300 0\nset c.cutoff 500\nnode d gain 400 0\nset d.gain 0.5\nwire in.left a.in\nwire a.out b.in\nwire b.out c.in\nwire c.low d.in\nwire d.out out.left\n");
+  CHECK(SMIE_Order::pack(&graph,library,{ "a", "b", "c", "d" },"any") == "");
+  SMIE_Order::setOrder(&graph,"any",{ "c", "b", "a", "d" });
+  const Sound four = getSound(graph);
+  SMIE_Graph two = graph;
+  CHECK((SMIE_Order::pack(&two,library,{ "a", "b" },"in_it") == "") && two.check(library).empty() && (getShow(two,"any") == "in it>c>d") && (getShow(two,"in_it") == "b>a") && isSame(getSound(two),four));
+  two = graph;
+  CHECK((SMIE_Order::putTogether(&two,library,{ "a", "b" },"both") == "") && two.check(library).empty() && (SMIE_Graph::getOrder(two.nodes[two.findNode("any")]) == SMIE_Strings{ "c", "both", "d" }) && isSame(getSound(two),four));
+  two = graph;
+  CHECK((SMIE_Choice::pack(&two,library,{ "a", "b" },"some") == "") && two.check(library).empty() && (getShow(two,"any") == "some>c>d"));
+}
+
+//----------------------------------------------------------------------
+
+// containers with several copies of what is inside
+
+static void testCopies() {
+  const std::string pins = "node box container 0 0\npin box in signal i\npin box out signal o\nwire box.o out.left\nwire in.left box.i\n";
+
+  // copies that are the same are as many times louder as the square root says, and the number can change while it plays
+
+  for (int times : { 1, 4 }) {
+    Player p(pins + "node g gain 0 0 box\nset g.gain 0.1\ncopies box 9\nwire box.i g.in\nwire g.out box.o\noversample box " + std::to_string(times) + "\n");
+    for (float count : { 9.0f, 4.0f, 1.0f, 9.0f }) {
+      p.set("box.copies",count);
+      p.play(4800,sine(100.0,0.8));
+      CHECK(biggestStep(p.left) < 0.02f);
+      p.play(4800,sine(100.0,0.8));
+      CHECK(fabs(partial(p.left,100.0) - 0.08 * sqrt(count)) < 0.002);
+    }
+    p.set("g.gain",0.2f);                                 // one knob for all of them
+    p.play(4800);
+    p.play(4800,sine(100.0,0.8));
+    CHECK(fabs(partial(p.left,100.0) - 0.48) < 0.01);
+  }
+
+  // each has its own number, and they know how many there are. a param out of it is the middle of them
+
+  Player n("node box container 0 0\npin box out param side\npin box out param number\npin box out param part\npin box out param count\ncopies box 4\nnode c copy 0 0 box\nwire c.side box.side\nwire c.number box.number\nwire c.part box.part\nwire c.count box.count\n"
+    "node a gain 0 0\nset a.in 1\nnode b gain 0 0\nset b.in 1\nwire box.number a.gain\nwire box.count b.gain\nwire a.out out.left\nwire b.out out.right\n");
+  for (int count : { 4, 2, 1, 3 }) {
+    n.set("box.copies",(float)count);
+    n.play(4800);
+    CHECK((fabsf(n.left[4799] - 0.5f * (float)(count - 1)) < 0.01f) && (fabsf(n.right[4799] - (float)count) < 0.01f));
+  }
+
+  // overtones, one for each. and the ones that are off are gone
+
+  const std::string bank = "node box container 0 0\npin box in param freq = 200 min 20 max 2000\npin box out signal o\ncopies box 4\nnode t copy_tones 0 0 box\nset t.fall 0\nnode w sine 0 0 box\nwire box.freq t.freq\nwire t.out w.freq\nwire w.out box.o\nwire box.o out.left\n";
+  Player b(bank);
+  b.play(48000);
+  for (int i=1; i<=5; i++) CHECK((i < 5) ? (fabs(partial(b.left,200.0 * i) - 0.5) < 0.01) : (partial(b.left,1000.0) < 0.001));
+  b.set("box.copies",2.0f);
+  b.play(4800);
+  b.play(48000);
+  CHECK((fabs(partial(b.left,400.0) - 0.7071) < 0.01) && (partial(b.left,600.0) < 0.001));
+
+  // noise isn't the same in all of them, so it isn't louder. and one that is turned on again begins from nothing
+
+  Player noise("node box container 0 0\npin box out signal o\ncopies box 16\nnode w noise 0 0 box\nwire w.out box.o\nwire box.o out.left\n");
+  noise.play(48000);
+  CHECK(fabs(loudness(noise.left) - 0.577) < 0.03);
+  Player echo(pins + "node r reverb 0 0 box\nset r.time 4\ncopies box 2\nnode c copy 0 0 box\nnode v volume 0 0 box\nnode g gain 0 0 box\nwire c.number g.gain\nwire box.i r.left\nwire r.left_out g.in\nwire g.out box.o\n");
+  echo.play(48000,sine(300.0,0.5));
+  echo.play(4800);
+  CHECK(loudness(echo.left,2400) > 0.01);
+  echo.set("box.copies",1.0f);
+  echo.play(4800);
+  echo.set("box.copies",2.0f);
+  echo.play(9600);
+  CHECK(loudness(echo.left) < 1e-9);
+
+  // notes: out of tune, in stereo, with an envelope in each, and the number can come from the note
+
+  const std::string synth = "node n notes 0 0\nnode osc container 0 0\npin osc in param freq = 440 min 20 max 5000\npin osc in signal gate\npin osc out signal l\npin osc out signal r\ncopies osc 7\nnode t copy_tune 0 0 osc\nset t.cents 50\nnode w saw 0 0 osc\nnode e envelope 0 0 osc\nset e.sustain 1\nnode a multiply 0 0 osc\nnode p copy_pan 0 0 osc\n"
+    "wire osc.freq t.freq\nwire t.out w.freq\nwire osc.gate e.gate\nwire w.out a.a\nwire e.out a.b\nwire a.out p.in\nwire p.left osc.l\nwire p.right osc.r\nwire n.freq osc.freq\nwire n.gate osc.gate\nwire osc.l out.left\nwire osc.r out.right\n";
+  auto play = [](Player* APlayer, int AKey, bool AIsOn=true) {
+    SMIE_NoteEvent on;
+    on.type = AIsOn ? SMIE_NoteEvent::ON : SMIE_NoteEvent::OFF;
+    on.value = 1.0f;
+    on.key = AKey;
+    APlayer->engine.note(on);
+    APlayer->play(48000);
+  };
+  Player v(synth);
+  play(&v,57);
+  CHECK((partial(v.left,220.0 * pow(2.0,-50.0 / 1200.0)) > 0.1) && (partial(v.right,220.0 * pow(2.0,50.0 / 1200.0)) > 0.1) && (fabs(loudness(v.left) - loudness(v.right)) < 0.1));
+  CHECK(partial(v.left,220.0 * pow(2.0,50.0 / 1200.0)) < 0.5 * partial(v.right,220.0 * pow(2.0,50.0 / 1200.0)));
+  play(&v,57,false);
+  v.play(48000);
+  CHECK(loudness(v.left) == 0.0);
+  Player inside(synth + "knob t.cents \"Detune\"\nknob osc.copies \"Copies\"\n");      // the daw can change these for each note, also inside
+  inside.knobs[0] = inside.knobs[1] = 1.0f;              // 100 cents, and all 7
+  play(&inside,57);
+  CHECK((partial(inside.left,220.0 * pow(2.0,-100.0 / 1200.0)) > 0.1) && (partial(inside.right,220.0 * pow(2.0,100.0 / 1200.0)) > 0.1));
+  Player keys(synth + "node k compare 0 0\nset k.b 300\nnode many scale 0 0\nset many.to_low 1\nset many.to_high 7\nwire n.freq k.a\nwire k.out many.in\nwire many.out osc.copies\n");
+  play(&keys,57);
+  double low = partial(keys.left,220.0);
+
+  // copies inside copies, something that is chosen in each, and both can be turned off
+
+  const std::string nested = pins + "copies box 3\npin box in param on = 1 min 0 max 1\nswitch box silent\npin box in param choice = 0 min 0 max 1\nnode y container 0 0 box\npin y in signal i\npin y out signal o\ncopies y 4\nnode c gain 0 0 y\nset c.gain 0.25\nnode d gain 0 0 box\nset d.gain 0.125\nchoose box y d\n"
+    "wire box.i y.i\nwire y.i c.in\nwire c.out y.o\nwire y.o box.o\nwire box.i d.in\nwire d.out box.o\n";
+  for (int i=0; i<16; i++) {
+    const int outer = 1 + (i & 2), inner = (i & 4) ? 4 : 1;
+    Player p(nested + "set box.on " + std::to_string(i & 1) + "\nset box.copies " + std::to_string(outer) + "\nset y.copies " + std::to_string(inner) + "\nset box.choice " + std::to_string(i >> 3) + "\n");
+    p.play(4800,[](int) { return 0.4f; });
+    float hope = 0.4f * (float)(i & 1) * sqrtf((float)outer) * ((i & 8) ? 0.125f : 0.25f * sqrtf((float)inner));
+    CHECK(fabsf(p.left[4799] - hope) < 0.001f);
+  }
+  Player starts("node box container 0 0\npin box out signal o\ncopies box 4\nnode y container 0 0 box\npin y out signal o\ncopies y 4\nnode w noise 0 0 y\nwire w.out y.o\nwire y.o box.o\nwire box.o out.left\n");
+  starts.play(48000);
+  CHECK(fabs(loudness(starts.left) - 0.577) < 0.03);      // 16 different ones
+
+  Player deep("node n notes 0 0\nnode box container 0 0\npin box in param freq = 440 min 20 max 5000\npin box out signal o\ncopies box 2\nnode y container 0 0 box\npin y in param freq = 440 min 20 max 5000\npin y out signal o\ncopies y 3\nnode w sine 0 0 y\n"
+    "wire n.freq box.freq\nwire box.freq y.freq\nwire y.freq w.freq\nwire w.out y.o\nwire y.o box.o\nwire box.o out.left\nknob y.copies \"Inner\"\nknob box.copies \"Outer\"\n");
+  deep.knobs[0] = deep.knobs[1] = 1.0f;
+  play(&deep,57);
+  CHECK(partial(deep.left,220.0) > 0.05);
+
+  // the way out of the plugin inside each
+
+  Player ends(pins + "copies box 4\nnode g gain 0 0 box\nset g.gain 0.25\nnode o audio_out 0 0 box\nwire box.i g.in\nwire g.out o.right\n");
+  ends.play(4800,sine(100.0,0.8));
+  ends.play(4800,sine(100.0,0.8));
+  CHECK(fabs(partial(ends.right,100.0) - 0.4) < 0.01);
+
+  // the file, and what is wrong in one
+
+  SMIE_Graph graph, again, flat;
+  CHECK(graph.parse("g","smie-graph 26\nnode b container 0 0\npin b out signal o\nnode x sine 0 0 b\nwire x.out b.o\ncopies b 8\nknob b.copies \"Voices\"\npreset \"One\" b.copies 8\n") == "");
+  std::string text = graph.toText();
+  CHECK((text.find("smie-graph 26\n") == 0) && (text.find("\ncopies b 8\n") != std::string::npos) && (again.parse("g",text) == "") && (again.toText() == text) && graph.check(library).empty());
+  CHECK(graph.flatten(library,&flat).empty() && (flat.findNode("x") >= 0) && (flat.findNode("x_copy8") >= 0) && (flat.findNode("x_copy9") < 0) && (flat.nodes[flat.findNode("x_copy3")].copy_of == "x"));
+  graph.setCopies("b",4);
+  CHECK((graph.nodes[0].box.inputs[0].max_value == 4.0f) && (graph.knobs[0].getPreset(0) == 4.0f));
+  graph.setCopies("b",16);
+  CHECK((graph.knobs[0].getPreset(0) == 16.0f) && (SMIE_Graph::getValue(graph.nodes[0],graph.nodes[0].box.inputs[0]) == 16.0f));
+  for (const char* wrong : { "0", "17", "2.5", "many" }) CHECK(!again.parse("g",std::string("smie-graph 26\nnode b container 0 0\ncopies b ") + wrong + "\n").empty());
+  CHECK(again.parse("g","smie-graph 26\nnode a container 0 0\nnode b container 0 0 a\nnode c container 0 0 b\ncopies a 8\ncopies b 8\ncopies c 2\n") == "");
+  CHECK((again.check(library).size() == 1) && (again.check(library)[0].find("64") != std::string::npos));
+  CHECK(low > 0.1);
 }
 
 //----------------------------------------------------------------------
@@ -4604,6 +5153,173 @@ static void testPartials() {
   CHECK(most < 0.02f);
 }
 
+// knobs that are moved from where they are (an output with moves), and the matrix that does it
+
+static void testModMatrix() {
+  const std::string one = "node a number 0 0\nset a.value 0.5\nnode m mod_matrix 0 0\nvalues m amount 0.25 0.5\nnode g gain 0 0\nset g.in 1\nwire a.out m.in1\nwire g.out out.left\n";
+  const std::string moved = one + "wire m.out1 g.gain\n";
+  auto now = [](Player* APlayer) { APlayer->play(9600); return APlayer->left[9599]; };
+
+  // the knob is at 0.5 of 2, and is moved 0.5 * 0.25 of the way. it can still be turned, and doesn't go outside
+
+  Player p(moved);
+  CHECK(isNear(now(&p),0.75,0.001));
+  p.set("g.gain",1.0f);
+  CHECK(isNear(now(&p),1.25,0.001));
+  p.set("g.gain",1.9f);
+  CHECK(isNear(now(&p),2.0,0.001));
+  p.set("m.amount.0",-1.0f);
+  CHECK(isNear(now(&p),0.9,0.001));
+  p.set("m.much",0.5f);
+  CHECK(isNear(now(&p),1.4,0.001));
+  p.set("m.amount.0",0.0f);
+  p.play(4800);
+  p.play(4800);
+  CHECK(largestStep(p.left) < 0.01f);
+  CHECK(isNear(now(&p),1.9,0.0005));                 // where the knob is
+
+  // all the way for a param with the scale log is the same ratio everywhere
+
+  Player log("node a number 0 0\nset a.value 0.5\nnode m mod_matrix 0 0\nvalues m amount 1\nnode t transpose 0 0\nset t.freq 1\nnode z scale 0 0\nset z.from_low 0\nset z.from_high 20000\nset z.to_low 0\nset z.to_high 1\nwire a.out m.in1\nwire m.out1 t.freq\nwire t.out z.in\nwire z.out out.left\n");
+  CHECK(isNear(now(&log) * 20000.0f,sqrt(20000.0),0.5));
+
+  // to a signal it is what comes in, as fast as sound, with the scale and the offset
+
+  Player fast("node m mod_matrix 0 0\nvalues m amount 0 0.5 0 0 0 0 0 0 0 -1\nvalues m scale 1 3\nvalues m offset 0 0.1\nnode b number 0 0\nset b.value 0.2\nwire in.left m.in1\nwire b.out m.in2\nwire m.out2 out.left\n");
+  fast.play(9600,sine(5000.0,0.4));
+  float wrong = 0.0f;
+  for (int i=4800; i<9600; i++) wrong = fmaxf(wrong,fabsf(fast.left[i] - (1.5f * sine(5000.0,0.4)(i) + 0.1f - 0.6f)));
+  CHECK(wrong < 1e-4f);
+
+  // a knob on the plugin can be moved, and one that a wire decides can't be a knob. also through loose pins and containers
+
+  auto problem = [](const std::string& AText) {
+    SMIE_Graph graph;
+    std::string error = graph.parse("g","smie-graph 25\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + AText);
+    if (!error.empty()) return error;
+    SMIE_Strings errors = graph.check(library);
+    return errors.empty() ? std::string() : errors[0];
+  };
+  const std::string knob = "knob g.gain \"Gain\"\n";
+  CHECK(problem(moved + knob) == "");
+  CHECK(problem(one + "wire a.out g.gain\n" + knob).find("something is connected to it") != std::string::npos);
+  const std::string pinned = one + "node t thru 0 0\nwire m.out1 t.in\nwire t.out g.gain\n";
+  CHECK(problem(pinned + knob) == "");
+  Player thru(pinned);
+  CHECK(isNear(now(&thru),0.75,0.001));
+  SMIE_Graph graph;
+  CHECK(graph.parse("g","smie-graph 25\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + pinned + knob) == "");
+  CHECK(graph.connect(library,{ "a", "out", "t", "in" }).find("remove the knob first") != std::string::npos);        // then it would decide
+  CHECK(graph.isMover(library,{ "t", "out", "g", "gain" }) && graph.connect(library,{ "m", "out2", "t", "in" }).empty());
+  graph.disconnect({ "m", "out2", "t", "in" });
+  CHECK(graph.check(library).empty());                // nothing comes in to the loose pin
+
+  // a container with a param: the value there is what is moved, for all that use it. and one where the matrix is inside another
+
+  const std::string inside = "node a number 0 0\nset a.value 0.5\nnode box container 0 0\npin box in param p = 0.5 min 0 max 1\npin box out signal o\nset box.p 0.25\nnode g gain 0 0 box\nset g.in 1\nset g.gain 1.7\nwire box.p g.gain\nwire g.out box.o\nwire box.o out.left\n"
+    "node other container 0 0\npin other in signal i\npin other out signal o\nnode m mod_matrix 0 0 other\nvalues m amount 0.5\nwire a.out other.i\nwire other.i m.in1\nwire m.out1 other.o\nwire other.o box.p\n";
+  CHECK(problem(inside + "knob box.p \"P\"\n") == "");
+  Player box(inside);
+  CHECK(isNear(now(&box),0.5,0.001));
+  box.set("box.p",0.5f);
+  CHECK(isNear(now(&box),0.75,0.001));
+
+  // putting it in a container and taking it out again, and a pin that is taken away: the sound is the same, and the knob is there
+
+  SMIE_Graph packed;
+  CHECK(packed.parse("g","smie-graph 25\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + moved + knob) == "");
+  auto isSame = [&](const char* AWhat, float AValue) {
+    SMIE_Strings errors = packed.check(library);
+    for (const std::string& text : errors) printf("%s: %s\n",AWhat,text.c_str());
+    Player player("");
+    player.knobs[0] = 0.25f;
+    SMIE_Program* program = new SMIE_Program();
+    SMIE_Strings wrong = program->compile(packed,library,&player.values,48000.0f);
+    for (const std::string& line : wrong) printf("%s: %s\n",AWhat,line.c_str());
+    if (!errors.empty() || !wrong.empty()) { delete program; return false; }
+    player.engine.play(program);
+    player.play(9600);
+    return isNear(player.left[9599],AValue,0.001);
+  };
+  CHECK(isSame("before",0.75f));
+  SMIE_Containers::pack(&packed,library,{ "g" },"c");
+  CHECK(isSame("in a container",0.75f));
+  CHECK(SMIE_Containers::unpack(&packed,library,"c").empty() && isSame("out again",0.75f) && (packed.knobs.size() == 1) && (packed.knobs[0].node == "g"));
+  SMIE_Graph whole;
+  CHECK(whole.parse("g","smie-graph 25\nnode in audio_in 0 0\nnode out audio_out 0 0\n" + inside + "knob box.p \"P\"\n") == "");
+  packed = whole;
+  CHECK(SMIE_Containers::unpack(&packed,library,"box").empty() && isSame("the one with a param",1.0f) && (packed.knobs.size() == 1) && (packed.knobs[0].node == "g"));
+
+  // in a container with copies: they share the knob, and each is moved in its own way. what comes out of them can move something too, and the number of them can be moved
+
+  Player copies("node box container 0 0\npin box out signal o\ncopies box 4\nnode c copy 0 0 box\nnode m mod_matrix 0 0 box\nvalues m amount 0.1\nnode g gain 0 0 box\nset g.in 1\nwire c.number m.in1\nwire m.out1 g.gain\nwire g.out box.o\nwire box.o out.left\n");
+  CHECK(isNear(now(&copies),1.6,0.001));              // 0.5, 0.7, 0.9 and 1.1, divided by 2
+  copies.set("g.gain",0.7f);
+  CHECK(isNear(now(&copies),2.0,0.001));
+  const std::string many = "node a number 0 0\nset a.value 0.5\nnode box container 0 0\npin box in signal i\npin box out signal o\ncopies box 4\nnode m mod_matrix 0 0 box\nvalues m amount 0.1\nnode g gain 0 0\nset g.in 1\nwire a.out box.i\nwire box.i m.in1\nwire m.out1 box.o\nwire box.o g.gain\nwire g.out out.left\n";
+  CHECK(problem(many + knob) == "");
+  Player out(many);
+  CHECK(isNear(now(&out),0.7,0.001));
+  const std::string number = "node a number 0 0\nset a.value 1\nnode m mod_matrix 0 0\nvalues m amount 1\nnode box container 0 0\npin box out signal o\ncopies box 4\nset box.copies 1\nnode g gain 0 0 box\nset g.in 1\nset g.gain 0.25\nwire a.out m.in1\nwire m.out1 box.copies\nwire g.out box.o\nwire box.o out.left\n";
+  CHECK(problem(number + "knob box.copies \"Copies\"\n") == "");
+  Player some(number);
+  CHECK(isNear(now(&some),0.5,0.001));
+  some.set("m.amount.0",0.0f);
+  CHECK(isNear(now(&some),0.25,0.001));
+
+  // and when copies are made of a tone that something moves, its knob goes with it
+
+  SMIE_Graph tones;
+  CHECK(tones.parse("g","smie-graph 26\nnode out audio_out 0 0\nnode a number 0 0\nnode m mod_matrix 0 0\nnode box container 0 0\npin box in signal i\npin box out signal o\nnode w sine 0 0 box\nset w.freq 300\nwire a.out m.in1\nwire m.out1 box.i\nwire box.i w.freq\nwire w.out box.o\nwire box.o out.left\nknob w.freq \"Freq\"\n") == "");
+  CHECK(tones.check(library).empty() && SMIE_Copies::change(&tones,library,"box",4).empty() && tones.check(library).empty());
+  const int tune = tones.findNode("copy_tune1");
+  CHECK((tune >= 0) && (tones.knobs.size() == 1) && (tones.knobs[0].node == "copy_tune1") && tones.findInputWire("copy_tune1","freq") && !tones.findDecider(library,"copy_tune1","freq"));
+  CHECK((tune >= 0) && (SMIE_Graph::getValue(tones.nodes[tune],library.find("copy_tune")->inputs[0]) == 300.0f) && (tones.findInputWire("w","freq")->from_node == "copy_tune1"));
+
+  // in notes, each has its own. the harder one is moved further
+
+  Player voice("node n notes 0 0\nnode m mod_matrix 0 0\nvalues m amount 0.5\nnode w sine 0 0\nnode g gain 0 0\nset g.gain 0\nnode e envelope 0 0\nset e.sustain 1\nnode a multiply 0 0\nwire n.freq w.freq\nwire n.velocity m.in1\nwire m.out1 g.gain\nwire w.out g.in\nwire n.gate e.gate\nwire g.out a.a\nwire e.out a.b\nwire a.out out.left\n");
+  for (int i=0; i<2; i++) {
+    SMIE_NoteEvent on;
+    on.type = SMIE_NoteEvent::ON;
+    on.value = i ? 0.25f : 1.0f;
+    on.key = i ? 81 : 69;
+    voice.engine.note(on);
+  }
+  voice.play(4800);
+  voice.play(24000);
+  CHECK(isNear(partial(voice.left,440.0),1.0,0.02) && isNear(partial(voice.left,880.0),0.25,0.01));
+
+  // the mouse: a square up is more, a double-click is 0. the scale goes 1, 2, 5, 10. only what is connected is shown
+
+  Player drawn(moved);
+  Hand hand(&drawn,"m",260,220);
+  hand.drag(150,120,150,110);
+  CHECK(isNear(drawn.values["m.amount.0"]->load(),0.33,0.001));
+  hand.drag(150,120,150,-500);
+  CHECK(drawn.values["m.amount.0"]->load() == 1.0f);
+  hand.twice(150,120);
+  CHECK(drawn.values["m.amount.0"]->load() == 0.0f);
+  hand.drag(150,196,150,166);
+  CHECK(isNear(drawn.values["m.scale.0"]->load(),10.0,0.001) && (drawn.values["m.amount.0"]->load() == 0.0f));
+  hand.drag(150,210,150,200);
+  CHECK(isNear(drawn.values["m.offset.0"]->load(),1.0,0.01));
+  hand.twice(150,196);
+  hand.twice(150,210);
+  CHECK((drawn.values["m.scale.0"]->load() == 1.0f) && (drawn.values["m.offset.0"]->load() == 0.0f));
+  CHECK(drawn.values["m.amount.1"]->load() == 0.5f);
+
+  // a picture that turns a knob turns it from where it is, and not from where it was moved
+
+  Player filter("node a number 0 0\nset a.value 1\nnode m mod_matrix 0 0\nvalues m amount 0.3\nnode f ladder 0 0\nset f.cutoff 200\nwire a.out m.in1\nwire m.out1 f.cutoff\nwire in.left f.in\nwire f.out out.left\n");
+  filter.play(9600,sine(100.0));
+  Hand other(&filter,"f",240,100);
+  other.press(120,50);
+  CHECK(isNear(filter.values["f.cutoff"]->load(),200.0,1.0));
+}
+
+//----------
+
 static void testAll() {
   srand(3);
   for (const auto& item : library.getModules()) {
@@ -4664,6 +5380,11 @@ int main(int argc, char** argv) {
   testTail();
   testFast();
   testSwitch();
+  testChoice();
+  testOrder();
+  testOrderPack();
+  testCopies();
+  testModMatrix();
   testKeyboard();
   testMidi();
   testWavetable();

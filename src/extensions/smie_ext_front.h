@@ -1096,7 +1096,7 @@ private: // drawing
     }
     if (item->kind == SMIE_FRONT_KNOB) {
       std::string face = item->face;
-      button(face,"how it looks: knob, slider, number, switch or button",[this,selected,face]() { changeFace(selected,face); });
+      button(face,"how it looks: knob, slider, number, switch, button, or blocks to drag when it is an order",[this,selected,face]() { changeFace(selected,face); });
       drawKnobButtons();
     }
     if (item->kind == SMIE_FRONT_PICTURE) {
@@ -1156,8 +1156,10 @@ private: // drawing
 
   void changeFace(const Item& AItem, const std::string& AFace) {
     const SMIE_Strings& faces = SMIE_FrontLayout::getFaces();
-    size_t index = std::find(faces.begin(),faces.end(),AFace) - faces.begin();
-    SMIE_FrontLayout::setFace(&MDocument->graph,MDocument->library,AItem.second,faces[(index + 1) % faces.size()]);
+    size_t index = (std::find(faces.begin(),faces.end(),AFace) - faces.begin() + 1) % faces.size();
+    const SMIE_Pin* pin = MDocument->getKnobPin((int)AItem.second);
+    if ((faces[index] == "order") && pin && !SMIE_IsOrder(*pin)) index = 0;            // only for what has things to move
+    SMIE_FrontLayout::setFace(&MDocument->graph,MDocument->library,AItem.second,faces[index]);
     MDocument->changed("",false);
   }
 

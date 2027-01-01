@@ -73,6 +73,7 @@ The lines before the first section describe the module. `#` starts a comment the
 | `in picture x`, `out picture x` | a picture that moves, see [Wires with a picture](#wires-with-a-picture-built) |
 | `in values x like bars`, `out values x` | a table of numbers, see [Wires with values](#wires-with-values-built) |
 | `out signal x`, `out param x` | outputs. They are 0 unless the code sets them |
+| `out signal x moves` | connected to a param, it doesn't decide the value. It moves the knob from where it is, and 1 is as far as the knob goes. See [Wires that move a knob](#wires-that-move-a-knob-built) |
 
 | section | runs | can use |
 |---|---|---|
@@ -210,6 +211,18 @@ A param output can also be connected to a signal input, and the other way around
   what comes out is a param too, and nothing has to wait. The pin turns blue. Nothing special is needed in the module.
 
 The comment after a pin is shown in the window, when the mouse is over the pin.
+
+### Wires that move a knob (built)
+
+Usually a wire to a param decides what it is, and the knob is gone. An output with `moves`, like `out signal out1 moves` in `mod_matrix.mod`, leaves the knob there, and moves it from where it is:
+
+- What comes out is how much of the way from min to max. With 0.25 the knob goes a quarter further up, and with -1 all the way down. It stops at the ends. With `scale log` it is the same ratio everywhere, so 0.1 on a cutoff is as many octaves wherever the knob is.
+- The param can still be turned, be a knob on the plugin, and be different for each note. If the knob has a range of its own, it stays inside that.
+- In the module, the param is where it has been moved to. In `mouse:` it is where the knob is, so a drag in the picture turns the knob.
+- It is read once for each block, as all signals to params.
+- To a signal input nothing is different: the signal is what comes in.
+- It works through loose pins and containers too. A param on a container is moved there, for all that use it inside.
+
 
 ### Libraries (built)
 
@@ -660,6 +673,21 @@ Get everything from `song_beat`, instead of counting for yourself, and it is in 
 
 In the exported C code there is one more function, `_set_song`, if a module uses one of these. Call it before `_process`.
 
+### Which copy it is (built)
+
+In a container with several copies of what is inside, a module can be different in each. These names can be used in all sections that make sound:
+
+| | |
+|---|---|
+| `copy_number` | 0 in the first copy, 1 in the next, and so on |
+| `copy_count` | how many are on now. In `init:` it is the most there can be |
+| `copy_start` | from 0 to 1, and spread out evenly. A good place for a wave to begin |
+| `copy_seed` | a whole number to add to the first number of something random |
+
+Outside of such a container they are 0, 1, 0 and 0, so a module that uses them works as before everywhere else. With copies inside copies, the first two are about the innermost container, and `copy_start` and `copy_seed` are different in all of them.
+
+If your module has a phase, write `init: s.phase = copy_start;`, and if it has a random number, `s.seed = 1u + copy_seed;`. Without that, all copies make exactly the same sound, which is only louder. `saw.mod` and `noise.mod` do it. `copy_tune.mod` and `copy_pan.mod` are short examples with the two others.
+
 ### Notes and voices (built)
 
 The comment at the top of the file is shown in the list of modules, so say what the module is for in the first words. `group effects` puts it in a group, and `group effects/old` in a group in that one. The ones
@@ -691,7 +719,7 @@ All modules in a voice can use these names in their sections except `init:`. Onl
 | `note_bend` | pitch bend in semitones. With MPE it is for this finger, and what the whole keyboard does is added |
 | `note_pressure`, `note_timbre` | 0 to 1. The timbre is where the finger is, from the bottom to the top of the key, and 0 on keyboards that can't tell. See `touch.mod` |
 
-- `wired_<pin>` is 1 when something is connected to that pin, and 0 when not. `at_<pin>` is the name of what is connected, as a text, for `gfx:`. For an output it is the first one. See `effect_order.mod`.
+- `wired_<pin>` is 1 when something is connected to that pin, and 0 when not. `at_<pin>` is the name of what is connected, as a text, for `gfx:`, and `pin_<pin>` is which pin on it. For an output it is the first one. See `effect_order.mod`.
 - `midi_controls[n]` is midi controller n, 0 to 1, and -1 until it has been moved. All modules can use it, in the voices or not. `control.mod` makes a param of it.
 - `last_note_key`, `last_note_gate`, `last_note_velocity`, `last_note_bend` (semitones) and `last_note_number` (how many there have been) are about the last key, for all modules. They don't need any voices. See `last_note.mod`.
 - `last_note_held` is how many keys are down, up to 16. `last_note_keys[i]` and `last_note_velocities[i]` are those keys, in the order they were hit. See `arp.mod`.
@@ -964,6 +992,7 @@ mouse:
 | widget | functions | modules to look in |
 |---|---|---|
 | squares to paint, off and on or more kinds | `widget_cells_draw`, `widget_cells_mouse` | `drum_grid`, `life`, `matrix` |
+| squares with an amount, -1 to 1 | `widget_amounts_draw`, `widget_amounts_mouse` | `mod_matrix` |
 | bars to draw across | `widget_bars_draw`, `widget_bars_mouse` | `bars`, `overtones`, `spectrum_paint` |
 | piano keys to click on | `widget_keys_draw`, `widget_keys_mouse` | `in_key`, `spectrum_tune` |
 | an envelope with corners, and lines that bend | `widget_envelope_draw`, `widget_envelope_mouse` | `envelope`, `bent_envelope` |
@@ -1039,8 +1068,48 @@ knob tone.freq "Pitch"
 - `switch tone silent` after the pins makes the param pin `on` turn it off, when it is 0.5 or less. Then the `sample:` sections of everything inside don't run, but the `block:` sections do.
   With `switch tone pass` the first signal in goes to the first signal out while it is off, the second to the second, and so on. It fades in 5 ms, and then what is inside is cleared.
   `notes` and `voices` are never turned off. Without a param pin called `on` it is always on. The first line is `smie-graph 5`.
+- `choose tone saw1 pluck` after the pins: only one of the modules (or containers) inside runs, and the param pin `choice` says which. 0 is the first name, 1 the next, and so on.
+  Needs smie-graph 24. Each of them has its own wire to the same pin out, which nothing else can have:
+
+```
+node osc container 0 100
+pin  osc in param freq = 110 min 20 max 10000 unit Hz scale log
+pin  osc in signal gate
+pin  osc out signal out
+choose osc saw1 pluck
+node saw1 saw 0 0 osc
+node pluck string 120 0 osc
+wire osc.freq saw1.freq
+wire osc.freq pluck.freq
+wire osc.gate pluck.gate
+wire saw1.out osc.out
+wire pluck.out osc.out                                           # the same pin, from the next one
+set  osc.choice 1
+knob osc.choice "Oscillator"                                     # a list with the names: saw, pluck
+```
+
+  The pin `choice` is made from the names, also if it isn't in the file. A number at the end isn't shown if there is only one with that name, and `_` is a space.
+  The order is the value, so add new ones at the end when the plugin has been used in a song. In VST3 automation is from 0 to 1 for all of the list, so there an automated choice moves also then.
+  What only one of them uses, like an `lfo` inside the container, is off when that one is. What two of them use always runs.
+  It fades from one to the other in 5 ms, and the old one is cleared. The `block:` sections still run, like in a container that is off, and so do `notes` and `voices`.
+  In voices it works for each note, also if it is the note that chooses, for example with `key_range` or `compare` on `choice`.
+  All types of wires can go through it. Two that are chosen between can't be one from before `voices` and one from after it.
+- `copies tone 8` after the pins makes 8 of everything inside, from 1 to 16. The param pin `copies` says how many of them are on, and it is made by itself, also if it isn't in the file. Needs smie-graph 26.
+  Each copy has its own state, and all of them use the same knobs, values, files and tables. In the code every copy is written out, so 16 of something large takes longer to compile.
+  Signals out are added, and each copy is as loud as 1 divided by the square root of how many there are, so copies that are different sound as loud together as one does alone. Params out are the average. Wires with a spectrum, a picture or values only come from the first one.
+  When one is turned on or off it fades in 5 ms, and it is cleared. The pictures on the modules show the first one.
+  There can be copies inside copies, but not more than 64 in all. It can be used together with `choose`, `switch` and `oversample`.
+  The names `copy_number`, `copy_count`, `copy_start` and `copy_seed` tell a module which one it is, see *Which copy it is*.
 - `containers/<name>.graph` is a normal graph file with one container in it. It is copied into the graph when it is used.
 - Graphs without containers are still `smie-graph 1`, and older versions can read them.
+
+A loose pin on a wire is a node called `thru`, with the pins `in` and `out`. It takes any type of wire, has no values, and is gone before the code is made, as a container is. Then the first line is `smie-graph 25`:
+
+```
+node pin1 thru 120 80
+wire saw1.out pin1.in
+wire pin1.out out.left
+```
 
 ## Graph file (built)
 
@@ -1070,6 +1139,10 @@ knob lp.cutoff "Cutoff"            # a parameter in the finished plugin
 - Never change `plugin id` after you have used the plugin in a song.
 - `preset "Low" lp.cutoff 200` is the knobs under a name, one line for each preset, after the `knob` lines. A knob that isn't in the line stays as it is when the preset is chosen.
   The DAW finds a preset by its name, and shows them in this order. `smie-graph 12` means that there are presets.
+- `smie-graph 24` means that a container chooses between what is inside.
+- `smie-graph 26` means that a container has several copies of what is inside.
+- `smie-graph 27` means that what is inside a container can come in any order.
+- `smie-graph 25` means that there are loose pins on the wires.
 - `smie-graph 19` means that a module is shown small.
 - `smie-graph 18` means that a knob is a list on the front.
 - `smie-graph 17` means that a knob has its own range.

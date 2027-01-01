@@ -13,6 +13,7 @@
 | make a loop | connect it as any other wire. A menu offers to put a short delay in it, because something in the loop has to wait |
 | put a module in the middle of something | drag it from the list to a **wire**, and it goes in between. On a **pin**, it is connected to it. On another **module**, it takes its place, with the wires, values and knobs that fit. What will happen is lit up before you let go, and undo takes it back. A module that is in the graph already can be moved to a wire too, if it has no wires yet |
 | move or remove a wire | drag it away from the input. Drop it on nothing to remove it |
+| hold a wire in place | let go of it with **Alt** or **Ctrl** held, and a loose pin is made there. See [[Loose pins]] |
 | select several | drag a box on the background, or shift-click. Ctrl+A is all |
 | cut, copy, paste, duplicate | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D. Also between two Smies. It is ordinary text, so it can be sent to others too |
 | remove | Delete or Backspace |
@@ -47,6 +48,18 @@
 **They can be mixed.** A param can go into a signal input without any trouble. A signal can go into a param too: then the param takes the last sample of the block before, which is about a thousandth of a second late, and it is kept inside of its range. That is fine for an lfo into a cutoff. For fast things, use a module that has a signal input for it, like *fm* or *mod*.
 
 {^math on params}Math on params is param. When only params go into `multiply`, `scale` or another module from the group *math*, what comes out is a param as well, and the pin turns blue.
+
+## Loose pins
+
+{^loose pins}{^wires!tidying}{^thru}A loose pin holds a wire in place, like a cable pinned to a wall. It is only there to tidy the graph: it isn't a module, it takes any kind of wire, and it is gone before the sound is made.
+
+- **Draw a wire around things:** drag from a pin, hold **Alt**, and let go of the mouse. The wire is pinned there. Drag from the new pin to go on, pin it again, and end on an ordinary pin.
+- **Ctrl does the same as Alt.** Some desktops use Alt and the mouse to move windows. Then use Ctrl, or press Alt after you have begun to drag.
+- **On a wire that is there already:** Alt-click it, or double-click it. You can drag the pin at once.
+- **Move it** by dragging, when it has wires on both sides. Drag from it with Alt to take out one more wire there, so many modules can share one long wire.
+- **Take it away** with a double-click, or with Delete. The wire stays, and goes straight again.
+
+They can be selected, copied and put in containers together with the modules.
 
 ## Dropping a module on something
 

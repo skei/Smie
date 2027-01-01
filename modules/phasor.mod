@@ -13,6 +13,8 @@ state:
     float phase;
     float wrap;
     float last;
+init:
+    s.phase = copy_start;
 sample:
       step = (freq + fm) / sr;
       step = (step < -0.5f) ? -0.5f : (step > 0.5f) ? 0.5f : step;

@@ -1,0 +1,47 @@
+smie-graph 17
+
+# several saws at the same time, a little out of tune, from left to right
+
+plugin name        "Setup unison"
+plugin id          "audio.skei.smie.setup.unison"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: unison"
+plugin type        generator
+
+node notes notes 0 0
+node unison container 0 100
+pin unison in param freq = 110 min 20 max 10000 unit Hz scale log
+pin unison in param copies = 7 min 1 max 7 show whole
+pin unison in param cents = 15 min 0 max 100
+pin unison in param width = 0.8 min 0 max 1
+pin unison out signal left
+pin unison out signal right
+show unison
+node unison_tune copy_tune 0 0 unison
+node unison_saw1 saw 0 160 unison
+node unison_place copy_pan 0 260 unison
+node envelope envelope 270 100
+node ladder ladder 10 250
+show ladder knobs
+set ladder.cutoff 2500
+node multiply multiply 140 400
+node gain gain 140 500
+show gain knobs
+set gain.gain 0.3
+node audio_out audio_out 140 650
+
+wire unison.freq unison_tune.freq
+wire unison.cents unison_tune.cents
+wire unison_tune.out unison_saw1.freq
+wire unison_saw1.out unison_place.in
+wire unison.width unison_place.width
+wire unison_place.left unison.left
+wire unison_place.right unison.right
+wire notes.freq unison.freq
+wire notes.gate envelope.gate
+wire unison.left ladder.in
+wire ladder.out multiply.a
+wire envelope.out multiply.b
+wire multiply.out gain.in
+wire gain.out audio_out.left

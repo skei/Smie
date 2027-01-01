@@ -20,7 +20,7 @@ state:
     float all_out;
     int was_open;
 init:
-    s.seed = 123456789u;
+    s.seed = 123456789u + copy_seed;
 sample:
       float period = sr / freq;
       float damp = 0.5f * (1.0f - bright);                  // 0 to 0.5: this much of the sample before

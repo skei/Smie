@@ -14,6 +14,8 @@ static float triangle_corner(float t, float dt) {
 }
 state:
     float phase;
+init:
+    s.phase = copy_start;
 sample:
       float dt = fabsf(freq + fm) / sr;
       float half = (s.phase < 0.5f) ? s.phase + 0.5f : s.phase - 0.5f;

@@ -10,6 +10,8 @@
 The fonts are Inter and JetBrains Mono (`fonts-inter` and `fonts-jetbrains-mono` in Debian, Ubuntu and Mint).
 `pikepdf` only makes the file smaller.
 
+`docs/smie-manual.pages` is made at the same time: the page of each module, so Smie can open the book there. The two belong together.
+
 ## What is where
 
 | | |

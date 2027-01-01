@@ -58,6 +58,8 @@ prepare:
 state:
     float phase;
     float moved;            // for the picture
+init:
+    s.phase = copy_start;
 sample:
       float step = (freq + fm) / sr;
       step = (step > -0.5f) ? ((step < 0.5f) ? step : 0.5f) : -0.5f;

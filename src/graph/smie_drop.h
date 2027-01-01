@@ -60,11 +60,13 @@ public:
     drop.MGraph = AGraph;
     drop.MLibrary = &ALibrary;
     drop.MName = AName;
+    const SMIE_Graph before = *AGraph;
     std::string error;
     if (!drop.getModule(AName)) error = "the module is missing";
     else if (APlace.type == SMIE_DROP_MODULE) error = drop.replace(APlace.node);
     else if (APlace.type == SMIE_DROP_WIRE) error = drop.between(APlace.wire);
     else if (APlace.type == SMIE_DROP_PIN) error = drop.onPin(APlace);
+    if (error.empty()) AGraph->followChoices(before);
     drop.MResult.error = error;
     drop.MResult.name = drop.MName;
     return drop.MResult;
@@ -82,6 +84,7 @@ public:
     bool to_input = AWire.to_node.empty();
     const std::string& other = to_input ? AWire.from_node : AWire.to_node;
     SMIE_Pin pin;
+    if (module && AGraph.isThru(AName)) return (other == AName) ? "" : to_input ? "in" : "out";
     if (!module || (other == AName) || !drop.getPin(other,to_input ? AWire.from_pin : AWire.to_pin,!to_input,&pin)) return "";
     if (!to_input) {
       int output = drop.chooseOutput(*module,pin);
@@ -101,8 +104,25 @@ public:
     return (input >= 0) ? module->inputs[input].name : "";
   }
 
+  // for a module that is put in a container that chooses. see smie_choice.h. -1 if nothing fits
+
+  static int findInput(const SMIE_Module& AModule, const SMIE_Pin& ASource) {
+    int pin = findSame(AModule.inputs,ASource);
+    return ((pin < 0) && isPlain(ASource.name)) ? findPlain(AModule.inputs,ASource) : pin;
+  }
+
+  static int findOutput(const SMIE_Module& AModule, const SMIE_Pin& ATarget) { return SMIE_Drop().chooseOutput(AModule,ATarget); }
+
+  static bool isForNotes(const std::string& AName) { return (AName == "gate") || (AName == "freq") || (AName == "velocity"); }
+  static bool isForSound(const SMIE_Pin& APin) { return (APin.type != SMIE_PIN_PARAM) && isPlain(APin.name); }
+
+  static bool isKnob(const SMIE_Graph& AGraph, const std::string& ANode, const std::string& APin) {
+    for (const SMIE_Knob& knob : AGraph.knobs) if ((knob.node == ANode) && (knob.pin == APin)) return true;
+    return false;
+  }
+
 //------------------------------
-private: // pins
+public: // the names of pins
 //------------------------------
 
   // what a pin is, without the small differences between modules
@@ -131,6 +151,10 @@ private: // pins
     while (!name.empty() && SMIE_IsDigit(name.back())) name.pop_back();
     return std::find(names.begin(),names.end(),name) != names.end();
   }
+
+//------------------------------
+private: // pins
+//------------------------------
 
   static bool fits(const SMIE_Pin& A, const SMIE_Pin& B) { return SMIE_CanConnect(A.type,B.type); }
 
@@ -220,10 +244,7 @@ private: // pins
     return error.empty();
   }
 
-  bool isKnob(const std::string& ANode, const std::string& APin) const {
-    for (const SMIE_Knob& knob : MGraph->knobs) if ((knob.node == ANode) && (knob.pin == APin)) return true;
-    return false;
-  }
+  bool isKnob(const std::string& ANode, const std::string& APin) const { return isKnob(*MGraph,ANode,APin); }
 
 //------------------------------
 private: // between
@@ -242,13 +263,18 @@ private: // between
 
     const SMIE_Wire* second = nullptr;
     std::string other = getOtherSide(getPins(AWire.to_node,true),target.name);
-    if (!other.empty()) second = MGraph->findInputWire(AWire.to_node,other);
-    if (second && (second->from_node != AWire.from_node)) second = nullptr;
+    if (!other.empty()) for (const SMIE_Wire& wire : MGraph->wires) if ((wire.to_node == AWire.to_node) && (wire.to_pin == other) && (!second || isSameSource(wire,AWire,false))) second = &wire;
+    if (second && !isSameSource(*second,AWire,false)) second = nullptr;
     std::string other_in = getOtherSide(module->inputs,module->inputs[input].name);
     std::string other_out = getOtherSide(module->outputs,module->outputs[output].name);
-    bool is_same = second && (second->from_pin == AWire.from_pin);
+    bool is_same = second && isSameSource(*second,AWire,true);
     if (second && !is_same && (other_in.empty() || other_out.empty())) second = nullptr;       // a module for one of them only
     SMIE_Wire pair = second ? *second : SMIE_Wire();
+
+    if (MGraph->isChosenPin(AWire.to_node,AWire.to_pin)) {       // then it takes the place of the one before it
+      takeChoice(AWire.from_node);
+      for (size_t i=MGraph->wires.size(); i-- > 0; ) if (((MGraph->wires[i].from_node == AWire.from_node) || (second && (MGraph->wires[i].from_node == pair.from_node))) && (MGraph->wires[i].to_node == AWire.to_node)) MGraph->wires.erase(MGraph->wires.begin() + i);
+    }
 
     std::string error;
     std::string in = module->inputs[input].name, out = module->outputs[output].name;
@@ -258,6 +284,15 @@ private: // between
     if (second && !connect(MName,other_out.empty() ? out : other_out,pair.to_node,pair.to_pin,&error)) return error;
     MResult.between = true;
     return "";
+  }
+
+  // do they come from the same module, or the same pin on it? there can be loose pins on the way
+
+  bool isSameSource(const SMIE_Wire& A, const SMIE_Wire& B, bool AIsPin) const {
+    const SMIE_Wire* a = MGraph->findSource(A);
+    const SMIE_Wire* b = MGraph->findSource(B);
+    if (!a || !b) return (A.from_node == B.from_node);
+    return (a->from_node == b->from_node) && (!AIsPin || (a->from_pin == b->from_pin));
   }
 
 //------------------------------
@@ -278,10 +313,10 @@ private: // on a pin
       if (!from.empty() && !to.empty()) connect(APlace.node,from,MName,to);
       return "";
     }
-    if (isKnob(APlace.node,APlace.pin)) return "this is a knob on the plugin. remove the knob first";
     int output = chooseOutput(*module,pin);
+    if (isKnob(APlace.node,APlace.pin) && ((output < 0) || !module->outputs[output].moves)) return "this is a knob on the plugin. remove the knob first";
     if (output < 0) return module->name + " has nothing to connect to " + pin.name;
-    const SMIE_Wire* old = MGraph->findInputWire(APlace.node,APlace.pin);
+    const SMIE_Wire* old = MGraph->isChosenPin(APlace.node,APlace.pin) ? nullptr : MGraph->findInputWire(APlace.node,APlace.pin);     // there is room for one more
     if (old) {
       SMIE_Graph before = *MGraph;
       SMIE_Wire wire = *old;
@@ -294,7 +329,7 @@ private: // on a pin
     if (!connect(MName,out,APlace.node,APlace.pin,&error)) return error;
     std::string from = getOtherSide(module->outputs,out);
     std::string to = getOtherSide(getPins(APlace.node,true),pin.name);
-    if (has_old || from.empty() || to.empty() || MGraph->findInputWire(APlace.node,to) || isKnob(APlace.node,to)) return "";
+    if (has_old || from.empty() || to.empty() || (MGraph->findInputWire(APlace.node,to) && !MGraph->isChosenPin(APlace.node,to)) || isKnob(APlace.node,to)) return "";
     connect(MName,from,APlace.node,to);
     return "";
   }
@@ -315,10 +350,11 @@ private: // instead of another one
       if ((wire.to_node == AOld) && (wire.from_node != AOld)) inputs.push_back(wire);
       if ((wire.from_node == AOld) && (wire.to_node != AOld)) outputs.push_back(wire);
     }
+    takeChoice(AOld);
     const std::vector<SMIE_Knob> knobs = MGraph->knobs;
     MGraph->removeNode(AOld);
     bool is_end = (old.module == "audio_in") || SMIE_Graph::isOutput(old);       // "in" and "out", from the templates
-    if (SMIE_Graph::isOwnName(old) && !is_end) {             // a name somebody has chosen stays
+    if (SMIE_Graph::isOwnName(old) && !is_end && !old.isThru()) {             // a name somebody has chosen stays
       MGraph->renameNode(MName,AOld);
       MName = AOld;
     }
@@ -326,10 +362,12 @@ private: // instead of another one
     SMIE_Node* node = &MGraph->nodes[index];
     node->xpos = old.xpos;
     node->ypos = old.ypos;
-    node->show = old.show;
-    node->show_main = old.show_main;
-    node->show_picture = old.show_picture;
-    node->is_small = old.is_small;
+    if (!old.isThru()) {                                    // a loose pin has no knobs to show
+      node->show = old.show;
+      node->show_main = old.show_main;
+      node->show_picture = old.show_picture;
+      node->is_small = old.is_small;
+    }
     node->front = old.front;
     const SMIE_Module module = *getModule(MName);
 
@@ -366,6 +404,16 @@ private: // instead of another one
     keepValues(old,before,module);
     keepKnobs(AOld,before,module,knobs);
     return "";
+  }
+
+  // in a container that chooses: it has the same number as the other one had
+
+  void takeChoice(const std::string& AOld) {
+    MGraph->removeChoice(MName);
+    int chooser = MGraph->findChooser(AOld);
+    if (chooser < 0) return;
+    for (std::string& name : MGraph->nodes[chooser].choices) if (name == AOld) name = MName;
+    MGraph->updateChoices();
   }
 
   // the module can be missing. then the wire is all we know
@@ -411,7 +459,7 @@ private: // instead of another one
       if (!is_old && (MGraph->findNode(knob.node) < 0)) { lose("knob " + knob.title); continue; }      // was inside the container
       if (is_old) {
         int pin = findSame(AModule.inputs,findOld(ABefore.inputs,knob.pin));
-        if ((pin < 0) || (AModule.inputs[pin].type != SMIE_PIN_PARAM) || MGraph->findInputWire(MName,AModule.inputs[pin].name)) { lose("knob " + knob.title); continue; }
+        if ((pin < 0) || (AModule.inputs[pin].type != SMIE_PIN_PARAM) || MGraph->findDecider(*MLibrary,MName,AModule.inputs[pin].name)) { lose("knob " + knob.title); continue; }
         SMIE_Pin now = AModule.inputs[pin];
         knob.node = MName;
         knob.pin = now.name;

@@ -28,7 +28,7 @@ cp -r src/api src/core src/front src/vst3 "$OUT/src/"
 mkdir -p "$OUT/src/app"
 cp src/app/smie_keyboard.h "$OUT/src/app/"
 cp -r docs/*.md docs/pictures "$OUT/docs/"               # not docs/internal
-if [ -f docs/smie-manual.pdf ]; then cp docs/smie-manual.pdf "$OUT/docs/"; fi
+if [ -f docs/smie-manual.pdf ]; then cp docs/smie-manual.pdf docs/smie-manual.pages "$OUT/docs/"; fi
 rm -f "$OUT"/configs/skei.cfg
 rm -rf "$OUT"/{modules,units}/own "$OUT"/{modules,units}/.[!.]*              # yours, and folders that are turned off
 

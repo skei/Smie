@@ -43,7 +43,8 @@ inline bool SMIE_IsName(const std::string& AText) {
     "main_in_left","main_in_right","main_side_left","main_side_right","main_out_left","main_out_right","more_out_left","more_out_right","more_out",
     "voice","voice_list","voice_values","voice_sum","voice_level","voice_busy","voice_count","note_data","note_channels","note_zones","note_state","note_ends","note_knobs","fast_filters","fast_step","knob_values","held_values","tail_values","shown_values","value_lists",
     "voice_mode","note_key","note_pitch","note_velocity","note_release","note_controls","midi_controls","note_send","note_send_bend","note_send_pressure","note_send_timbre","note_send_part","send_first","midi_send","note_sends","send_note","send_time","sent_notes","last_note_state","last_note_key","last_note_gate","last_note_velocity","last_note_bend","last_note_number","last_note_held","last_note_keys","last_note_velocities","note_gate","note_bend","note_pressure","note_timbre",
-    "song_tempo","song_beat","song_playing","song_step"
+    "song_tempo","song_beat","song_playing","song_step",
+    "copy_number","copy_count","copy_start","copy_seed"
   };
   if (AText.empty() || !SMIE_IsNameStart(AText[0]) || (AText[0] == '_')) return false;
   if ((AText == "gfx") || (AText.compare(0,4,"gfx_") == 0)) return false;     // for drawing

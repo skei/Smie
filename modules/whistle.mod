@@ -19,7 +19,7 @@ state:
     float gust, gust_speed, gust_level;                     // the air isn't even
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
     s.gust_speed = 250.0f / sr;
     s.gust_level = 0.5f * sqrtf(2.0f / s.gust_speed);       // as strong at all sample rates
 sample:

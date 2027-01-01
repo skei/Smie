@@ -18,6 +18,8 @@ You can change the shortcuts yourself in *View, Shortcuts*: click one, and press
 | Drag from a pin to a pin | a wire |
 | Drag from a pin to an empty place | a list of modules that fit |
 | Drag a wire away from an input | moves it, or takes it away if you drop it on nothing |
+| Let go of a wire with Alt or Ctrl | pins it there, with a loose pin. See [[Loose pins]] |
+| Alt-click or double-click a wire | puts a loose pin on it. Double-click the pin to take it away |
 | Drag a module | moves it, and all that are selected |
 | Drag on the background | selects. Shift-click selects one more |
 | Drag with the right or middle button | moves the view |

@@ -1,0 +1,127 @@
+smie-graph 27
+
+# a pedal board with four effects, and blocks on the front that say which one comes first. an echo of something dirty
+# isn't the same as an echo that gets dirty. open "pedals" to see what is inside: each effect is connected to the same pins
+
+plugin name        "Smie Pedals"
+plugin id          "audio.skei.smie.pedals"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 0 -140
+
+node pedals container 0 0
+pin pedals in param order = 0 min 0 max 23 show "drive>phaser>echo>room"
+pin pedals in signal left
+pin pedals in signal right
+pin pedals out signal left_out
+pin pedals out signal right_out
+order pedals drive phaser echo room
+show pedals
+
+node drive container 0 0 pedals
+pin drive in signal left
+pin drive in signal right
+pin drive in param drive = 5 min 1 max 50 scale log
+pin drive in param level = 0.5 min 0 max 1
+pin drive out signal left_out
+pin drive out signal right_out
+show drive
+node drive_left drive 0 0 drive
+node drive_right drive 260 0 drive
+node level_left gain 0 160 drive
+node level_right gain 260 160 drive
+wire drive.drive drive_left.drive
+wire drive.drive drive_right.drive
+wire drive.level level_left.gain
+wire drive.level level_right.gain
+wire drive.left drive_left.in
+wire drive.right drive_right.in
+wire drive_left.out level_left.in
+wire drive_right.out level_right.in
+wire level_left.out drive.left_out
+wire level_right.out drive.right_out
+
+node phaser container 220 0 pedals
+pin phaser in signal left
+pin phaser in signal right
+pin phaser in param rate = 0.25 min 0.01 max 10 unit Hz scale log
+pin phaser in param feedback = 0.5 min -0.95 max 0.95
+pin phaser in param mix = 0.5 min 0 max 1
+pin phaser out signal left_out
+pin phaser out signal right_out
+show phaser
+node phaser_left phaser 0 0 phaser
+node phaser_right phaser 260 0 phaser
+wire phaser.rate phaser_left.rate
+wire phaser.rate phaser_right.rate
+wire phaser.feedback phaser_left.feedback
+wire phaser.feedback phaser_right.feedback
+wire phaser.mix phaser_left.mix
+wire phaser.mix phaser_right.mix
+wire phaser.left phaser_left.in
+wire phaser.right phaser_right.in
+wire phaser_left.out phaser.left_out
+wire phaser_right.out phaser.right_out
+
+node echo echoes 0 200 pedals
+set echo.again 0.55
+node room reverb 400 200 pedals
+set room.mix 0.2
+
+wire pedals.left drive.left
+wire pedals.right drive.right
+wire drive.left_out pedals.left_out
+wire drive.right_out pedals.right_out
+wire pedals.left phaser.left
+wire pedals.right phaser.right
+wire phaser.left_out pedals.left_out
+wire phaser.right_out pedals.right_out
+wire pedals.left echo.left
+wire pedals.right echo.right
+wire echo.left_out pedals.left_out
+wire echo.right_out pedals.right_out
+wire pedals.left room.left
+wire pedals.right room.right
+wire room.left_out pedals.left_out
+wire room.right_out pedals.right_out
+
+node out audio_out 0 160
+
+wire in.left pedals.left
+wire in.right pedals.right
+wire pedals.left_out out.left
+wire pedals.right_out out.right
+
+knob pedals.order "Order"
+knob drive.drive "Drive"
+knob drive.level "Level"
+knob phaser.rate "Rate"
+knob phaser.feedback "Feedback"
+knob phaser.mix "Mix"
+knob echo.beats "Beats"
+knob echo.loud "First"
+knob echo.again "Again"
+knob room.size "Size"
+knob room.mix "Mix"
+
+front size 680 250
+front text "Smie Pedals" 20 8 240 34 24
+front text "drag a block to another place, also while it plays" 21 43 480 18 12
+front knob pedals.order 20 66 640 50
+front box "drive" 20 124 158 112
+front knob drive.drive 28 142 70 90
+front knob drive.level 100 142 70 90
+front box "phaser" 186 124 150 112
+front knob phaser.rate 192 148 46 84
+front knob phaser.feedback 238 148 46 84
+front knob phaser.mix 284 148 46 84
+front box "echo" 344 124 158 112
+front knob echo.beats 350 148 48 84
+front knob echo.loud 399 148 48 84
+front knob echo.again 448 148 48 84
+front box "room" 510 124 150 112
+front knob room.size 516 142 70 90
+front knob room.mix 586 142 70 90

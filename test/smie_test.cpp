@@ -11,6 +11,8 @@
 #include "front/smie_front_areas.h"
 #include "graph/smie_front_layout.h"
 #include "graph/smie_container.h"
+#include "graph/smie_choice.h"
+#include "graph/smie_drop.h"
 
 static int failed = 0;
 static int passed = 0;
@@ -262,7 +264,7 @@ static void testGraph(const SMIE_Library& ALibrary, const std::string& AExamples
   CHECK(contains(graph.parse("f","smie-graph 1\nnode a sine 0 0\nnode a sine 0 0\n"),"f:3:"));
   CHECK(graph.toText() == before);
   CHECK(contains(graph.parse("f","hello\n"),"not a smie graph"));
-  CHECK(contains(graph.parse("f","smie-graph 24\n"),"newer"));
+  CHECK(contains(graph.parse("f","smie-graph 28\n"),"newer"));
   {
     SMIE_Graph late;      // with a container that keeps a param after flatten()
     CHECK(late.parse("f","smie-graph 2\nnode in audio_in 0 0\nnode box container 0 0\npin box in signal a\npin box in param x = 1\npin box out signal b\nnode g gain 0 0 box\nnode l limiter 0 0\nnode out audio_out 0 0\n"
@@ -684,6 +686,15 @@ static void writeLive(const SMIE_Library& ALibrary, const std::string& AExamples
   CHECK(SMIE_WriteFile(ATemp + "/fast_live.c",generate(graph,ALibrary,nullptr,true)));
   CHECK(graph.parse("switch",text + "pin clean_drive in param on = 1 min 0 max 1\nswitch clean_drive pass\n") == "");
   CHECK(SMIE_WriteFile(ATemp + "/switch_live.c",generate(graph,ALibrary,nullptr,true)));
+  std::string kinds;
+  CHECK(SMIE_ReadFile(AExamples + "/instruments/kinds.graph",&kinds) && (graph.parse("kinds",kinds) == ""));
+  CHECK(SMIE_WriteFile(ATemp + "/choice_live.c",generate(graph,ALibrary,nullptr,true)));
+  std::string pedals;
+  CHECK(SMIE_ReadFile(AExamples + "/effects/pedals.graph",&pedals) && (graph.parse("pedals",pedals) == ""));
+  CHECK(SMIE_WriteFile(ATemp + "/order_live.c",generate(graph,ALibrary,nullptr,true)));
+  std::string swarm;
+  CHECK(SMIE_ReadFile(AExamples + "/instruments/swarm.graph",&swarm) && (graph.parse("swarm",swarm) == ""));
+  CHECK(SMIE_WriteFile(ATemp + "/copies_live.c",generate(graph,ALibrary,nullptr,true)));
   SMIE_ReadFile(AExamples + "/effects/echo.graph",&text);
   graph.parse("echo.graph",text);
   CHECK(SMIE_WriteFile(ATemp + "/live.c",generate(graph,ALibrary,nullptr,true)));
@@ -809,6 +820,161 @@ static void testContainers(const SMIE_Library& ALibrary, const std::string& AExa
 
 //----------------------------------------------------------------------
 
+// loose pins on the wires. they are never in the code
+
+static void testThrus(const SMIE_Library& ALibrary, const std::string& AExamples) {
+  SMIE_Graph graph;
+  std::string text;
+  srand(2);
+  for (const char* name : { "drone", "echo", "synth", "space", "mosaic", "draw", "multiband", "kinds", "swarm", "chimes" }) {
+    SMIE_ReadFile(findExample(AExamples,name),&text);
+    for (int round=0; round<4; round++) {
+      CHECK(graph.parse(name,text) == "");
+      const std::string before = graph.toText();
+      const std::string code = generate(graph,ALibrary);
+      SMIE_Strings dots, containers;
+      for (int i=0; i<12; i++) {                                // some of them after each other, some in containers, and some on the way out of one
+        dots.push_back("dot" + std::to_string(i));
+        CHECK(graph.addThru(dots.back(),graph.wires[rand() % graph.wires.size()],9000,9000) == "");
+        if ((i % 4 != 3) || contains(before,"\nchoose ")) continue;      // one that is chosen would get another name
+        std::string parent = graph.nodes[rand() % graph.nodes.size()].parent;
+        SMIE_Strings names;
+        for (const SMIE_Node& node : graph.nodes) if ((node.parent == parent) && (rand() % 3 == 0)) names.push_back(node.name);
+        if (names.empty()) continue;
+        containers.push_back("box" + std::to_string(i));
+        SMIE_Containers::pack(&graph,ALibrary,names,containers.back());
+      }
+      SMIE_Strings errors;
+      CHECK(generate(graph,ALibrary,&errors) == code);
+      for (const std::string& error : errors) printf("%s: %s\n",name,error.c_str());
+      SMIE_Graph copy;
+      std::string with = graph.toText();
+      CHECK(contains(with,graph.hasCopies() ? "smie-graph 26" : "smie-graph 25") && (copy.parse("copy",with) == "") && (copy.toText() == with));
+      CHECK(generate(copy,ALibrary) == code);                   // the types aren't in the file
+      for (int i=0; i<5; i++) { graph.removeThru(dots.back()); dots.pop_back(); }
+      CHECK(generate(graph,ALibrary) == code);
+      while (!containers.empty()) { CHECK(SMIE_Containers::unpack(&graph,ALibrary,containers.back()) == ""); containers.pop_back(); }
+      CHECK(generate(graph,ALibrary) == code);
+      for (const std::string& dot : dots) graph.removeThru(dot);
+      CHECK(graph.toText() == before);
+    }
+  }
+
+  // it takes the type of what comes in, and what comes after it must fit
+
+  const char* start = "smie-graph 25\nnode a saw 0 0\nnode sp to_spectrum 0 50\nnode f from_spectrum 0 100\nnode o audio_out 0 150\nnode k knob 0 200\nnode g gain 0 250\n"
+    "node t thru 5 5\nnode u thru 6 6\nwire u.out f.in\nwire t.out u.in\n";
+  CHECK(graph.parse("start",start) == "");
+  graph.fitThrus(ALibrary);
+  auto getType = [&](const char* AName) { return graph.nodes[graph.findNode(AName)].box.inputs[0].type; };
+  CHECK((getType("t") == SMIE_PIN_SPECTRUM) && (getType("u") == SMIE_PIN_SPECTRUM));          // nothing comes in, so it is what it goes to
+  CHECK(graph.check(ALibrary).empty());
+  CHECK(contains(graph.connect(ALibrary,{"a","out","t","in"}),"to_spectrum") && !graph.findInputWire("t","in"));
+  CHECK(graph.connect(ALibrary,{"sp","out","t","in"}) == "");
+  CHECK(contains(graph.connect(ALibrary,{"u","out","o","left"}),"from_spectrum"));
+  CHECK(contains(graph.connect(ALibrary,{"u","out","t","in"}),"ring") && (graph.findInputWire("t","in")->from_node == "sp"));
+  graph.removeThru("t");
+  CHECK((graph.findInputWire("u","in")->from_node == "sp") && (getType("u") == SMIE_PIN_SPECTRUM));
+  graph.removeNode("f");
+  CHECK(graph.connect(ALibrary,{"a","out","u","in"}) == "");
+  CHECK((getType("u") == SMIE_PIN_SIGNAL) && (graph.connect(ALibrary,{"u","out","o","left"}) == ""));
+  CHECK(graph.connect(ALibrary,{"u","out","nothing","left"}) != "");
+
+  // a loop is a loop, also through dots
+
+  CHECK(graph.connect(ALibrary,{"u","out","g","in"}) == "");
+  CHECK(contains(graph.connect(ALibrary,{"g","out","u","in"}),"delay1"));
+
+  // no wire into it: the value of what it goes to is used, and a container uses its own
+
+  CHECK(graph.parse("start","smie-graph 25\nnode a saw 0 0\nset a.freq 50\nnode t thru 0 0\nnode out audio_out 0 200\nwire t.out a.freq\nwire a.out out.left\n") == "");
+  CHECK(contains(generate(graph,ALibrary),"self->params.a_freq = 50.0f"));
+  graph.knobs.push_back({ "t", "in", "No" });
+  CHECK(!graph.check(ALibrary).empty());                        // a dot has no value
+  graph.knobs.clear();
+  SMIE_Containers::pack(&graph,ALibrary,{"a","t"},"box");
+  CHECK(SMIE_Containers::exposePin(&graph,ALibrary,"box","t","in",true) == "freq");             // as what is behind the dot
+  const SMIE_Pin pin = graph.nodes[graph.findNode("box")].box.inputs[0];
+  CHECK((pin.type == SMIE_PIN_PARAM) && (pin.value == 50.0f) && (pin.max_value > 1000.0f));
+  graph.setValue(graph.findNode("box"),"freq",70.0f);
+  graph.knobs.push_back({ "box", "freq", "Pitch" });
+  CHECK(contains(generate(graph,ALibrary),"self->params.box_freq = 70.0f"));
+  CHECK(SMIE_Containers::unpack(&graph,ALibrary,"box") == "");
+  CHECK((graph.knobs.size() == 1) && (graph.knobs[0].node == "a") && contains(graph.toText(),"set a.freq 70") && graph.check(ALibrary).empty());
+
+  // a module takes the place of one
+
+  CHECK(graph.parse("start","smie-graph 1\nnode n notes 0 0\nnode e envelope 0 50\nnode sw saw 0 50\nnode m multiply 0 100\nnode out audio_out 0 200\n"
+    "wire n.gate e.gate\nwire n.freq sw.freq\nwire sw.out m.a\nwire e.out m.b\nwire m.out out.left\n") == "");
+  CHECK(graph.addThru("pin1",{ "sw", "out", "m", "a" },0,0) == "");
+  CHECK((SMIE_Drop::findPin(graph,ALibrary,"pin1",{ "sw", "out", "", "" }) == "in") && (SMIE_Drop::findPin(graph,ALibrary,"pin1",{ "", "", "m", "a" }) == "out"));
+  SMIE_DropPlace place;
+  graph.addNode("h","drive",0,0);
+  place.type = SMIE_DROP_MODULE;
+  place.node = "pin1";
+  CHECK(SMIE_Drop::use(&graph,ALibrary,"h",place).error == "");
+  CHECK(!graph.hasThrus() && graph.check(ALibrary).empty() && (graph.findInputWire("m","a")->from_node == "h"));
+
+  // a container that chooses: what is behind the pins is what is chosen
+
+  CHECK(graph.parse("start","smie-graph 24\nnode c container 0 0\npin c in param choice\npin c out signal out\nchoose c saw1 q n\nnode saw1 saw 0 0 c\nnode q pulse 0 0 c\nnode n noise 0 0 c\nnode p saw 0 0 c\n"
+    "wire saw1.out c.out\nwire q.out c.out\nwire n.out c.out\nnode o audio_out 0 0\nwire c.out o.left\n") == "");
+  const int c = graph.findNode("c");
+  auto isChoices = [&](const SMIE_Strings& ANames) {
+    SMIE_Graph copy;
+    SMIE_Strings errors = graph.check(ALibrary);
+    for (const std::string& error : errors) printf("choices: %s\n",error.c_str());
+    for (const std::string& name : graph.nodes[c].choices) if (graph.nodes[c].choices != ANames) printf("choices: %s\n",name.c_str());
+    return errors.empty() && !generate(graph,ALibrary).empty() && (copy.parse("copy",graph.toText()) == "") && (copy.toText() == graph.toText()) && (graph.nodes[c].choices == ANames);
+  };
+  graph.setValue(c,"choice",2.0f);
+  CHECK((graph.addThru("t",{ "q", "out", "c", "out" },5,5) == "") && (graph.addThru("u",{ "q", "out", "t", "in" },5,5) == "") && isChoices({ "saw1", "q", "n" }));
+  CHECK((graph.connect(ALibrary,{ "p", "out", "u", "in" }) == "") && isChoices({ "saw1", "p", "n" }));
+  CHECK((graph.connect(ALibrary,{ "p", "out", "c", "out" }) == "") && isChoices({ "saw1", "p", "n" }));                  // two ways from the same one
+  CHECK((graph.connect(ALibrary,{ "q", "out", "u", "in" }) == "") && (graph.connect(ALibrary,{ "t", "out", "c", "out" }) == ""));
+  CHECK(isChoices({ "saw1", "p", "n", "q" }) || isChoices({ "saw1", "q", "n" }));
+  graph.disconnect({ "q", "out", "u", "in" });
+  CHECK(graph.findChooser("q") < 0);
+  graph.disconnect({ "p", "out", "c", "out" });
+  CHECK(isChoices({ "saw1", "n" }) && (SMIE_Choice::getChosen(graph.nodes[c]) == 1));                                 // n is still the one
+  CHECK((graph.connect(ALibrary,{ "q", "out", "u", "in" }) == "") && isChoices({ "saw1", "n", "q" }));
+  SMIE_Graph before = graph;
+  SMIE_Containers::pack(&graph,ALibrary,{ "t" },"box");
+  CHECK(isChoices({ "saw1", "n", "box" }) && (SMIE_Containers::unpack(&graph,ALibrary,"box") == "") && isChoices({ "saw1", "n", "q" }));
+  SMIE_Containers::pack(&graph,ALibrary,{ "q", "u" },"box");
+  CHECK(isChoices({ "saw1", "n", "box" }) && (SMIE_Containers::unpack(&graph,ALibrary,"box") == "") && isChoices({ "saw1", "n", "q" }));
+  SMIE_Containers::pack(&graph,ALibrary,{ "q", "saw1" },"box");
+  CHECK(isChoices({ "box", "n" }));
+  graph = before;
+  graph.addNode("h","drive",0,0);
+  graph.nodes.back().parent = "c";
+  const SMIE_Graph with = graph;
+  for (const SMIE_Wire& wire : { SMIE_Wire{ "q", "out", "u", "in" }, SMIE_Wire{ "u", "out", "t", "in" }, SMIE_Wire{ "t", "out", "c", "out" } }) {
+    graph = with;
+    place.type = SMIE_DROP_WIRE;
+    place.wire = wire;
+    CHECK((SMIE_Drop::use(&graph,ALibrary,"h",place).error == "") && isChoices({ "saw1", "n", "h" }));
+  }
+  graph = with;
+  place.type = SMIE_DROP_MODULE;
+  place.node = "t";
+  CHECK((SMIE_Drop::use(&graph,ALibrary,"h",place).error == "") && isChoices({ "saw1", "n", "h" }));
+  graph = before;
+  SMIE_Choice::turnOff(&graph,ALibrary,"c");
+  CHECK(graph.check(ALibrary).empty());
+  CHECK((SMIE_Choice::turnOn(&graph,"c") == "") && (graph.nodes[c].choices.size() == 1));
+  graph = before;
+  graph.removeNode("q");                                    // and the pins are still there, with nothing in them
+  CHECK(isChoices({ "saw1", "n" }));
+  CHECK(graph.parse("start","smie-graph 25\nnode a saw 0 0\nnode t thru 0 0\nnode f drive 0 0\nnode b noise 50 0\nnode o audio_out 0 0\nwire a.out t.in\nwire t.out f.in\nwire f.out o.left\n") == "");
+  CHECK(SMIE_Choice::pack(&graph,ALibrary,{ "a", "f", "b" },"kinds") == "");           // a and f are one thing, with a pin between them
+  CHECK(graph.check(ALibrary).empty() && !graph.hasThrus() && (graph.nodes[graph.findNode("kinds")].choices == SMIE_Strings({ "container1", "b" })));
+  CHECK(graph.parse("start","smie-graph 25\nnode t thru 0 0\n") == "");
+  CHECK(SMIE_Choice::pack(&graph,ALibrary,{ "t" },"kinds") != "");
+}
+
+//----------------------------------------------------------------------
+
 // knobs and meters on modules
 
 static void testFaces(const SMIE_Library& ALibrary) {
@@ -907,6 +1073,14 @@ static void testFront(const SMIE_Library& ALibrary, const std::string& AExamples
     std::map<float,int> rows;
     for (const SMIE_FrontItem& item : SMIE_FrontLayout::get(graph,ALibrary).items) if (item.kind == SMIE_FRONT_KNOB) rows[item.y]++;
     CHECK((rows.size() == 2) && (rows.begin()->second == 3));
+  }
+  {                                                     // two wide pictures in one container: a row for each
+    SMIE_Graph graph;
+    CHECK(graph.parse("wide","smie-graph 2\nplugin name \"wide\"\nplugin type effect\nnode two container 0 0\nnode a ladder 0 0 two\nnode b ladder 0 100 two\nshow a picture\nshow b picture\n") == "");
+    SMIE_FrontLayout::arrange(&graph,ALibrary);
+    std::map<float,int> rows;
+    for (const SMIE_FrontItem& item : SMIE_FrontLayout::get(graph,ALibrary).items) if (item.w > 200.0f) rows[item.y]++;
+    CHECK(rows.size() >= 2);
   }
 
   // the file
@@ -1086,6 +1260,7 @@ int main(int argc, char** argv) {
   testGraph(library,argv[2]);
   testVoices(library);
   testContainers(library,argv[2]);
+  testThrus(library,argv[2]);
   testFaces(library);
   testSoundFiles();
   testShared(library);

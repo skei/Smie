@@ -1,0 +1,100 @@
+smie-graph 17
+
+# a modulation matrix in each note. the rows move things: a wave, an envelope, chance, how hard you play, the wheel, and a sine as fast as the note.
+# the columns are what they move. drag in the squares, and turn the knobs: they are moved from where you put them
+
+plugin name        "Smie Moves"
+plugin id          "audio.skei.smie.moves"
+plugin vendor      "skei.audio"
+plugin url         ""
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+
+node keys notes 0 0
+node wave lfo 120 120
+set wave.rate 0.6
+node sweep envelope 250 120
+set sweep.decay 0.7
+set sweep.sustain 0.1
+set sweep.release 0.5
+node chance random 440 120
+set chance.rate 6
+node wheel control 600 120
+node octave transpose 720 20
+set octave.semitones 12
+node fast sine 720 120
+node squares mod_matrix 120 220
+values squares amount 0.15 0 0.12 0 0.7 0 0 0 0.45 0 0 0.12 0 0 0 0 0 0.2 0 0 0.3 0 0 0 0.2 0 0 0 0 0 0 0 0.3 0.3 0.4 0 0 0 0 0 0 0 0 0.5
+values squares scale 1 1 1 500
+show squares picture
+node saws saws 0 515
+set saws.detune 0.15
+node lowpass ladder 0 590
+show lowpass knobs
+set lowpass.cutoff 350
+set lowpass.resonance 0.4
+node loudness envelope 300 590
+set loudness.attack 0.01
+set loudness.sustain 0.8
+set loudness.release 0.5
+node vca multiply 0 730
+node sides pan 0 800
+show sides knobs
+node mix voices 0 920
+node volume gain 0 1000
+set volume.gain 0.3
+node volume2 gain 160 1000
+set volume2.gain 0.3
+node out audio_out 0 1090
+
+wire keys.freq saws.freq
+wire keys.freq octave.freq
+wire octave.out fast.freq
+wire keys.gate sweep.gate
+wire keys.gate loudness.gate
+wire wave.out squares.in1
+wire sweep.out squares.in2
+wire chance.out squares.in3
+wire keys.velocity squares.in4
+wire wheel.out squares.in5
+wire fast.out squares.in6
+wire squares.out1 lowpass.cutoff
+wire squares.out2 lowpass.resonance
+wire squares.out3 saws.detune
+wire squares.out4 saws.fm
+wire squares.out5 sides.place
+wire saws.left lowpass.in
+wire lowpass.out vca.a
+wire loudness.out vca.b
+wire vca.out sides.in
+wire sides.left mix.left
+wire sides.right mix.right
+wire mix.left_out volume.in
+wire mix.right_out volume2.in
+wire volume.out out.left
+wire volume2.out out.right
+
+knob squares.much "How much"
+knob lowpass.cutoff "Cutoff"
+knob lowpass.resonance "Resonance"
+knob saws.detune "Detune"
+knob sides.place "Place"
+knob wave.rate "Wave"
+knob sweep.decay "Sweep"
+knob chance.rate "Chance"
+knob loudness.release "Release"
+
+front size 560 400
+front text "Smie Moves" 20 8 300 34 24
+front text "drag in the squares: what moves what, and how much" 20 43 400 16 12
+front view squares 20 66 350 220
+front knob squares.much 390 66 70 90
+front knob chance.rate 470 66 70 90
+front knob wave.rate 390 166 70 90
+front knob sweep.decay 470 166 70 90
+front knob lowpass.cutoff 20 300 80 90
+front knob lowpass.resonance 110 300 80 90
+front knob saws.detune 200 300 80 90
+front knob sides.place 290 300 80 90
+front knob loudness.release 390 300 80 90

@@ -17,7 +17,7 @@ state:
     float dc, low;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 block:
     float hz = fminf(freq,0.2f * sr);
     float r = expf(-3.14159265f * hz * (0.09f - 0.075f * glass) / sr);

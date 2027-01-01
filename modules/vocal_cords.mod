@@ -21,7 +21,7 @@ state:
     float low;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 sample:
     if ((s.wait -= 1.0f) < 0.0f) {                          // a new place to go to, some times in a second
       s.wait = (0.05f + 0.1f * fabsf(pipe_noise(&s.seed))) * sr;

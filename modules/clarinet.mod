@@ -19,7 +19,7 @@ state:
     float dc;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 block:
     float hz = fminf(freq,0.2f * sr);
     s.pole = pipe_pole(bright,sr);

@@ -7,7 +7,7 @@ state:
     uint32_t seed;
     float z[3];
 init:
-    s.seed = 246813579u;
+    s.seed = 246813579u + copy_seed;
 sample:
       /* white noise through filters, by Paul Kellet. exact at 44.1 kHz */
       float white;

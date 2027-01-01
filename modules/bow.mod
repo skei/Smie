@@ -12,7 +12,7 @@ out signal out
 state:
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 sample:
     float slip = 0.18f * speed * (1.0f + rough * pipe_noise(&s.seed)) - string;
     float hold = powf(fabsf((slip + 0.001f) * (5.0f - 4.0f * pressure)) + 0.75f,-4.0f);

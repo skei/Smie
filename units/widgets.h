@@ -36,6 +36,12 @@
 //     mouse:    widget_cells_mouse(list,columns,rows,stride,kinds,mouse,x,y,w,h);          mouse is what you write there, it is known in mouse:
 //               widget_cells_at(columns,rows,stride,mx,my,x,y,w,h) is the place in the list, or -1
 //
+//   squares with an amount in each, from -1 to 1. drag in one, up or to the right is more. a double-click is 0. the first row is at the top. rows and columns are lists
+//   of which ones to show, by number, and stride is how many there are in each row of the list
+//     gfx:      widget_amounts_draw(gfx,list,stride,columns,num_columns,rows,num_rows,x,y,w,h);
+//     mouse:    widget_amounts_mouse(list,stride,columns,num_columns,rows,num_rows,mouse,x,y,w,h);      uses keep[0] to [2]. keep[0] is 0 when it isn't here
+//               widget_amounts_at(num_columns,num_rows,mx,my,x,y,w,h) is the number of the square, from 1, or 0
+//
 //   a row of bars to paint, in a list. low and high are the bottom and the top. whole = 1: only whole numbers. first: where in the list the
 //   one to the left is, for bars that slide. usual: what a shift-click gives
 //     gfx:      widget_bars_draw(gfx,list,count,first,low,high,used,lit,x,y,w,h);           from 0 and up or down, when 0 is between low and high
@@ -565,6 +571,60 @@ static inline int widget_cells_mouse(float* list, int columns, int rows, int str
     changed = 1;
   }
   return changed;
+}
+
+//---------- squares with amounts
+
+static inline int widget_amounts_at(int num_columns, int num_rows, float mx, float my, float x, float y, float w, float h) {
+  const int column = (int)floorf((mx - x) / w * (float)num_columns), row = (int)floorf((my - y) / h * (float)num_rows);
+  return ((column < 0) || (column >= num_columns) || (row < 0) || (row >= num_rows)) ? 0 : 1 + row * num_columns + column;
+}
+
+static inline void widget_amounts_draw(const gfx_canvas* gfx, const float* list, int stride, const int* columns, int num_columns, const int* rows, int num_rows, float x, float y, float w, float h) {
+  const float wide = w / (float)num_columns, high = h / (float)num_rows;
+  const int hot = gfx->mouse_down ? (int)gfx->mouse_keep[0] : gfx->mouse_over ? widget_amounts_at(num_columns,num_rows,gfx->mouse_x,gfx->mouse_y,x,y,w,h) : 0;
+  for (int i=0; i<num_rows*num_columns; i++) {
+    const float left = x + wide * (float)(i % num_columns) + 1.0f, top = y + high * (float)(i / num_columns) + 1.0f, full = high - 2.0f;
+    const float amount = list[rows[i / num_columns] * stride + columns[i % num_columns]], size = 0.5f * full * fminf(fabsf(amount),1.0f);
+    gfx_theme(gfx_dim,0.17f);
+    gfx_rect(left,top,wide - 2.0f,full);
+    gfx_theme((amount < 0.0f) ? gfx_second : gfx_accent,0.75f);
+    if (wide > high * 1.3f) {                                                   // from the middle, to the right or left. there is more room that way
+      const float across = size * (wide - 2.0f) / full;
+      if (size > 0.0f) gfx_rect(left + 0.5f * wide - 1.0f - ((amount < 0.0f) ? across : 0.0f),top,across,full);
+      gfx_theme(gfx_dim,0.5f);
+      gfx_rect(left + 0.5f * wide - 1.5f,top,1.0f,full);
+    }
+    else {                                                                      // up or down
+      if (size > 0.0f) gfx_rect(left,top + 0.5f * full - ((amount > 0.0f) ? size : 0.0f),wide - 2.0f,size);
+      gfx_theme(gfx_dim,0.5f);
+      gfx_rect(left,top + 0.5f * full - 0.5f,wide - 2.0f,1.0f);
+    }
+    if (hot == i + 1) { gfx_theme(gfx_bright,0.8f); gfx_width(1); gfx_frame(left + 0.5f,top + 0.5f,wide - 3.0f,full - 1.0f); }
+    if ((wide < 24.0f) || (high < 12.0f) || ((amount == 0.0f) && (hot != i + 1))) continue;
+    gfx_theme(gfx_bright,1.0f);
+    gfx_number(left + 0.5f * wide - 1.0f,top + 0.5f * full + 4.0f,11,0,amount,2);
+  }
+}
+
+static inline int widget_amounts_mouse(float* list, int stride, const int* columns, int num_columns, const int* rows, int num_rows, gfx_mouse* mouse, float x, float y, float w, float h) {
+  if (mouse->begin || mouse->twice) {
+    const int at = widget_amounts_at(num_columns,num_rows,mouse->x,mouse->y,x,y,w,h);
+    mouse->keep[0] = (float)at;
+    mouse->keep[2] = mouse->twice ? 1.0f : 0.0f;
+    if (at > 0) mouse->keep[1] = list[rows[(at - 1) / num_columns] * stride + columns[(at - 1) % num_columns]];
+  }
+  const int at = (int)mouse->keep[0] - 1;
+  if ((at < 0) || (at >= num_columns * num_rows)) return 0;
+  float* amount = &list[rows[at / num_columns] * stride + columns[at % num_columns]];
+  if (mouse->twice) { *amount = 0.0f; return 1; }
+  if (!mouse->down || mouse->begin || (mouse->keep[2] > 0.5f)) return 0;
+  mouse->keep[1] += (mouse->move_x - mouse->move_y) * (mouse->shift ? 0.001f : 0.008f);
+  float value = (mouse->keep[1] > 1.0f) ? 1.0f : (mouse->keep[1] < -1.0f) ? -1.0f : mouse->keep[1];
+  if (fabsf(value) < (mouse->shift ? 0.004f : 0.025f)) value = 0.0f;            // it is easy to find 0 again
+  if (*amount == value) return 0;
+  *amount = value;
+  return 1;
 }
 
 //---------- bars

@@ -22,7 +22,7 @@ How loud, in dB, for both sides at once. All the way down is silence. dB are nic
 @set lfo.rate=0.5 follower.amount=2000 ladder.cutoff=400
 Four in, four out, and squares to click: what goes where. Each row is something that comes in, and each column something that goes out. Several in a column are added together.
 
-It is a mixing desk for sounds, and a modulation matrix for everything else. Connect the things that move to the rows, and the things that can be moved to the columns, and try combinations with a click instead of a wire. With `fade` at some seconds, the sounds float from one place to another.
+It is a mixing desk for sounds, and a simple modulation matrix. `mod_matrix` is the large one, with an amount in each square. Connect the things that move to the rows, and the things that can be moved to the columns, and try combinations with a click instead of a wire. With `fade` at some seconds, the sounds float from one place to another.
 
 The columns that go to a cutoff want large numbers, and the ones to a pan small ones, so put an `amount` after those that need it. The example `patchbay` does that.
 
@@ -40,7 +40,7 @@ Connect `send1` to an effect, and what comes out of the effect to `back1`. The s
 
 Some orders to try: drive before the filter is an old synth, and after it is a guitar. A reverb before a compressor breathes.
 
-See `examples/effects/order`.
+See `examples/effects/order`. A container can do this too, without the extra wires: see [[In any order]].
 @more signalchain
 
 ## mix
@@ -79,3 +79,8 @@ Makes the sound wider, or narrower. 0 is the same in both ears, 1 is as it was, 
 
 A sound that is the same in both ears can't get wider by this, whatever the number. Give it a `chorus` first. And listen to your mix at 0 once in a while: that is what a telephone, and half of all bars, will do to it.
 @more midside
+
+## copy_pan
+For a container with many of the same, see [[Many of the same]]. It puts each copy in its own place, from left to right. Put it last in the container, and connect `left` and `right` to two pins out.
+
+`width` is how far out they go. 0 is all of them in the middle, and 1 is all the way out. The low and the high ones are mixed on both sides, so the sound doesn't lean. When there is only one copy, it is in the middle. Outside of such a container it only makes two of the sound that comes in.

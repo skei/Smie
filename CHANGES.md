@@ -1,5 +1,26 @@
 # What's new
 
+## Not released yet
+
+Graphs, presets and songs made with 0.1.1 work as before. Graphs that use the new containers or loose pins can't be opened in 0.1.1.
+
+**Smie itself**
+
+- A container that chooses: several oscillators, filters or anything else in it, one list with their names, and only the one that is chosen uses the CPU. Select the modules and press Ctrl+Alt+G. Example *kinds*
+- A container with many of what is inside: up to 16 copies, each a little different. For a fat sound, strings that sound like a section, and bells made of many tones. Select the modules and press Ctrl+Alt+M. A knob says how many of them play. Examples *swarm*, *chimes* and *ensemble*, and the container *unison*
+- Four modules that make the copies different: *copy*, *copy_tune*, *copy_tones* and *copy_pan*. Oscillators, lfos and noise are different by themselves
+- Loose pins, to hold the wires in place and tidy the graph. Hold Alt or Ctrl when you let go of a wire, and it is pinned there. Or Alt-click a wire. They are gone before the sound is made
+- A modulation matrix: connect up to eight things that move to `mod_matrix`, and eight knobs they should move, and drag in the squares for how much. The knobs stay where you put them, and are moved from there. They can still be turned, and be on the plugin. Example *moves*
+- A container with effects in any order: it has a block for each of them, and you drag a block to another place while it plays. Select the effects and press Ctrl+Alt+O. Put the blocks on the front too, or let an lfo or the DAW change the order. Example *pedals*
+- Under the list of modules you see the module itself, as it looks in the graph, with its pins in the colors of their wires. Point at a pin to see what it is for. The line above it can be dragged, and the small arrow hides all but the text
+- Click on that picture to read about the module in the manual. It opens on the right page
+- Under the list of files you see the front of the plugin. Click on it to open the graph
+
+**Fixed**
+
+- Smie could stop answering when two wide modules were shown in a small container on the front or in the graph
+- A container with an on/off switch, inside the voices, could play a little of its old sound when it was turned on again
+
 ## 0.1.1
 
 73 new modules and 35 new instruments and effects since 0.1.0. Graphs, presets and songs made with 0.1.0 work as before.

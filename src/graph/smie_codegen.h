@@ -31,12 +31,16 @@ private:
   SMIE_Graph                MGraph;                 // without containers
   const SMIE_Library&       MLibrary;
   SMIE_CodeOptions          MOptions;
-  std::vector<int>          MOrder  = {};
+  std::vector<int>          MOrder  = {};           // for what is done for each sample
+  std::vector<int>          MBlockOrder = {};       // and once per block
+  std::vector<std::vector<SMIE_Group>> MPaths = {}; // for each node: what it must be together with in the code
   std::vector<bool>         MIsVoice = {};      // for each node: does it run once for each voice?
   std::vector<bool>         MIsAfter = {};      // or after all of them?
   bool                      MHasNotes = false;
   std::string               MHeader = "";
   std::string               MSource = "";
+  size_t                    MLines = 0;                     // in the first MCounted letters of it
+  size_t                    MCounted = 0;
 
 public:
 
@@ -123,9 +127,20 @@ public:
     return false;
   }
 
-  // what the code was made from. there are no containers in it
+  // what the code was made from. there are no containers or loose pins in it
 
   const SMIE_Graph& getGraph() const { return MGraph; }
+
+  //----------
+
+  // is it one of several in a container? the first of them has the knobs, lists, files and pictures, and the others use those
+
+  static bool isCopy(const SMIE_Node& ANode) { return !ANode.copy_of.empty(); }
+
+  const std::string& getOwner(const std::string& AName) const {
+    int node = MGraph.findNode(AName);
+    return (node >= 0) ? MGraph.nodes[node].getOwner() : AName;
+  }
 
   //----------
 
@@ -134,11 +149,12 @@ public:
   SMIE_Strings generate() {
     MHeader = "";
     MSource = "";
+    MLines = MCounted = 0;
     SMIE_Strings errors = MGraph.check(MLibrary);
     if (!errors.empty()) return errors;
-    if (MGraph.hasContainers()) {
+    if (MGraph.needsFlatten()) {
       SMIE_Graph flat;
-      std::string error = MGraph.flatten(&flat);
+      std::string error = MGraph.flatten(MLibrary,&flat);
       if (!error.empty()) return { error };
       MGraph = flat;
     }
@@ -146,8 +162,9 @@ public:
     if (errors.empty()) errors = checkShared();
     if (!errors.empty()) return errors;
     MGraph.useParams(MLibrary);
-    MGraph.sort(MLibrary,&MOrder);
+    MGraph.sort(MLibrary,&MOrder,&MBlockOrder);
     MIsVoice = MGraph.findVoiceNodes(MLibrary);
+    MPaths = MGraph.findPaths(MLibrary,MIsVoice);
     MIsAfter = MGraph.findNodesAfterVoices(MLibrary,MIsVoice);
     MHasNotes = MGraph.hasNotes(MLibrary);
     std::string fast = findFastParts();
@@ -309,7 +326,7 @@ private:
 
   int countFiles() const {
     size_t result = 0;
-    for (const SMIE_Node& node : MGraph.nodes) result += getModule(node).files.size();
+    for (const SMIE_Node& node : MGraph.nodes) if (!isCopy(node)) result += getModule(node).files.size();
     return (int)result;
   }
 
@@ -401,10 +418,9 @@ private:
         int index = SMIE_Module::findPin(module.inputs,taken.pin);
         if (index < 0) continue;
         const SMIE_Pin& pin = module.inputs[index];
-        bool is_wired = false;
-        for (const SMIE_Wire& wire : MGraph.wires) if ((wire.to_node == node.name) && (wire.to_pin == pin.name)) is_wired = true;
-        std::string value = isParamValue(node,pin) ? "self->params." + node.name + "_" + pin.name : SMIE_FloatToCode(SMIE_Graph::getValue(node,pin));
-        bool is_controller = (taken.what == "controller");
+        bool is_wired = false, is_controller = (taken.what == "controller");
+        for (const SMIE_Wire& wire : MGraph.wires) if ((wire.to_node == node.name) && (wire.to_pin == pin.name)) is_wired = is_controller || !isMoved(node,pin);
+        std::string value = isMoved(node,pin) ? getMovedName(node,pin) : isParamValue(node,pin) ? "self->params." + node.getOwner() + "_" + pin.name : SMIE_FloatToCode(SMIE_Graph::getValue(node,pin));
         if (is_controller && is_wired) continue;                                                  // it can be any of them
         std::string text = (taken.what == "bend") ? "(type == 0xe0)" : (taken.what == "pressure") ? "(type == 0xd0)" : (taken.what == "timbre") ? "(type == 0xb0) && (data1 == 74)" : "(type == 0xb0) && (data1 == (int)(" + value + " + 0.5f))";
         if (!is_controller && !is_wired) text += " && (" + value + " > 0.5f)";
@@ -503,12 +519,15 @@ private:
     MSource += AIndent + "}\n";
   }
 
-  // until there has been a block, it is the value of the param
+  // until there has been a block, it is the value of the param. one that moves it doesn't move it yet
 
   void writeHeldResets(bool AVoices) {
     for (const SMIE_Wire& wire : MGraph.wires) {
       if (!isHeld(wire) || (isHeldByVoice(wire) != AVoices)) continue;
-      MSource += "  " + getHeldName(wire) + " = " + SMIE_FloatToCode(SMIE_Graph::getValue(MGraph.nodes[MGraph.findNode(wire.to_node)],getInputPin(wire))) + ";\n";
+      MSource += "  " + getHeldName(wire) + " = " + (MGraph.isMover(MLibrary,wire) ? "0.0f" : SMIE_FloatToCode(SMIE_Graph::getValue(MGraph.nodes[MGraph.findNode(wire.to_node)],getInputPin(wire)))) + ";\n";
+    }
+    for (const SMIE_Node& node : MGraph.nodes) {
+      for (const SMIE_Pin& pin : getModule(node).inputs) if (isMoved(node,pin) && (isVoice(node) == AVoices)) MSource += "  " + getMovedName(node,pin) + " = self->params." + node.getOwner() + "_" + pin.name + ";\n";
     }
   }
 
@@ -517,6 +536,48 @@ private:
     MSource += "  struct {\n";
     for (const SMIE_Wire& wire : MGraph.wires) if (isHeld(wire) && (isHeldByVoice(wire) == AVoices)) MSource += "    float " + wire.to_node + "_" + wire.to_pin + ";\n";
     MSource += "  } held_values;  /* signals that go to params: the last sample */\n";
+    std::string moved;
+    for (const SMIE_Node& node : MGraph.nodes) {
+      for (const SMIE_Pin& pin : getModule(node).inputs) if (isMoved(node,pin) && (isVoice(node) == AVoices)) moved += "    float " + node.name + "_" + pin.name + ";\n";
+    }
+    if (!moved.empty()) MSource += "  struct {\n" + moved + "  } moved_values;  /* knobs that something moves: where they are now */\n";
+  }
+
+  //----------
+
+  // a param with a wire that moves it from where the knob is (moves). it still has its own value, and can be a knob.
+  // where it is, is calculated once for each block, before anything else
+
+  bool isMoved(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
+    return (APin.type == SMIE_PIN_PARAM) && MGraph.findInputWire(ANode.name,APin.name) && !MGraph.findDecider(MLibrary,ANode.name,APin.name);
+  }
+
+  // a signal that is the value of a param
+
+  bool hasDecided() const {
+    for (const SMIE_Wire& wire : MGraph.wires) if (isHeld(wire) && MGraph.findDecider(MLibrary,wire.to_node,wire.to_pin)) return true;
+    return false;
+  }
+
+  bool hasMoved() const {
+    for (const SMIE_Node& node : MGraph.nodes) for (const SMIE_Pin& pin : getModule(node).inputs) if (isMoved(node,pin)) return true;
+    return false;
+  }
+
+  std::string getMovedName(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
+    return (isVoice(ANode) ? "voice->moved_values." : "self->moved_values.") + ANode.name + "_" + APin.name;
+  }
+
+  // ATurned: also what the host has turned for this note
+
+  void writeMoved(const SMIE_Node& ANode, const std::string& AIndent, bool ATurned) {
+    for (const SMIE_Pin& pin : getModule(ANode).inputs) {
+      if (!isMoved(ANode,pin)) continue;
+      const SMIE_Pin range = MGraph.getShownPin(ANode.name,pin);                // not further than the knob
+      const std::string name = ANode.getOwner() + "_" + pin.name;            // copies share the knob, but not what moves it
+      const std::string from = (ATurned && (getNoteKnob(ANode,pin) >= 0)) ? "voice->knob_values." : "self->params.";
+      MSource += AIndent + getMovedName(ANode,pin) + " = " + MOptions.prefix + "_move(" + from + name + "," + getHeldName(*MGraph.findInputWire(ANode.name,pin.name)) + "," + SMIE_FloatToCode(range.min_value) + "," + SMIE_FloatToCode(range.max_value) + (range.is_log ? ",1);\n" : ",0);\n");
+    }
   }
 
   //----------
@@ -532,7 +593,7 @@ private:
   // is there anything called ANode_APin in the params struct?
 
   bool isParamValue(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
-    return (APin.type == SMIE_PIN_PARAM) && !MGraph.findInputWire(ANode.name,APin.name);
+    return (APin.type == SMIE_PIN_PARAM) && !MGraph.findDecider(MLibrary,ANode.name,APin.name);
   }
 
   // a knob on something that is there once for each note, can be turned for one note.
@@ -541,7 +602,7 @@ private:
   int getNoteKnob(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
     if (!isVoice(ANode) || !isParamValue(ANode,APin)) return -1;
     for (size_t i=0; i<MGraph.knobs.size(); i++) {
-      if ((MGraph.knobs[i].node == ANode.name) && (MGraph.knobs[i].pin == APin.name)) return i;
+      if ((MGraph.knobs[i].node == ANode.getOwner()) && (MGraph.knobs[i].pin == APin.name)) return i;
     }
     return -1;
   }
@@ -574,10 +635,11 @@ private:
   std::string getInputCode(const SMIE_Node& ANode, const SMIE_Pin& APin) const {
     const SMIE_Wire* wire = MGraph.findInputWire(ANode.name,APin.name);
     if (!wire && SMIE_IsPointer(APin.type)) return "0";
+    if (isMoved(ANode,APin)) return getMovedName(ANode,APin);
     if (wire && isHeld(*wire)) return MOptions.prefix + "_limit(" + getHeldName(*wire) + "," + SMIE_FloatToCode(APin.min_value) + "," + SMIE_FloatToCode(APin.max_value) + ")";
     if (wire) return isMixed(*wire) ? "voice_sum." + wire->to_node + "_" + wire->to_pin : getOutputName(*wire);
-    if (getNoteKnob(ANode,APin) >= 0) return "voice->knob_values." + ANode.name + "_" + APin.name;
-    if (APin.type == SMIE_PIN_PARAM) return "self->params." + ANode.name + "_" + APin.name;
+    if (getNoteKnob(ANode,APin) >= 0) return "voice->knob_values." + ANode.getOwner() + "_" + APin.name;
+    if (APin.type == SMIE_PIN_PARAM) return "self->params." + ANode.getOwner() + "_" + APin.name;
     for (const SMIE_Value& v : ANode.values) if (v.pin == APin.name) return SMIE_FloatToCode(v.value);
     if (!APin.same_as.empty()) {
       const SMIE_Module& module = getModule(ANode);
@@ -688,12 +750,12 @@ private: // source
     std::string code;
     scanCode(ASection.code,"s",AStateName.empty() ? nullptr : &AStateName,&code);
     if (AModule.hasTables() && !AStateName.empty()) {
-      std::string name = "self->" + getTablePlace(AModule,AStateName.substr(AStateName.find("->") + 2)), text;
+      std::string name = "self->" + getTablePlace(AModule,getOwner(AStateName.substr(AStateName.find("->") + 2))), text;
       scanCode(code,"tables",&name,&text);
       code = text;
     }
     if (!AModule.files.empty() && !AStateName.empty()) {
-      std::string name = "self->files." + AStateName.substr(AStateName.find("->") + 2), text;
+      std::string name = "self->files." + getOwner(AStateName.substr(AStateName.find("->") + 2)), text;
       scanCode(code,"files",&name,&text);
       code = text;
     }
@@ -715,8 +777,10 @@ private: // source
     while (!MOptions.live && (code.size() > 1) && (code[code.size()-2] == '\n')) code.pop_back();
     MSource += code;
     if (MOptions.live) {
-      size_t lines = std::count(MSource.begin(),MSource.end(),'\n');
-      MSource += "#line " + std::to_string(lines + 2) + " \"" + MOptions.prefix + ".c\"\n";
+      if (MCounted > MSource.size()) MLines = MCounted = 0;            // some of it has been taken away
+      MLines += std::count(MSource.begin() + MCounted,MSource.end(),'\n');
+      MCounted = MSource.size();
+      MSource += "#line " + std::to_string(MLines + 2) + " \"" + MOptions.prefix + ".c\"\n";
     }
   }
 
@@ -750,6 +814,7 @@ private: // source
     if (scanCode(ASection.code,"midi_controls")) MSource += inner + "const float* const midi_controls = self->note_controls;\n";
     writeFastRate(ANode,ASection,inner);
     writeListNames(ANode,ASection,inner);
+    writeCopyNames(ANode,ASection,inner);
     writeWired(ANode,ASection,inner);
     if (!isVoice(ANode) && scanCode(ASection.code,"voice_busy")) MSource += inner + "int voice_busy = 0;\n";
     for (const SMIE_Pin& pin : module.inputs) {
@@ -774,23 +839,38 @@ private: // source
 
   void writeListNames(const SMIE_Node& ANode, const SMIE_Section& ASection, const std::string& AIndent) {
     for (const SMIE_List& list : getModule(ANode).lists) {
-      if (scanCode(ASection.code,list.name)) MSource += AIndent + "const float* const " + list.name + " = self->value_lists." + ANode.name + "_" + list.name + ";\n";
+      if (scanCode(ASection.code,list.name)) MSource += AIndent + "const float* const " + list.name + " = self->value_lists." + ANode.getOwner() + "_" + list.name + ";\n";
     }
   }
 
-  // wired_<pin> is 1 when something is connected, and at_<pin> is the name of what it is, or an empty text. for an output it is the first one
+  // which copy it is, in a container with several. AIsStart: nobody has counted yet, so it is how many there can be
+
+  void writeCopyNames(const SMIE_Node& ANode, const SMIE_Section& ASection, const std::string& AIndent, bool AIsStart=false) {
+    if (ASection.code.find("copy_") == std::string::npos) return;
+    const int number = std::max(ANode.copy,0);
+    const int source = ANode.copy_switch.empty() ? -1 : MGraph.findNode(ANode.copy_switch);
+    const std::string count = (AIsStart || (source < 0)) ? std::to_string(ANode.copy_most) : getStateName(MGraph.nodes[source]) + ".count";
+    const double start = ANode.copy_all * 0.6180339887498949;
+    if (scanCode(ASection.code,"copy_number")) MSource += AIndent + "const int copy_number = " + std::to_string(number) + ";\n";
+    if (scanCode(ASection.code,"copy_count"))  MSource += AIndent + "const int copy_count = " + count + ";\n";
+    if (scanCode(ASection.code,"copy_start"))  MSource += AIndent + "const float copy_start = " + SMIE_FloatToCode((float)(start - floor(start))) + ";\n";
+    if (scanCode(ASection.code,"copy_seed"))   MSource += AIndent + "const unsigned int copy_seed = " + std::to_string((uint32_t)ANode.copy_all * 2654435769u) + "u;\n";
+  }
+
+  // wired_<pin> is 1 when something is connected, at_<pin> is the name of what it is, or an empty text, and pin_<pin> is the pin there. for an output it is the first one
 
   void writeWired(const SMIE_Node& ANode, const SMIE_Section& ASection, const std::string& AIndent) {
-    if ((ASection.code.find("wired_") == std::string::npos) && (ASection.code.find("at_") == std::string::npos)) return;
+    if ((ASection.code.find("wired_") == std::string::npos) && (ASection.code.find("at_") == std::string::npos) && (ASection.code.find("pin_") == std::string::npos)) return;
     for (int out=0; out<2; out++) {
       for (const SMIE_Pin& pin : out ? getModule(ANode).outputs : getModule(ANode).inputs) {
-        std::string other;
+        std::string other, other_pin;
         for (const SMIE_Wire& wire : MGraph.wires) {
           if (!other.empty()) break;
-          if (out ? ((wire.from_node == ANode.name) && (wire.from_pin == pin.name)) : ((wire.to_node == ANode.name) && (wire.to_pin == pin.name))) other = out ? wire.to_node : wire.from_node;
+          if (out ? ((wire.from_node == ANode.name) && (wire.from_pin == pin.name)) : ((wire.to_node == ANode.name) && (wire.to_pin == pin.name))) { other = out ? wire.to_node : wire.from_node; other_pin = out ? wire.to_pin : wire.from_pin; }
         }
         if (scanCode(ASection.code,"wired_" + pin.name)) MSource += AIndent + "const int wired_" + pin.name + " = " + (other.empty() ? "0" : "1") + ";\n";
         if (scanCode(ASection.code,"at_" + pin.name)) MSource += AIndent + "const char* const at_" + pin.name + " = " + SMIE_Quote(other) + ";\n";
+        if (scanCode(ASection.code,"pin_" + pin.name)) MSource += AIndent + "const char* const pin_" + pin.name + " = " + SMIE_Quote(other_pin) + ";\n";
       }
     }
   }
@@ -799,7 +879,7 @@ public:
 
   int countLists() const {
     int result = 0;
-    for (const SMIE_Node& node : MGraph.nodes) result += (int)getModule(node).lists.size();
+    for (const SMIE_Node& node : MGraph.nodes) if (!isCopy(node)) result += (int)getModule(node).lists.size();
     return result;
   }
 
@@ -809,6 +889,7 @@ private:
     if (countLists() == 0) return;
     MSource += "  struct {\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_List& list : getModule(node).lists) MSource += "    float " + node.name + "_" + list.name + "[" + std::to_string(list.count) + "];\n";
     }
     MSource += "  } value_lists;\n";
@@ -816,6 +897,7 @@ private:
 
   void writeListValues() {
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_List& list : getModule(node).lists) {
         std::string name = "self->value_lists." + node.name + "_" + list.name;
         MSource += "  { /* " + node.name + ": " + list.name + " */\n    static const float values[] = {";
@@ -833,6 +915,7 @@ private:
     std::string table, places;
     int number = 0;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_List& list : getModule(node).lists) {
         table += "  { " + SMIE_Quote(node.name + "." + list.name) + ", " + std::to_string(list.count) + ", " + SMIE_FloatToCode(list.min_value) + ", " + SMIE_FloatToCode(list.max_value) + " },\n";
         places += "    case " + std::to_string(number++) + ": return self->value_lists." + node.name + "_" + list.name + ";\n";
@@ -962,9 +1045,19 @@ private:
     if (hasSends()) c += replacePrefix(SMIE_SEND_SOURCE);
     if (usesLastNote()) c += replacePrefix(SMIE_LAST_SOURCE);
     if (hasHeld(false) || hasHeld(true)) {
-      c += "/* a signal can be anything, but a param has a min and a max */\n\n";
-      c += "static float " + p + "_limit(float value, float min_value, float max_value) {\n";
-      c += "  return (value > min_value) ? ((value < max_value) ? value : max_value) : min_value;\n}\n\n";
+      if (hasDecided()) {
+        c += "/* a signal can be anything, but a param has a min and a max */\n\n";
+        c += "static float " + p + "_limit(float value, float min_value, float max_value) {\n";
+        c += "  return (value > min_value) ? ((value < max_value) ? value : max_value) : min_value;\n}\n\n";
+      }
+      if (hasMoved()) {
+        c += "/* a knob that something moves. amount is how much of the way from min to max */\n\n";
+        c += "static float " + p + "_move(float value, float amount, float min_value, float max_value, int is_log) {\n";
+        c += "  if (amount == 0.0f) return value;\n";
+        c += "  amount += is_log ? logf(value / min_value) / logf(max_value / min_value) : (value - min_value) / (max_value - min_value);\n";
+        c += "  if (!(amount > 0.0f)) return min_value;\n  if (amount >= 1.0f) return max_value;\n";
+        c += "  return is_log ? min_value * powf(max_value / min_value,amount) : min_value + amount * (max_value - min_value);\n}\n\n";
+      }
     }
     writeKnobs();
     writeInit();
@@ -989,6 +1082,7 @@ private:
     std::string& c = MSource;
     std::string params;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_Pin& pin : getModule(node).inputs) {
         if (isParamValue(node,pin)) params += "    float " + node.name + "_" + pin.name + ";\n";
       }
@@ -1010,7 +1104,7 @@ private:
       if (!values.empty()) c += "  struct {\n" + values + "  } voice_values;\n";
       std::string knobs;
       for (const SMIE_Node& node : MGraph.nodes) {
-        for (const SMIE_Pin& pin : getModule(node).inputs) if (getNoteKnob(node,pin) >= 0) knobs += "    float " + node.name + "_" + pin.name + ";\n";
+        for (const SMIE_Pin& pin : getModule(node).inputs) if (!isCopy(node) && (getNoteKnob(node,pin) >= 0)) knobs += "    float " + node.name + "_" + pin.name + ";\n";
       }
       if (!knobs.empty()) c += "  struct {\n" + knobs + "  } knob_values;\n";
       if (!getSenders(true).empty()) c += "  int sent_notes[" + std::to_string(getSenders(true).size()) + "];\n";
@@ -1049,6 +1143,7 @@ private:
   // what the connected params are, for gfx:. and when it is live, so the window can show it
 
   bool isShown(const SMIE_Node& ANode, const SMIE_Pin& APin, bool AVoices) const {
+    if (isCopy(ANode)) return false;
     if (!MOptions.live && !scanCode(getModule(ANode).gfx.code,APin.name) && !scanCode(getModule(ANode).mouse.code,APin.name)) return false;
     return (APin.type == SMIE_PIN_PARAM) && (isVoice(ANode) == AVoices) && MGraph.findInputWire(ANode.name,APin.name);
   }
@@ -1102,16 +1197,19 @@ private:
     c += "typedef struct { const char* name; size_t offset; size_t size; size_t step; size_t count; } " + p + "_item;\n\n";
     c += "const " + p + "_item " + p + "_params[] = {\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_Pin& pin : getModule(node).inputs) {
         if (isParamValue(node,pin)) c += "  { \"" + node.name + "." + pin.name + "\", offsetof(" + p + ",params." + node.name + "_" + pin.name + "), sizeof(float), 0, 1 },\n";
       }
     }
     c += "  { 0, 0, 0, 0, 0 }\n};\n\nconst " + p + "_item " + p + "_lists[] = {\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_List& list : getModule(node).lists) c += "  { \"" + node.name + "." + list.name + "\", offsetof(" + p + ",value_lists." + node.name + "_" + list.name + "), sizeof(float), sizeof(float), " + std::to_string(list.count) + " },\n";
     }
     c += "  { 0, 0, 0, 0, 0 }\n};\n\nconst " + p + "_item " + p + "_files[] = {\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const std::string& file : getModule(node).files) c += "  { \"" + node.name + "." + file + "\", offsetof(" + p + ",files." + node.name + "." + file + "), sizeof(" + p + "_file), 0, 1 },\n";
     }
     c += "  { 0, 0, 0, 0, 0 }\n};\n\nconst " + p + "_item " + p + "_states[] = {\n";
@@ -1165,6 +1263,7 @@ private:
     }
     c += "  { 0, 0, 0, 0, 0 }\n};\n\nconst " + p + "_item " + p + "_meters[] = {\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const std::string& meter : getModule(node).meters) {
         std::string where = (isVoice(node) ? "voice_list[0]." : "") + node.name + "." + meter;
         c += "  { \"" + node.name + ".s." + meter + "\", offsetof(" + p + "," + where + "), sizeof(float), ";
@@ -1227,6 +1326,7 @@ private:
     std::vector<const SMIE_Node*> result;
     std::set<std::string> done;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       const SMIE_Module& module = getModule(node);
       if (module.hasTables() && done.insert(getTablePlace(module,node.name)).second) result.push_back(&node);
     }
@@ -1245,7 +1345,7 @@ private:
         writeSnippet(module,module.tables,"");
         MSource += "    } " + (!module.hasOwnTables() ? module.name : node->name) + ";\n";
       }
-      if (MSource.size() == empty) MSource.resize(begin);
+      if (MSource.size() == empty) { MSource.resize(begin); MLines = MCounted = 0; }
       else MSource += std::string("  } ") + place + ";\n";
     }
   }
@@ -1258,6 +1358,7 @@ private:
     if (!hasFiles()) return;
     MSource += "  struct {  /* sound files */\n";
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       const SMIE_Module& module = getModule(node);
       if (module.files.empty()) continue;
       MSource += "    struct {\n";
@@ -1270,6 +1371,7 @@ private:
   void writeFiles() {
     int index = 0;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const std::string& file : getModule(node).files) {
         std::string name = "self->files." + node.name + "." + file;
         std::string data = "sound_" + node.name + "_" + file;
@@ -1296,10 +1398,10 @@ private:
     bool can_change = hasFiles() && !MOptions.live;
     if (can_change) {
       c += "const char* " + p + "_get_file_name(int index) {\n  static const char* const names[] = {";
-      for (const SMIE_Node& node : MGraph.nodes) for (const std::string& file : getModule(node).files) c += " \"" + node.name + "." + file + "\",";
+      for (const SMIE_Node& node : MGraph.nodes) if (!isCopy(node)) for (const std::string& file : getModule(node).files) c += " \"" + node.name + "." + file + "\",";
       c += " };\n  return ((index >= 0) && (index < " + p + "_num_files)) ? names[index] : \"\";\n}\n\n";
       c += "int " + p + "_file_is_picture(int index) {\n  static const char is_picture[] = {";
-      for (const SMIE_Node& node : MGraph.nodes) for (const std::string& file : getModule(node).files) c += getModule(node).isImageFile(file) ? " 1," : " 0,";
+      for (const SMIE_Node& node : MGraph.nodes) if (!isCopy(node)) for (const std::string& file : getModule(node).files) c += getModule(node).isImageFile(file) ? " 1," : " 0,";
       c += " };\n  return ((index >= 0) && (index < " + p + "_num_files)) ? is_picture[index] : 0;\n}\n\n";
       c += "void " + p + "_init(" + p + "* self, float sample_rate) {\n  " + p + "_init_with_files(self,sample_rate,0);\n}\n\n";
     }
@@ -1308,7 +1410,7 @@ private:
     for (const SMIE_Node& node : MGraph.nodes) {
       for (const SMIE_Pin& pin : getModule(node).inputs) {
         if (isTailValue(node,pin)) c += "  self->tail_values." + node.name + "_" + pin.name + " = " + SMIE_FloatToCode(pin.value) + ";\n";
-        if (isParamValue(node,pin)) c += "  self->params." + node.name + "_" + pin.name + " = " + SMIE_FloatToCode(SMIE_Graph::getValue(node,pin)) + ";\n";
+        if (isParamValue(node,pin) && !isCopy(node)) c += "  self->params." + node.name + "_" + pin.name + " = " + SMIE_FloatToCode(SMIE_Graph::getValue(node,pin)) + ";\n";
       }
     }
     writeListValues();
@@ -1374,11 +1476,12 @@ private:
       if (!ASwitch.empty() && isIn(module,"note_send")) {
         for (int i=0; i<countSent(module); i++) MSource += AIndent + MOptions.prefix + "_end_sent(self,&" + getSenderPlace(node) + " + " + std::to_string(i) + ",0);\n";
       }
-      if (!AVoices) MSource += AIndent + "memset(&" + state + ",0,sizeof(" + state + "));\n";
+      if (!AVoices || !ASwitch.empty()) MSource += AIndent + "memset(&" + state + ",0,sizeof(" + state + "));\n";
       if (module.init.code.empty()) continue;
       MSource += AIndent + "{ /* " + node.name + ": " + module.name + " */\n";
       writeFastRate(node,module.init,AIndent + "  ");
       writeListNames(node,module.init,AIndent + "  ");
+      writeCopyNames(node,module.init,AIndent + "  ",true);
       writeSnippet(module,module.init,state,&node);
       MSource += AIndent + "}\n";
     }
@@ -1386,15 +1489,17 @@ private:
 
   // what is turned off is cleared at once, so the old sound isn't there when it is turned on again
 
-  void writeSwitchResets() {
+  // AVoices: what is in the voice that is calculated now. the switch can be in it too, or there is one for all of them
+
+  void writeSwitchResets(bool AVoices, const std::string& AIndent) {
     for (const SMIE_Node& node : MGraph.nodes) {
-      if (!node.isSwitch() || isVoice(node)) continue;
+      if (!node.isSwitch() || (isVoice(node) && !AVoices)) continue;
       size_t begin = MSource.size();
-      MSource += "  if (" + getStateName(node) + ".is_ended) {\n";
+      MSource += AIndent + "if (" + getStateName(node) + ".is_ended) {\n";
       size_t empty = MSource.size();
-      writeResets(false,node.name,"    ");
-      if (MSource.size() == empty) MSource.resize(begin);
-      else MSource += "  }\n";
+      writeResets(AVoices,node.name,AIndent + "  ");
+      if (MSource.size() == empty) { MSource.resize(begin); MLines = MCounted = 0; }
+      else MSource += AIndent + "}\n";
     }
   }
 
@@ -1435,17 +1540,19 @@ private:
     writeOutputVariables(SMIE_PIN_PARAM,"  ",false);
     c += "  (void)sr;\n  (void)inputs;\n";
     c += "\n";
-    for (int index : MOrder) if (!MIsVoice[index]) writeNode(MGraph.nodes[index],getModule(MGraph.nodes[index]).block,"  ",MGraph.nodes[index].is_param,SMIE_PIN_PARAM);
+    for (const SMIE_Node& node : MGraph.nodes) if (!isVoice(node)) writeMoved(node,"  ",false);
+    for (int index : MBlockOrder) if (!MIsVoice[index]) writeNode(MGraph.nodes[index],getModule(MGraph.nodes[index]).block,"  ",MGraph.nodes[index].is_param,SMIE_PIN_PARAM);
     for (const SMIE_Node& node : MGraph.nodes) {
       for (const SMIE_Pin& pin : getModule(node).inputs) if (isShown(node,pin,false)) writeShown(node,pin,"  ");
     }
     writeTailValues(false,"  ");
-    writeSwitchResets();
+    writeSwitchResets(false,"  ");
     if (MHasNotes) {
       c += "  for (i=0; i<voice_list_size; i++) {\n    " + p + "_voice* voice = &self->voice_list[i];\n";
       c += "    if (!voice->note_data.is_active) continue;\n    playing[num_playing++] = voice;\n    voice->note_data.is_busy = 0;\n";
       if (usesLast()) c += "    if (!last_voice || (voice->note_data.number > last_voice->note_data.number)) last_voice = voice;\n";
       writeVoiceBlocks(false);
+      writeSwitchResets(true,"    ");
       writeTailValues(true,"    ");
       c += "  }\n";
       if (!getShown(true).empty()) {
@@ -1569,6 +1676,7 @@ private:
     const SMIE_Node& node = MGraph.nodes[ANode];
     const SMIE_Module& module = getModule(node);
     std::vector<std::string> before;
+    if (!node.order_start.empty()) return writeOrderTail(ANode,AResults);
     for (const SMIE_Wire& wire : MGraph.wires) {
       if (wire.to_node != node.name) continue;
       int from = MGraph.findNode(wire.from_node);
@@ -1590,13 +1698,44 @@ private:
     MSource += "  { /* " + node.name + ": " + module.name + " */\n";
     for (const SMIE_Pin& pin : module.inputs) {
       if ((pin.type != SMIE_PIN_PARAM) || !scanCode(module.tail.code,pin.name)) continue;
-      MSource += "    const float " + pin.name + " = " + (isTailValue(node,pin) ? "self->tail_values." : "self->params.") + node.name + "_" + pin.name + ";\n";
+      MSource += "    const float " + pin.name + " = " + (isTailValue(node,pin) ? "self->tail_values." + node.name : "self->params." + node.getOwner()) + "_" + pin.name + ";\n";
     }
     writeListNames(node,module.tail,"    ");
+    writeCopyNames(node,module.tail,"    ",true);
     MSource += "    " + result + " = fmaxf(0.0f,\n";
     writeSnippet(module,module.tail,module.files.empty() ? "" : "self->" + node.name,&node);     // it can use the length of a file
     MSource += "    );\n  }\n";
     if (!before.empty()) MSource += "  " + result + " += " + getLongest(before) + ";\n";
+    return true;
+  }
+
+  // things that can come in any order: they are heard after each other, so each of them makes it longer
+
+  bool writeOrderTail(int ANode, std::vector<std::string>* AResults) {
+    const SMIE_Node& node = MGraph.nodes[ANode];
+    const int start = MGraph.findNode(node.order_start);
+    if (!writeTail(start,AResults)) return false;
+    const std::string first = (*AResults)[start];
+    std::map<std::string,std::vector<std::string>> stages;
+    for (const SMIE_Wire& wire : MGraph.wires) {
+      if ((wire.to_node != node.name) || (wire.to_pin.compare(0,4,"from") != 0)) continue;
+      const int from = MGraph.findNode(wire.from_node);
+      if (!writeTail(from,AResults)) return false;
+      const std::string& name = (*AResults)[from];
+      std::vector<std::string>* names = &stages[wire.to_pin.substr(0,wire.to_pin.find('_'))];
+      if (!name.empty() && (name != first) && (std::find(names->begin(),names->end(),name) == names->end())) names->push_back(name);
+    }
+    std::string sum = first;
+    for (const auto& stage : stages) {
+      if (stage.second.empty()) continue;
+      const std::string longest = getLongest(stage.second);
+      sum += sum.empty() ? longest : first.empty() ? " + " + longest : " + fmaxf(0.0f,fminf(" + longest + ",1e9f) - fminf(" + first + ",1e9f))";
+    }
+    std::string& result = (*AResults)[ANode];
+    result = sum;
+    if (sum == first) return true;
+    result = "tail_" + node.name;
+    MSource += "  float " + result + " = " + sum + ";\n";
     return true;
   }
 
@@ -1606,7 +1745,7 @@ private:
 
   void writeVoiceBlocks(bool AOnlyValues) {
     std::vector<bool> use(MGraph.nodes.size(),!AOnlyValues);
-    for (int index : MOrder) {
+    for (int index : MBlockOrder) {
       if (!AOnlyValues || !MIsVoice[index] || !MGraph.isOnlyValues(MLibrary,index)) continue;
       use[index] = true;
       for (const SMIE_Wire& wire : MGraph.wires) if ((wire.to_node == MGraph.nodes[index].name) && !hasValue(wire,use)) use[index] = false;
@@ -1615,15 +1754,16 @@ private:
       const SMIE_Node& node = MGraph.nodes[i];
       if (!use[i]) continue;
       for (const SMIE_Pin& pin : getModule(node).inputs) {
-        int knob = getNoteKnob(node,pin);
+        int knob = isCopy(node) ? -1 : getNoteKnob(node,pin);        // the copies use the value of the first
         std::string name = node.name + "_" + pin.name;
         if (knob >= 0) MSource += "    voice->knob_values." + name + " = " + MOptions.prefix + "_turn(self->params." + name + ",&knobs[" + std::to_string(knob) + "],voice->note_data.note.knobs[" + std::to_string(knob) + "]);\n";
       }
     }
-    for (int index : MOrder) if (MIsVoice[index] && use[index]) writeNode(MGraph.nodes[index],getModule(MGraph.nodes[index]).block,"    ",MGraph.nodes[index].is_param,SMIE_PIN_PARAM);
+    for (size_t i=0; i<MGraph.nodes.size(); i++) if (MIsVoice[i]) writeMoved(MGraph.nodes[i],"    ",use[i]);
+    for (int index : MBlockOrder) if (MIsVoice[index] && use[index]) writeNode(MGraph.nodes[index],getModule(MGraph.nodes[index]).block,"    ",MGraph.nodes[index].is_param,SMIE_PIN_PARAM);
     for (const SMIE_Node& node : MGraph.nodes) {
       for (const SMIE_Pin& pin : getModule(node).inputs) {
-        if (isShown(node,pin,true) && hasValue(*MGraph.findInputWire(node.name,pin.name),use)) writeShown(node,pin,"    ");
+        if (isShown(node,pin,true) && (isMoved(node,pin) || hasValue(*MGraph.findInputWire(node.name,pin.name),use))) writeShown(node,pin,"    ");
       }
     }
   }
@@ -1654,11 +1794,68 @@ private:
 
   void writeSamples(const std::string& AIndent, bool AVoices, bool AAfter) {
     std::string on;
-    for (int index : MOrder) {
-      if ((MIsVoice[index] != AVoices) || (MIsAfter[index] != AAfter)) continue;
-      if (!isFast(MGraph.nodes[index])) { writeSample(index,&on,{},AIndent); continue; }
-      for (size_t i=0; i<MFastParts.size(); i++) if (MFastParts[i].nodes[0] == index) writeFastPart(i,&on,AIndent);
+    std::vector<int> nodes;
+    for (int index : MOrder) if ((MIsVoice[index] == AVoices) && (MIsAfter[index] == AAfter)) nodes.push_back(index);
+    writeGroups(nodes,0,&on,{},AIndent);
+    changeSwitch(&on,"",AIndent);
+  }
+
+  // ADepth: how many groups around these we have been in
+
+  void writeGroups(const std::vector<int>& ANodes, size_t ADepth, std::string* AOn, const SMIE_Strings& ASkip, const std::string& AIndent) {
+    std::set<std::string> done;
+    for (int index : ANodes) {
+      if (MPaths[index].size() <= ADepth) { writeSample(index,AOn,ASkip,AIndent); continue; }
+      const SMIE_Group& group = MPaths[index][ADepth];
+      if (!done.insert(group.name).second) continue;
+      if (!group.is_fast) { writeOrder(getGroup(ANodes,ADepth,group.name),ADepth + 1,AOn,ASkip,AIndent); continue; }
+      for (size_t i=0; i<MFastParts.size(); i++) if (MFastParts[i].nodes[0] == index) writeFastPart(i,ADepth + 1,AOn,ASkip,AIndent);
     }
+  }
+
+  std::vector<int> getGroup(const std::vector<int>& ANodes, size_t ADepth, const std::string& AName) const {
+    std::vector<int> result;
+    for (int index : ANodes) if ((MPaths[index].size() > ADepth) && (MPaths[index][ADepth].name == AName)) result.push_back(index);
+    return result;
+  }
+
+  // what can come in any order: a loop over the places, and a case for each of the things. what comes out of one is what goes into the next
+
+  void writeOrder(const std::vector<int>& ANodes, size_t ADepth, std::string* AOn, SMIE_Strings ASkip, std::string AIndent) {
+    const SMIE_Node& start = MGraph.nodes[MGraph.findNode(MPaths[ANodes[0]][ADepth - 1].start)];
+    const SMIE_Node* end = nullptr;
+    for (int index : ANodes) if (MGraph.nodes[index].order_start == start.name) end = &MGraph.nodes[index];
+    const int start_index = MGraph.findNode(start.name);
+    writeSample(start_index,AOn,ASkip,AIndent);
+    if (!AOn->empty()) AIndent += "  ";                   // the switch is the same for all of it
+    ASkip.insert(ASkip.end(),start.switches.begin(),start.switches.end());
+    std::string& c = MSource;
+    const std::string state = getStateName(start), place = start.name + "_place";
+    const int count = start.order_count;
+    c += AIndent + "{ /* " + start.groups.back().name + ": in any order */\n" + AIndent + "  int " + place + ";\n";
+    c += AIndent + "  for (" + place + "=0; " + place + "<" + std::to_string(count) + "; " + place + "++) {\n";
+    c += AIndent + "    switch (" + state + ".list[" + place + "]) {\n";
+    const std::string inside = AIndent + "        ";
+    for (int stage=0; stage<count; stage++) {
+      std::vector<int> nodes;
+      for (int index : ANodes) if ((MPaths[index].size() > ADepth) && (MPaths[index][ADepth].stage == stage)) nodes.push_back(index);
+      c += AIndent + "      case " + std::to_string(stage) + ": {\n";
+      std::string on, copy;
+      writeGroups(nodes,ADepth + 1,&on,ASkip,inside);
+      changeSwitch(&on,"",inside);
+      const std::string from = "from" + std::to_string(stage) + "_";
+      for (const SMIE_Pin& pin : getModule(*end).inputs) {
+        const SMIE_Wire* wire = (pin.name.compare(0,from.size(),from) == 0) ? MGraph.findInputWire(end->name,pin.name) : nullptr;
+        if (!wire) continue;
+        const std::string way = pin.name.substr(from.size());
+        c += inside + (SMIE_IsPointer(pin.type) ? getPinCode(pin) : "const float ") + "next" + way + " = " + (SMIE_IsPointer(pin.type) ? "" : state + ".level * ") + getOutputName(*wire) + ";\n";
+        copy += inside + getLocalName(start.name,"now" + way) + " = next" + way + ";\n";
+      }
+      c += copy + inside + "break;\n" + AIndent + "      }\n";
+    }
+    c += AIndent + "    }\n" + AIndent + "  }\n" + AIndent + "}\n";
+    std::string on;
+    for (int index : ANodes) if (MPaths[index].size() <= ADepth && (index != start_index)) writeSample(index,&on,ASkip,AIndent);
     changeSwitch(&on,"",AIndent);
   }
 
@@ -1753,7 +1950,7 @@ private: // containers that run faster
 
   // the signals inside the loop have the same names as the ones outside
 
-  void writeFastPart(int APart, std::string* AOn, std::string AIndent) {
+  void writeFastPart(int APart, size_t ADepth, std::string* AOn, const SMIE_Strings& ASkip, std::string AIndent) {
     const FastPart& part = MFastParts[APart];
     SMIE_Strings common;                    // the switches that all of it has
     int first_node = part.nodes[0];
@@ -1764,6 +1961,8 @@ private: // containers that run faster
     }
     SMIE_Strings others;
     for (const std::string& name : MGraph.nodes[first_node].switches) if (std::find(common.begin(),common.end(),name) == common.end()) others.push_back(name);
+    others.insert(others.end(),ASkip.begin(),ASkip.end());
+    common.insert(common.end(),ASkip.begin(),ASkip.end());
     changeSwitch(AOn,getSwitchCode(first_node,others),AIndent);
     if (!AOn->empty()) AIndent += "  ";
     std::string on;
@@ -1781,7 +1980,7 @@ private: // containers that run faster
     for (const std::string& name : part.in)  c += AIndent + "    const float " + name + " = fast_in_" + name + "[fast_step];\n";
     for (int node : part.nodes) writeNodeEarly(node,&on,common,AIndent + "    ");
     changeSwitch(&on,"",AIndent + "    ");
-    for (int node : part.nodes) writeSample(node,&on,common,AIndent + "    ");
+    writeGroups(part.nodes,ADepth,&on,common,AIndent + "    ");
     changeSwitch(&on,"",AIndent + "    ");
     for (const std::string& name : part.out) c += AIndent + "    fast_out_" + name + "[fast_step] = " + name + ";\n";
     c += AIndent + "  }\n";
@@ -1848,7 +2047,7 @@ private: // drawing
 
   int countViews() const {
     int result = 0;
-    for (const SMIE_Node& node : MGraph.nodes) if (getModule(node).hasView()) result++;
+    for (const SMIE_Node& node : MGraph.nodes) if (getModule(node).hasView() && !isCopy(node)) result++;
     return result;
   }
 
@@ -1926,6 +2125,7 @@ private:
     std::string table, calls, clicks;
     int number = 0;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       const SMIE_Module& module = getModule(node);
       if (!module.hasView()) continue;
       table += "  { " + SMIE_Quote(node.name) + ", " + SMIE_FloatToCode(module.width) + ", " + SMIE_FloatToCode(module.height) + " },\n";
@@ -1960,6 +2160,7 @@ private:
     if (isVoice(ANode)) c += "  const " + p + "_voice* voice = " + p + "_last_voice(self);\n";
     writeWindowParams(ANode,AModule.gfx);
     writeListNames(ANode,AModule.gfx,"  ");
+    writeCopyNames(ANode,AModule.gfx,"  ",true);
     writeWired(ANode,AModule.gfx,"  ");
     for (const char* name : { "x", "y", "over", "down" }) {
       if (scanCode(AModule.gfx.code,std::string("mouse_") + name)) c += std::string("  const ") + ((name[1] == 0) ? "float" : "int") + " mouse_" + name + " = gfx->mouse_" + name + ";\n";
@@ -1981,13 +2182,14 @@ private:
 
   //----------
 
-  // the params that gfx: and mouse: use, as they are now
+  // the params that gfx: and mouse: use, as they are now. the mouse turns the knob, also when something moves it
 
-  void writeWindowParams(const SMIE_Node& ANode, const SMIE_Section& ASection) {
+  void writeWindowParams(const SMIE_Node& ANode, const SMIE_Section& ASection, bool AIsMouse=false) {
     for (const SMIE_Pin& pin : getModule(ANode).inputs) {
       if ((pin.type != SMIE_PIN_PARAM) || !scanCode(ASection.code,pin.name)) continue;
       std::string name = ANode.name + "_" + pin.name;
-      if (!isShown(ANode,pin,isVoice(ANode))) { MSource += "  float " + pin.name + " = self->params." + name + ";\n"; continue; }
+      if (isMoved(ANode,pin) && !AIsMouse) { MSource += "  float " + pin.name + " = " + getMovedName(ANode,pin) + ";\n"; continue; }
+      if (isMoved(ANode,pin) || !isShown(ANode,pin,isVoice(ANode))) { MSource += "  float " + pin.name + " = self->params." + name + ";\n"; continue; }
       std::string from = (isVoice(ANode) ? "voice->shown_values." : "self->shown_values.") + name;
       MSource += "  float " + pin.name + " = isnan(" + from + ") ? " + SMIE_FloatToCode(SMIE_Graph::getValue(ANode,pin)) + " : " + from + ";\n";    // it may not have been played yet
     }
@@ -2004,11 +2206,11 @@ private:
     c += "static void " + p + "_mouse_" + ANode.name + "(const " + p + "* self, " + p + "_mouse* mouse, float gfx_w, float gfx_h) {\n";
     c += "  const float sr = self->sr" + (isFast(ANode) ? " * " + std::to_string(ANode.fast) + ".0f" : "") + ";\n";
     if (isVoice(ANode)) c += "  const " + p + "_voice* voice = " + p + "_last_voice(self);\n";
-    writeWindowParams(ANode,AModule.mouse);
+    writeWindowParams(ANode,AModule.mouse,true);
     writeWired(ANode,AModule.mouse,"  ");
     std::string before, after;
     for (const SMIE_Pin& pin : AModule.inputs) {
-      if ((pin.type != SMIE_PIN_PARAM) || !scanCode(code,pin.name) || isShown(ANode,pin,isVoice(ANode))) continue;    // a wire decides
+      if ((pin.type != SMIE_PIN_PARAM) || !scanCode(code,pin.name) || (isShown(ANode,pin,isVoice(ANode)) && !isMoved(ANode,pin))) continue;    // a wire decides
       int knob = -1;
       for (size_t i=0; i<MGraph.knobs.size(); i++) if ((MGraph.knobs[i].node == ANode.name) && (MGraph.knobs[i].pin == pin.name)) knob = (int)i;
       before += "  const float mouse_old_" + pin.name + " = " + pin.name + ";\n";
@@ -2016,6 +2218,7 @@ private:
     }
     int number = 0;
     for (const SMIE_Node& node : MGraph.nodes) {
+      if (isCopy(node)) continue;
       for (const SMIE_List& list : getModule(node).lists) {
         int index = number++;
         if ((node.name != ANode.name) || !scanCode(code,list.name)) continue;

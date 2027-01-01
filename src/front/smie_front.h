@@ -10,6 +10,7 @@
 */
 
 #include <math.h>
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <string>
@@ -457,6 +458,7 @@ private:
   double                      MTurnLength = 200.0;
   bool                        MTurnRight  = false;  // to the right is more. else up
   int                         MPushed     = -1;     // the button being held, or -1
+  SMIE_OrderDrag              MOrder      = {};     // the block being dragged, when the knob being turned has blocks
   int                         MPictureItem = -1;    // the picture with a mouse: that has the mouse, or -1
   SMIE_PictureMouse           MPicture    = {};
   bool                        MShift      = false;
@@ -617,6 +619,10 @@ public: // from the window. in pixels
     }
     bool slider = (item.face == "slider");
     MTurning = item.knob;
+    SMIE_OrderBlocks blocks;
+    int order[SMIE_MAX_ORDER];
+    MOrder.which = -1;
+    if (getBlocks(item,&blocks,order)) { MOrder.press(blocks,order,MFrontX,MFrontY); return true; }
     MTurnValue = value;
     MTurnRight = slider && (item.w >= item.h);
     MTurnLength = slider ? fmax(getTravel(item) * MZoom,20.0) : 200.0 * fmin(fmax(MZoom,0.75),2.0);
@@ -631,6 +637,16 @@ public: // from the window. in pixels
       return;
     }
     if (MTurning < 0) return;
+    if (MOrder.which >= 0) {
+      SMIE_OrderBlocks blocks;
+      int order[SMIE_MAX_ORDER];
+      for (const SMIE_FrontItem& item : MItems) {
+        if ((item.knob != MTurning) || !getBlocks(item,&blocks,order)) continue;
+        if (MOrder.move(blocks,order,MFrontX,MFrontY)) setOrder(MTurning,order,blocks.count);
+        return;
+      }
+      return;
+    }
     MTurnValue += (MTurnRight ? ADeltaX : -ADeltaY) / MTurnLength * (ASlowly ? 0.1 : 1.0);
     MTurnValue = fmin(fmax(MTurnValue,0.0),1.0);
     setKnob(MTurning,MTurnValue);
@@ -646,7 +662,7 @@ public: // from the window. in pixels
     MPictureItem = -1;
     int knob = (MPushed >= 0) ? MPushed : MTurning;
     if (MPushed >= 0) setKnob(MPushed,0.0);
-    MPushed = MTurning = -1;
+    MPushed = MTurning = MOrder.which = -1;
     if (knob >= 0) endKnob(knob);
   }
 
@@ -682,6 +698,16 @@ public: // from the window. in pixels
       return true;
     }
     int knob = MItems[index].knob;
+    SMIE_OrderBlocks blocks;
+    int order[SMIE_MAX_ORDER];
+    if (getBlocks(MItems[index],&blocks,order)) {                 // the one under the mouse is earlier or later
+      const int from = blocks.find(MFrontX,MFrontY), to = from + ((ASteps > 0.0) ? -1 : 1);
+      if ((to < 0) || (to >= blocks.count)) return true;
+      SMIE_MoveInOrder(order,from,to);
+      setOrder(knob,order,blocks.count);
+      endKnob(knob);
+      return true;
+    }
     if (hasList(MItems[index])) ASteps = -ASteps;                 // down is the next one, as in the list
     double step = (MItems[index].face == "switch") ? 1.0 : fmax(ASlowly ? 0.005 : 0.03,getKnobStep(knob));
     setKnob(knob,fmin(fmax(getKnob(knob) + ASteps * step,0.0),1.0));
@@ -697,6 +723,64 @@ public: // from the window. in pixels
 
   bool isListOpen() const { return MListOpen; }
   void closeList() { MListOpen = false; }
+
+//------------------------------
+private: // blocks that can come in any order. in units
+//------------------------------
+
+  // false if it is something else. AList gets which one is in each place
+
+  bool getBlocks(const SMIE_FrontItem& AItem, SMIE_OrderBlocks* ABlocks, int* AList) {
+    if ((AItem.kind != SMIE_FRONT_KNOB) || (AItem.face != "order") || (getKnobStep(AItem.knob) <= 0.0)) return false;
+    if (getKnobText(AItem.knob,getKnob(AItem.knob)).find(" > ") == std::string::npos) return false;
+    const int orders = countValues(AItem.knob);
+    SAT_Rect rect = getKnobRect(AItem);
+    ABlocks->x = rect.x;
+    ABlocks->y = rect.y;
+    ABlocks->w = rect.w;
+    ABlocks->h = rect.h;
+    ABlocks->gap = 12.0;
+    for (ABlocks->count = 1; (ABlocks->count < SMIE_MAX_ORDER) && (SMIE_CountOrders(ABlocks->count) < orders); ) ABlocks->count++;
+    SMIE_GetOrder((int)floor(getKnob(AItem.knob) / getKnobStep(AItem.knob) + 0.5),ABlocks->count,AList);
+    return SMIE_CountOrders(ABlocks->count) == orders;
+  }
+
+  void setOrder(int AKnob, const int* AList, int ACount) { setKnob(AKnob,fmin(SMIE_GetOrderNumber(AList,ACount) * getKnobStep(AKnob),1.0)); }
+
+  // the arrows are between them, and the one that is dragged is over the others
+
+  void drawBlocks(const SMIE_FrontItem& AItem, const SMIE_OrderBlocks& ABlocks, const int* AList) {
+    const std::string text = getKnobText(AItem.knob,getKnob(AItem.knob));
+    std::string names[SMIE_MAX_ORDER];
+    size_t begin = 0;
+    for (int i=0; (i<ABlocks.count) && (begin <= text.size()); i++) {
+      const size_t end = std::min(text.find(" > ",begin),text.size());
+      names[i] = text.substr(begin,end - begin);
+      begin = end + 3;
+    }
+    const bool is_mine = (MTurning == AItem.knob) && (MOrder.which >= 0);
+    const int over = (isBright(AItem) && !isTurning()) ? ABlocks.find(MFrontX,MFrontY) : -1;
+    const double thick = fmin(ABlocks.isWide() ? ABlocks.h : ABlocks.w,ABlocks.isWide() ? 26.0 : 1000.0);
+    for (int layer=0; layer<2; layer++) {
+      for (int i=0; i<ABlocks.count; i++) {
+        const bool is_held = is_mine && (AList[i] == MOrder.which);
+        double x, y, w, h;
+        ABlocks.getBlock(i,&x,&y,&w,&h);
+        if ((layer == 0) && (i + 1 < ABlocks.count)) {
+          const double cx = ABlocks.isWide() ? x + w + ABlocks.gap * 0.5 : x + w * 0.5, cy = ABlocks.isWide() ? y + h * 0.5 : y + h + ABlocks.gap * 0.5;
+          if (ABlocks.isWide()) drawArrowRight(cx,cy,3.0,MColors->colors[SMIE_THEME_DIM]);
+          else drawArrowDown(cx,cy,3.0,MColors->colors[SMIE_THEME_DIM]);
+        }
+        if (is_held != (layer == 1)) continue;
+        if (is_held) ABlocks.getBlock(MOrder.at,&x,&y,&w,&h);
+        if (ABlocks.isWide()) { y += (h - thick) * 0.5; h = thick; }
+        const bool is_bright = is_held || (i == over);
+        fillPart(x,y,w,h,is_held ? MColors->dial : MColors->colors[SMIE_THEME_BACK],4.0);
+        framePart(x,y,w,h,is_bright ? MColors->colors[SMIE_THEME_ACCENT] : MColors->line,4.0);
+        drawLabel(x + 3.0,y,w - 6.0,h,names[i],12.0,MColors->colors[is_bright ? SMIE_THEME_ACCENT : SMIE_THEME_BRIGHT],0);
+      }
+    }
+  }
 
 //------------------------------
 private: // presets and lists. in units
@@ -726,7 +810,7 @@ private: // presets and lists. in units
   // a knob with only some values can be a list with all of them
 
   bool hasList(const SMIE_FrontItem& AItem) {
-    return (AItem.kind == SMIE_FRONT_KNOB) && (AItem.face == "list") && (getKnobStep(AItem.knob) > 0.0);
+    return (AItem.kind == SMIE_FRONT_KNOB) && (AItem.face == "list") && (getKnobStep(AItem.knob) > 0.005);      // not thousands of them
   }
 
   // what the open list belongs to
@@ -737,7 +821,8 @@ private: // presets and lists. in units
     return nullptr;
   }
 
-  int countList() { return (MListKnob < 0) ? getNumPresets() : (int)floor(1.0 / getKnobStep(MListKnob) + 1.5); }
+  int countValues(int AKnob) { return (int)floor(1.0 / getKnobStep(AKnob) + 1.5); }
+  int countList() { return (MListKnob < 0) ? getNumPresets() : countValues(MListKnob); }
   int getChosen() { return (MListKnob < 0) ? getPreset() : (int)floor(getKnob(MListKnob) / getKnobStep(MListKnob) + 0.5); }
   std::string getListName(int ALine) { return (MListKnob < 0) ? getPresetName(ALine) : getKnobText(MListKnob,ALine * getKnobStep(MListKnob)); }
 
@@ -999,7 +1084,7 @@ protected: // drawing. in units
   // where the knob itself is, below the title and above the value
 
   static bool hasValue(const SMIE_FrontItem& AItem) {
-    return (AItem.h >= 70.0) && (AItem.face != "switch") && (AItem.face != "button") && !isText(AItem);
+    return (AItem.h >= 70.0) && (AItem.face != "switch") && (AItem.face != "button") && (AItem.face != "order") && !isText(AItem);
   }
 
   // the value is what there is to see
@@ -1094,6 +1179,9 @@ protected: // drawing. in units
     double cx = x + w * 0.5;
     double cy = y + h * 0.5;
     if ((w < 4.0) || (h < 4.0)) return;
+    SMIE_OrderBlocks blocks;
+    int order[SMIE_MAX_ORDER];
+    if (getBlocks(AItem,&blocks,order)) { drawBlocks(AItem,blocks,order); return; }
 
     bool has_picture = drawKnobPicture(AItem,value,x,y,w,h);
     if (is_number) {
@@ -1147,11 +1235,19 @@ protected: // drawing. in units
     if (!MSigns) return;
     SMIE_KnobSign sign = MSigns->get(AItem.knob);
     if (sign.isEmpty()) return;
-    bool is_dial = (AItem.face != "slider") && !isText(AItem) && (AItem.face != "switch") && (AItem.face != "button");
+    bool is_dial = (AItem.face != "slider") && !isText(AItem) && (AItem.face != "switch") && (AItem.face != "button") && (AItem.face != "order");
     SMIE_SignDrawing::draw(MFrontPainter,getFrontRect(AItem.x + 1.0,AItem.y + (is_dial ? ATitle + 1.0 : 1.0),AItem.w - 2.0,AItem.h),MZoom,sign);
   }
 
   //----------
+
+  void drawArrowRight(double AX, double AY, double ASize, SAT_Color AColor) {
+    MFrontPainter->setDrawColor(AColor);
+    MFrontPainter->setLineWidth(1.5 * MZoom);
+    for (double side : { -ASize, ASize }) {
+      MFrontPainter->drawLine(MLeft + (AX - ASize * 0.5) * MZoom,MTop + (AY + side) * MZoom,MLeft + (AX + ASize * 0.5) * MZoom,MTop + AY * MZoom);
+    }
+  }
 
   void drawArrowDown(double AX, double AY, double ASize, SAT_Color AColor) {
     MFrontPainter->setDrawColor(AColor);

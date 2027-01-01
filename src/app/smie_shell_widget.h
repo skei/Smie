@@ -828,7 +828,7 @@ public: // from the window. all of these are called from the gui thread
     MApp->over = {};
     Action action = MAction;
     MAction = NOTHING;
-    if (action == PANEL) MActivePanel->release(AXpos,AYpos,AButton);
+    if (action == PANEL) MActivePanel->release(AXpos,AYpos,AButton,AState);
     if (!MApp->drag.title.empty()) {
       if (over.panel) over.panel->dropAt(over.x,over.y);
       MApp->drag = {};
@@ -1011,7 +1011,7 @@ private:
 
   void cancelDrag() {
     if (MOutline) MOutline->hide();
-    if (MAction == PANEL) MActivePanel->release(-1,-1,MActiveButton);
+    if (MAction == PANEL) MActivePanel->release(-1,-1,MActiveButton,0);
     MApp->drag = {};
     MApp->drag_tab = "";
     MApp->over = {};

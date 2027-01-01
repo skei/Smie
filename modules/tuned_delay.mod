@@ -27,7 +27,7 @@ state:
     uint32_t seed;
     int started;
 init:
-    s.seed = 123456789u;
+    s.seed = 123456789u + copy_seed;
     s.speed = 1.0f - expf(-1.0f / (0.005f * sr));
 block:
     float f = fminf(freq,0.3f * sr);                         // from another module it can be anything

@@ -23,6 +23,7 @@ public:
     float x = AGraph->nodes[first].xpos;
     float y = AGraph->nodes[first].ypos;
     std::string parent = AGraph->nodes[first].parent;
+    const SMIE_Graph before = *AGraph;
     for (const std::string& name : ANames) {
       SMIE_Node& node = AGraph->nodes[AGraph->findNode(name)];
       if (node.xpos < x) x = node.xpos;
@@ -32,6 +33,15 @@ public:
     AGraph->nodes.back().parent = parent;
     std::vector<SMIE_Wire> wires;
     SMIE_Strings done;                          // the pins that have got their min and max
+    AGraph->fitThrus(ALibrary);
+    SMIE_Strings choices;                       // if this is in a container that chooses, or with any order: they are one thing now
+    int chooser = AGraph->findNode(parent);
+    if ((chooser >= 0) && AGraph->nodes[chooser].hasChoices()) {
+      for (const std::string& name : AGraph->nodes[chooser].choices) {
+        if (!has(ANames,name)) choices.push_back(name);
+        else if (!has(choices,AContainer)) choices.push_back(AContainer);
+      }
+    }
     for (const SMIE_Wire& wire : AGraph->wires) {
       bool from = has(ANames,wire.from_node) && (AGraph->getScope(wire) == parent);
       bool to   = has(ANames,wire.to_node) && (AGraph->getScope(wire) == parent);
@@ -53,11 +63,18 @@ public:
           pin = addPin(AGraph,AContainer,wire.from_pin,source,false);
           wires.push_back({ wire.from_node, wire.from_pin, AContainer, pin });
         }
-        wires.push_back({ AContainer, pin, wire.to_node, wire.to_pin });
+        bool is_used = false;                   // when several of the choices are put in one
+        for (const SMIE_Wire& w : wires) is_used |= (w.from_node == AContainer) && (w.to_node == wire.to_node) && (w.to_pin == wire.to_pin);
+        if (!is_used) wires.push_back({ AContainer, pin, wire.to_node, wire.to_pin });
       }
     }
     AGraph->wires = wires;
+    if (has(choices,AContainer)) {              // it has the number that the first of them had
+      for (std::string& name : AGraph->nodes[chooser].choices) if (has(ANames,name)) { name = AContainer; break; }
+      AGraph->setChoices(parent,choices);
+    }
     for (const std::string& name : ANames) AGraph->nodes[AGraph->findNode(name)].parent = AContainer;
+    AGraph->followChoices(before);
   }
 
   //----------
@@ -66,13 +83,34 @@ public:
 
   static std::string unpack(SMIE_Graph* AGraph, const SMIE_Library& ALibrary, const std::string& AContainer) {
     const SMIE_Node container = AGraph->nodes[AGraph->findNode(AContainer)];
+    if (container.is_choice) return AContainer + " chooses between what is inside. turn that off first";
+    if (container.is_order) return AContainer + " can have what is inside in any order. turn that off first";
+    if (container.copies > 1) return AContainer + " has " + std::to_string(container.copies) + " copies of what is inside. choose one of them first, under 'Copies'";
+    int chooser = AGraph->findChooser(AContainer);
+    if (chooser >= 0) {                         // something inside takes its place, if it is only one
+      SMIE_Strings sources;
+      for (const SMIE_Wire& wire : AGraph->wires) {
+        if ((wire.to_node != AContainer) || (AGraph->getScope(wire) != AContainer)) continue;
+        const SMIE_Wire* source = AGraph->findSource(wire);
+        if (source && (source->from_node == AContainer) && AGraph->isThru(wire.from_node)) {        // only loose pins inside: then it is what comes in
+          source = AGraph->findInputWire(AContainer,source->from_pin);
+          if (source) source = AGraph->findSource(*source);
+        }
+        if (source && !has(sources,source->from_node)) sources.push_back(source->from_node);
+      }
+      if ((sources.size() != 1) || (sources[0] == AContainer) || (sources[0] == container.parent) || (AGraph->findChooser(sources[0]) >= 0)) return AContainer + " is one of those that " + container.parent + (AGraph->nodes[chooser].is_order ? " can move" : " chooses between") + ", and must be one thing";
+      int count = 0;
+      for (const SMIE_Node& node : AGraph->nodes) if ((node.parent == AContainer) && !node.isThru()) count++;
+      if (AGraph->nodes[chooser].is_order && (count > 1)) return AContainer + " has several things inside, and is moved as one of those in " + container.parent + ". take it out of there first";
+      for (std::string& name : AGraph->nodes[chooser].choices) if (name == AContainer) name = sources[0];
+    }
     for (const SMIE_Knob& knob : AGraph->knobs) {
       if ((knob.node == AContainer) && (!hasOneParam(*AGraph,ALibrary,AContainer,knob.pin))) {
         return "the knob '" + knob.title + "' controls " + AContainer + ", and not one module inside. remove the knob first";
       }
     }
-    for (const SMIE_Pin& pin : container.box.inputs) bypassPin(AGraph,AContainer,pin.name);
-    for (const SMIE_Pin& pin : container.box.outputs) bypassPin(AGraph,AContainer,pin.name);
+    for (const SMIE_Pin& pin : container.box.inputs) bypassPin(AGraph,ALibrary,AContainer,pin.name);
+    for (const SMIE_Pin& pin : container.box.outputs) bypassPin(AGraph,ALibrary,AContainer,pin.name);
     float x = 1e9f, y = 1e9f;
     for (const SMIE_Node& node : AGraph->nodes) {
       if (node.parent != AContainer) continue;
@@ -86,6 +124,7 @@ public:
       node.parent = container.parent;
     }
     AGraph->removeNode(AContainer);
+    AGraph->updateChoices();                    // it can be one with another name now
     return "";
   }
 
@@ -102,16 +141,29 @@ public:
     int index = SMIE_Module::findPin(pins,APin);
     if (index < 0) return "";
     SMIE_Pin pin = pins[index];
+    if (AIsInput && AGraph->nodes[node].isThru()) {       // as the first param it goes to
+      for (const SMIE_Wire& wire : AGraph->findTargets(ANode,"out")) {
+        const SMIE_Pin* target = findInput(*AGraph,ALibrary,wire.to_node,wire.to_pin);
+        if (!target || (target->type != pin.type)) continue;
+        pin = *target;
+        pin.value = SMIE_Graph::getValue(AGraph->nodes[AGraph->findNode(wire.to_node)],pin);
+        break;
+      }
+    }
     pin.same_as = pin.or_same_as = "";
     if (pin.face == "gfx") pin.face = "knob";       // the picture is still inside
     if (AIsInput) {
-      pin.value = SMIE_Graph::getValue(AGraph->nodes[node],pin);
+      if (!AGraph->nodes[node].isThru()) pin.value = SMIE_Graph::getValue(AGraph->nodes[node],pin);
       if ((pin.type == SMIE_PIN_PARAM) && (pin.value < pin.min_value)) pin.value = pin.min_value;
       if ((pin.type == SMIE_PIN_PARAM) && (pin.value > pin.max_value)) pin.value = pin.max_value;
     }
-    std::string name = addPin(AGraph,AContainer,APin,pin,AIsInput);
+    std::string name = addPin(AGraph,AContainer,AGraph->isThru(ANode) ? pin.name : APin,pin,AIsInput);
     if (AIsInput) AGraph->wires.push_back({ AContainer, name, ANode, APin });
-    else AGraph->wires.push_back({ ANode, APin, AContainer, name });
+    else {
+      AGraph->wires.push_back({ ANode, APin, AContainer, name });
+      const SMIE_Wire* source = AGraph->findSource(AGraph->wires.back());
+      if (source && AGraph->isChosenPin(AContainer,name)) AGraph->addChoice(source->from_node);      // if the container chooses
+    }
     if (!AIsInput) return name;
     for (SMIE_Knob& knob : AGraph->knobs) {
       if ((knob.node != ANode) || (knob.pin != APin)) continue;
@@ -129,7 +181,7 @@ public:
     bool keep_knob = hasOneParam(*AGraph,ALibrary,AContainer,APin);
     for (size_t i=AGraph->knobs.size(); !keep_knob && (i-- > 0); ) if ((AGraph->knobs[i].node == AContainer) && (AGraph->knobs[i].pin == APin)) AGraph->knobs.erase(AGraph->knobs.begin() + i);
     for (size_t i=AGraph->wires.size(); i-- > 0; ) if ((AGraph->wires[i].to_node == AContainer) && (AGraph->wires[i].to_pin == APin)) AGraph->wires.erase(AGraph->wires.begin() + i);
-    bypassPin(AGraph,AContainer,APin);
+    bypassPin(AGraph,ALibrary,AContainer,APin);
     SMIE_Node* node = &AGraph->nodes[AGraph->findNode(AContainer)];
     for (SMIE_Pins* pins : { &node->box.inputs, &node->box.outputs }) {
       int index = SMIE_Module::findPin(*pins,APin);
@@ -145,6 +197,9 @@ public:
   static std::string renamePin(SMIE_Graph* AGraph, const std::string& AContainer, const std::string& AOld, const std::string& ANew) {
     SMIE_Node* node = &AGraph->nodes[AGraph->findNode(AContainer)];
     if (AOld == ANew) return "";
+    if (node->is_choice && (AOld == "choice")) return "the pin has to be called choice, because it is how one of them is chosen";
+    if (node->is_order && (AOld == "order")) return "the pin has to be called order, because it says which one comes first";
+    if ((node->copies > 1) && (AOld == "copies")) return "the pin has to be called copies, because it says how many there are";
     if (!SMIE_IsName(ANew)) return "'" + ANew + "' can't be used as a name";
     if ((SMIE_Module::findPin(node->box.inputs,ANew) >= 0) || (SMIE_Module::findPin(node->box.outputs,ANew) >= 0)) return "there is already a pin called '" + ANew + "'";
     for (SMIE_Pins* pins : { &node->box.inputs, &node->box.outputs }) for (SMIE_Pin& pin : *pins) if (pin.name == AOld) pin.name = ANew;
@@ -160,16 +215,23 @@ public:
 private:
 
   // what is on the two sides of a pin is connected directly. the pin is still there, without wires.
-  // if there is nothing on the outside, what is inside gets the value
+  // if there is nothing on the outside, or it only moves the param, what is inside gets the value
 
-  static void bypassPin(SMIE_Graph* AGraph, const std::string& AContainer, const std::string& APin) {
+  static void bypassPin(SMIE_Graph* AGraph, const SMIE_Library& ALibrary, const std::string& AContainer, const std::string& APin) {
     SMIE_Node* node = &AGraph->nodes[AGraph->findNode(AContainer)];
     int input = SMIE_Module::findPin(node->box.inputs,APin);
     const SMIE_Wire* found = AGraph->findInputWire(AContainer,APin);
     bool has_source = (found != nullptr);
     SMIE_Wire source = has_source ? *found : SMIE_Wire();
-    bool has_value = (input >= 0) && !has_source && (node->box.inputs[input].type == SMIE_PIN_PARAM);
+    bool has_value = (input >= 0) && (!has_source || AGraph->isMover(ALibrary,source)) && (node->box.inputs[input].type == SMIE_PIN_PARAM);
     float value = has_value ? SMIE_Graph::getValue(*node,node->box.inputs[input]) : 0.0f;
+    while (has_value) {                         // a loose pin can't keep the value, what it goes to gets it
+      std::string dot;
+      for (const SMIE_Wire& wire : AGraph->wires) if ((wire.from_node == AContainer) && (wire.from_pin == APin) && AGraph->isThru(wire.to_node)) dot = wire.to_node;
+      if (dot.empty()) break;
+      AGraph->removeThru(dot);
+      node = &AGraph->nodes[AGraph->findNode(AContainer)];
+    }
     std::vector<SMIE_Wire> wires;
     std::string knob_node, knob_pin;
     for (const SMIE_Wire& wire : AGraph->wires) {
@@ -236,6 +298,10 @@ private:
   // min, max and so on from the param it is connected to. false if one of them isn't a param
 
   static bool copyRange(SMIE_Graph* AGraph, const SMIE_Library& ALibrary, const std::string& AContainer, const std::string& APin, const std::string& ANode, const std::string& AFrom) {
+    if (AGraph->isThru(ANode)) {                // it is one of those it goes to, that knows
+      for (const SMIE_Wire& wire : AGraph->findTargets(ANode,"out")) if (copyRange(AGraph,ALibrary,AContainer,APin,wire.to_node,wire.to_pin)) return true;
+      return false;
+    }
     const SMIE_Pin* from = findInput(*AGraph,ALibrary,ANode,AFrom);
     SMIE_Module* box = &AGraph->nodes[AGraph->findNode(AContainer)].box;
     int index = SMIE_Module::findPin(box->inputs,APin);
@@ -252,8 +318,7 @@ private:
   static bool hasOneParam(const SMIE_Graph& AGraph, const SMIE_Library& ALibrary, const std::string& AContainer, const std::string& APin) {
     int count = 0;
     bool is_param = false;
-    for (const SMIE_Wire& wire : AGraph.wires) {
-      if ((wire.from_node != AContainer) || (wire.from_pin != APin)) continue;
+    for (const SMIE_Wire& wire : AGraph.findTargets(AContainer,APin)) {
       const SMIE_Pin* pin = findInput(AGraph,ALibrary,wire.to_node,wire.to_pin);
       is_param = pin && (pin->type == SMIE_PIN_PARAM);
       count++;

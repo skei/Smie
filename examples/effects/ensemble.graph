@@ -1,0 +1,68 @@
+smie-graph 26
+
+# one delay that is moved slowly by an lfo, eight times. each begins at another place, so one instrument sounds like many
+
+plugin name        "Smie Ensemble"
+plugin id          "audio.skei.smie.ensemble"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        effect
+
+node in audio_in 120 -120
+
+node players container 120 20
+pin players in signal in
+pin players in param copies = 8 min 1 max 8 show whole
+pin players in param rate = 0.4 min 0.01 max 5 unit Hz scale log
+pin players in param depth = 0.006 min 0 max 0.03 unit s
+pin players in param width = 1 min 0 max 1
+pin players out signal left
+pin players out signal right
+copies players 8
+show players
+
+node wave lfo 200 0 players
+node far multiply 200 140 players
+node time add 200 260 players
+set time.b 0.031
+node late delay 0 380 players
+node place copy_pan 0 500 players
+
+wire players.rate wave.rate
+wire wave.out far.a
+wire players.depth far.b
+wire far.out time.a
+wire time.out late.time
+wire players.in late.in
+wire late.out place.in
+wire players.width place.width
+wire place.left players.left
+wire place.right players.right
+
+node mix knob 120 240
+set mix.value 0.6
+node mix_left blend -100 340
+node mix_right blend 420 340
+node out audio_out 120 480
+
+node both blend 120 -60
+set both.blend 0.5
+
+wire in.left both.a
+wire in.right both.b
+wire both.out players.in
+wire in.left mix_left.a
+wire in.right mix_right.a
+wire players.left mix_left.b
+wire players.right mix_right.b
+wire mix.out mix_left.blend
+wire mix.out mix_right.blend
+wire mix_left.out out.left
+wire mix_right.out out.right
+
+knob players.copies "Players"
+knob players.rate "Rate"
+knob players.depth "Depth"
+knob players.width "Width"
+knob mix.value "Mix"

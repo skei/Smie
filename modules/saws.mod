@@ -22,7 +22,7 @@ state:
     float to_left[7];
     float to_right[7];
 init:
-    memcpy(s.phase,saws_start,sizeof(s.phase));
+    for (int i=0; i<7; i++) s.phase[i] = (saws_start[i] + copy_start < 1.0f) ? saws_start[i] + copy_start : saws_start[i] + copy_start - 1.0f;
 block:
     for (int i=0; i<7; i++) {
       float side = saws_place[(i == 0) ? 0 : 7 - i] * width;      // so the highest isn't always to the right

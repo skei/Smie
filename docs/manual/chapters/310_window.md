@@ -9,8 +9,8 @@
 
 | panel | what it is for |
 |---|---|
-| **Modules**, to the left | everything you can put in the graph, in groups. Type in the field at the top to search. A click puts one in, or drag it to where you want it |
-| **Files**, a tab beside it | your own graphs, and the examples, in folders. A click on a folder opens or closes it, and a click on a graph opens that. The right button has more, like *Move to* |
+| **Modules**, to the left | everything you can put in the graph, in groups. Type in the field at the top to search. A click puts one in, or drag it to where you want it. Under the list is the one you pointed at last: how it looks, its pins, and what it is for. Drag the line above it to make it higher, and the small arrow hides all but the text. Click on the picture to open this book at that module |
+| **Files**, a tab beside it | your own graphs, and the examples, in folders. A click on a folder opens or closes it, and a click on a graph opens that. Under the list is the front of the one you pointed at last. The right button has more, like *Move to* |
 | **Graph**, in the middle | modules and wires |
 | **Editor**, a tab beside it | the C code of modules, and other texts |
 | **C code**, the next one | what the whole graph becomes. Only for looking at, and quite interesting |

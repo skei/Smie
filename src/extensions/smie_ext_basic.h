@@ -4,6 +4,7 @@
 
 // the small extensions: files, edit, export and log
 
+#include "app/smie_front_preview.h"
 #include "app/smie_panel.h"
 #include "extensions/smie_ext_browser.h"
 
@@ -12,11 +13,54 @@
 class SMIE_FilesPanel
 : public SMIE_BrowserPanel {
 
+private:
+
+  SMIE_Previews         MPreviews;
+  SMIE_FrontPreview     MFront;
+  const SMIE_Preview*   MShownNow   = nullptr;  // from getPictureHeight to drawPicture
+
 public:
 
   SMIE_FilesPanel(SMIE_App* AApp)
-  : SMIE_BrowserPanel(AApp) {
+  : SMIE_BrowserPanel(AApp)
+  , MFront(AApp) {
   }
+
+  bool isMoving() override { return MPreviews.isNew() || SMIE_BrowserPanel::isMoving(); }
+
+  void timer() override {
+    SMIE_BrowserPanel::timer();
+    MFront.timer();
+  }
+
+//------------------------------
+private: // under the list: the front
+//------------------------------
+
+  bool hasPictures() override { return true; }
+  const char* getPictureAdvice() override { return "point at a graph"; }
+  const char* getPictureTitle() override { return "the front"; }
+
+  double getPictureHeight(const SMIE_BrowserItem& AItem, double AWidth, double AHeight) override {
+    MShownNow = MPreviews.getGraph(MDocument,AItem.graph);
+    if (!MShownNow || MShownNow->front.items.empty()) { MShownNow = nullptr; return 0.0; }
+    const SMIE_Front& front = MShownNow->front;
+    double zoom = fmin(AWidth / front.width,MApp->scale);
+    return fmin(front.height * zoom,fmax(AHeight - S(6),S(60))) + S(6);
+  }
+
+  void drawPicture(const SMIE_BrowserItem& AItem, SAT_Rect ARect) override {
+    if (MShownNow) MFront.draw(MPainter,SAT_Rect(ARect.x,ARect.y + S(3),ARect.w,ARect.h - S(6)),*MShownNow);
+  }
+
+  std::function<void()> getPictureClick(const SMIE_BrowserItem& AItem, std::string* AHint) override {
+    *AHint = "Click to open " + AItem.title;
+    return AItem.use;
+  }
+
+//------------------------------
+public:
+//------------------------------
 
   std::set<std::string>* getClosed() override { return &MApp->closed_folders; }
 
@@ -26,6 +70,7 @@ public:
     for (const std::string& path : graphs) {
       SMIE_BrowserItem item;
       item.title = path.substr(path.rfind('/') + 1);
+      item.graph = path;
       item.group = path.substr(0,path.rfind('/'));                // like examples/effects
       item.text  = MDocument->getGraphInfo(path).about;
       item.is_open = (open >= 0) && (graphs[open] == path);

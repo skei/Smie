@@ -55,7 +55,7 @@ state:
     uint32_t seed;
     int was_open, last_kind;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
     s.last_kind = -1;
 block:
     int now = (int)fminf(fmaxf(kind + 0.5f,0.0f),17.0f);

@@ -15,7 +15,7 @@ state:
     float speed;
     int started;
 init:
-    s.seed = 987654321u;
+    s.seed = 987654321u + copy_seed;
     s.phase = 1.0f;
     s.speed = 1.0f - expf(-1.0f / (0.005f * sr));
 block:

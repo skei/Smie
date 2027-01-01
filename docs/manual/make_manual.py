@@ -297,6 +297,13 @@ def smaller(path):
         pdf.save(path + ".new", object_stream_mode=pikepdf.ObjectStreamMode.generate, compress_streams=True)
     os.replace(path + ".new", path)
 
+def write_pages(doc, path):
+    """where each module is, so smie can open the book there"""
+    with open(path, "w", encoding="utf-8") as f:
+        for number, page in enumerate(doc.pages, 1):
+            for name in page.anchors:
+                if name.startswith("module-"): f.write("%s %i\n" % (name[7:], number))
+
 def main():
     os.makedirs(BUILD, exist_ok=True)
     book = Book()
@@ -329,6 +336,7 @@ def main():
     doc = weasyprint.HTML(filename=path).render()
     doc.write_pdf(out)
     smaller(out)
+    write_pages(doc, os.path.splitext(out)[0] + ".pages")
     print("%s: %i pages, %.1f MB, %.0f seconds" % (os.path.relpath(out, HOME), len(doc.pages), os.path.getsize(out) / 1e6, time.time() - t))
 
 if __name__ == "__main__": main()

@@ -36,7 +36,7 @@ state:
     uint32_t seed;
     int started;
 init:
-    s.seed = 99u;
+    s.seed = 99u + copy_seed;
 sample:
     const int length = files.sound.length;
     const float to = widget_limit(place + move);

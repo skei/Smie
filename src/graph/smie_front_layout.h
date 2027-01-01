@@ -206,7 +206,7 @@ public:
   }
 
   static const SMIE_Strings& getFaces() {
-    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "list" };
+    static const SMIE_Strings faces = { "knob", "slider", "number", "switch", "button", "list", "order" };
     return faces;
   }
 
@@ -238,6 +238,7 @@ public:
     if (AFace == "slider") { *AWidth = 140.0f; *AHeight = 50.0f; }
     if (AFace == "number") { *AWidth = 80.0f; *AHeight = 50.0f; }
     if (AFace == "list") { *AWidth = 110.0f; *AHeight = 50.0f; }
+    if (AFace == "order") { *AWidth = 280.0f; *AHeight = 50.0f; }
     if ((AFace == "switch") || (AFace == "button")) *AHeight = 50.0f;
   }
 
@@ -427,7 +428,7 @@ private:
     float y = 0.0f;
     *AUsed = 0.0f;
     const int rows = countRows(*ABlock,AWidth,AUsed);
-    while ((rows > 1) && (countRows(*ABlock,AWidth - 10.0f) == rows)) AWidth -= 10.0f;
+    while ((rows > 1) && (rows < (int)ABlock->cells.size()) && (countRows(*ABlock,AWidth - 10.0f) == rows)) AWidth -= 10.0f;
     for (size_t i=0; i<ABlock->cells.size(); ) {
       float width = 0.0f;
       float height = 0.0f;

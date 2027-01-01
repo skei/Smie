@@ -1,0 +1,95 @@
+smie-graph 26
+
+# one saw with its own filter and envelope, up to sixteen times. turn swarm from one to all of them
+
+plugin name        "Smie Swarm"
+plugin id          "audio.skei.smie.swarm"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "Example made with Smie"
+plugin type        generator
+plugin voices      8
+plugin mode        poly
+
+node keys notes 120 -120
+
+node swarm container 120 20
+pin swarm in param freq = 110 min 20 max 10000 unit Hz scale log
+pin swarm in signal gate
+pin swarm in param copies = 16 min 1 max 16 show whole
+pin swarm in param cents = 18 min 0 max 100
+pin swarm in param width = 0.9 min 0 max 1
+pin swarm in param cutoff = 900 min 20 max 18000 unit Hz scale log
+pin swarm in param differ = 2500 min 0 max 8000 unit Hz
+pin swarm out signal left
+pin swarm out signal right
+copies swarm 16
+show swarm
+set swarm.copies 9
+
+node which copy 220 0 swarm
+node tune copy_tune 0 0 swarm
+node saw1 saw 0 160 swarm
+node attack scale 400 120 swarm
+set attack.to_low 0.01
+set attack.to_high 0.5
+node shape envelope 400 320 swarm
+set shape.decay 1.2
+set shape.sustain 0.45
+set shape.release 0.6
+node sweep multiply 220 320 swarm
+node bright multiply 220 460 swarm
+node filter1 ladder 0 560 swarm
+set filter1.resonance 0.25
+node vca multiply 0 760 swarm
+node place copy_pan 0 880 swarm
+
+wire swarm.freq tune.freq
+wire swarm.cents tune.cents
+wire tune.out saw1.freq
+wire which.chance attack.in
+wire attack.out shape.attack
+wire swarm.gate shape.gate
+wire which.chance sweep.a
+wire swarm.differ sweep.b
+wire sweep.out bright.a
+wire shape.out bright.b
+wire saw1.out filter1.in
+wire swarm.cutoff filter1.cutoff
+wire bright.out filter1.mod
+wire filter1.out vca.a
+wire shape.out vca.b
+wire vca.out place.in
+wire swarm.width place.width
+wire place.left swarm.left
+wire place.right swarm.right
+
+node all voices 120 260
+node space reverb 120 360
+set space.mix 0.25
+node level_left gain 60 560
+set level_left.gain 0.3
+node level_right gain 260 560
+set level_right.gain 0.3
+node out audio_out 120 720
+
+wire keys.freq swarm.freq
+wire keys.gate swarm.gate
+wire swarm.left all.left
+wire swarm.right all.right
+wire all.left_out space.left
+wire all.right_out space.right
+wire space.left_out level_left.in
+wire space.right_out level_right.in
+wire level_left.out out.left
+wire level_right.out out.right
+
+knob swarm.copies "Swarm"
+knob swarm.cents "Detune"
+knob swarm.width "Width"
+knob swarm.cutoff "Cutoff"
+knob swarm.differ "Differ"
+knob space.mix "Space"
+preset "Alone" swarm.copies 1
+preset "Three" swarm.copies 3 swarm.cents 9
+preset "All of them" swarm.copies 16 swarm.cents 30 swarm.width 1

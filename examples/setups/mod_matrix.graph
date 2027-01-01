@@ -1,0 +1,39 @@
+smie-graph 17
+
+# what moves what, and how much
+
+plugin name        "Setup mod matrix"
+plugin id          "audio.skei.smie.setup.mod_matrix"
+plugin vendor      "skei.audio"
+plugin version     "1.0.0"
+plugin description "From the manual: mod matrix"
+plugin type        effect
+
+node lfo lfo 230 80
+show lfo knobs
+set lfo.rate 0.5
+node mod_matrix mod_matrix 100 240
+show mod_matrix
+values mod_matrix amount 0.1 0.6 0 0 0 0 0 0 0.3
+node audio_in audio_in 0 0
+node follower follower 10 80
+show follower knobs
+set follower.amount 2
+node ladder ladder 40 620
+show ladder knobs
+set ladder.cutoff 400
+node pan pan 80 770
+node audio_out audio_out 80 870
+
+wire lfo.out mod_matrix.in1
+wire audio_in.left follower.in
+wire follower.out mod_matrix.in2
+wire mod_matrix.out1 ladder.cutoff
+wire mod_matrix.out2 pan.place
+wire audio_in.left ladder.in
+wire ladder.out pan.in
+wire pan.left audio_out.left
+wire pan.right audio_out.right
+
+knob mod_matrix.much "Much"
+knob mod_matrix.fade "Fade"

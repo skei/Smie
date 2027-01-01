@@ -39,7 +39,7 @@ state:
     float freq;
     float velocity;
 init:
-    s.seed = 987654321u;
+    s.seed = 987654321u + copy_seed;
     s.freq = 440.0f;
 block:
     int i;

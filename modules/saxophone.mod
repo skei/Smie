@@ -23,7 +23,7 @@ state:
     float slope, hard;
     uint32_t seed;
 init:
-    s.seed = 1u;
+    s.seed = 1u + copy_seed;
 block:
     s.slope = 0.2f + 0.3f * stiff;
     s.hard = powf(0.29f / s.slope,0.8f);                    // a stiff reed needs less to begin

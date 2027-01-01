@@ -6,6 +6,8 @@
 #include <chrono>
 #include "app/smie_document.h"
 #include "app/smie_loader.h"
+#include "app/smie_manual.h"
+#include "app/smie_preview.h"
 
 static int failed = 0;
 static int passed = 0;
@@ -20,6 +22,137 @@ static void check(bool AOk, const char* AText) {
 
 static bool contains(const std::string& AText, const std::string& APart) {
   return AText.find(APart) != std::string::npos;
+}
+
+// draws on nothing, and remembers what was drawn
+
+static SMIE_Canvas getRecorder(std::vector<float>* ALines) {
+  SMIE_Canvas c = {};
+  c.user = ALines;
+  auto add = [](void* AUser, std::initializer_list<float> ANumbers) { ((std::vector<float>*)AUser)->insert(((std::vector<float>*)AUser)->end(),ANumbers); };
+  static auto keep = add;
+  c.color = [](void*, float, float, float, float) {};
+  c.theme = [](void*, int, float) {};
+  c.width = [](void*, float) {};
+  c.begin = c.stroke = c.fill = c.close = c.hole = c.push = c.pop = [](void*) {};
+  c.move = c.to = [](void* u, float x, float y) { keep(u,{ x, y }); };
+  c.text = [](void* u, float x, float y, float, int, const char*) { keep(u,{ x, y }); };
+  c.curve = [](void* u, float, float, float, float, float x, float y) { keep(u,{ x, y }); };
+  c.ends = c.blend = [](void*, int) {};
+  c.shift = c.scale = [](void*, float, float) {};
+  c.turn = c.alpha = [](void*, float) {};
+  c.clip = [](void*, float, float, float, float) {};
+  c.gradient = [](void*, int, const float*) {};
+  c.text_width = [](void*, float ASize, const char* AText) { return ASize * 0.5f * strlen(AText); };
+  c.picture = [](void* u, int, const float*, const float*, int) { keep(u,{ 1 }); };
+  c.picture_size = [](void*, int, float* w, float* h) { *w = *h = 64.0f; };
+  c.pixels = [](void* u, const unsigned int* APixels, int AAcross, int ADown, const float*, int) { for (int i=0; i<AAcross*ADown; i++) keep(u,{ (float)APixels[i] }); };
+  c.time = 1.0f;
+  c.mouse_x = c.mouse_y = -1.0f;
+  return c;
+}
+
+// the modules under the list. a picture is ready when it has been asked for a few times
+
+static const SMIE_Preview* waitForPreview(SMIE_Previews* APreviews, SMIE_Document* ADocument, const std::string& AName) {
+  const SMIE_Preview* preview = APreviews->get(ADocument,AName,false,true);
+  for (int i=0; preview && !preview->is_tried && (i < 2000); i++) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    preview = APreviews->get(ADocument,AName,false,true);
+  }
+  return preview;
+}
+
+static void testPreviews(const std::string& AHome, const std::string& AToolkit) {
+  SMIE_Document doc(AHome,AToolkit);
+  SMIE_Previews previews;
+  std::string before = doc.getState();
+  CHECK(!previews.get(&doc,"not_there",false,true) && !previews.get(&doc,"not_there",true,true));
+  const SMIE_Preview* gain = previews.get(&doc,"gain",false,true);
+  CHECK(gain && (gain->node.module == "gain") && !gain->program && !previews.isNew());        // nothing to compile
+  std::filesystem::create_directories(AHome + "/containers");
+  SMIE_WriteFile(AHome + "/containers/preview_box.graph","smie-graph 2\nnode box container 0 0\npin box in param freq = 110 min 20 max 10000\npin box out signal out\nnode saw1 saw 0 80 box\nwire box.freq saw1.freq\nwire saw1.out box.out\n");
+  const SMIE_Preview* box = previews.get(&doc,"preview_box",true,true);
+  CHECK(box && box->node.isContainer() && (box->node.box.inputs.size() == 1) && !box->program);
+  std::filesystem::remove(AHome + "/containers/preview_box.graph");
+  const SMIE_Preview* lorenz = waitForPreview(&previews,&doc,"lorenz");
+  CHECK(lorenz && lorenz->program && (doc.graph.findNode(lorenz->node.name) < 0));
+  std::vector<float> first, second;
+  SMIE_Canvas one = getRecorder(&first), two = getRecorder(&second);
+  CHECK(lorenz->program->draw(lorenz->draws,&one,170,130) && lorenz->program->draw(lorenz->draws,&two,170,130));
+  CHECK((first.size() > 1000) && (first == second));          // it stands still
+  float least = 1e9f, most = -1e9f;
+  for (size_t i=0; i<first.size(); i+=2) { least = fminf(least,first[i]); most = fmaxf(most,first[i]); }
+  CHECK(most - least > 50.0f);                                // and it has been playing
+
+  // one without a small graph in the manual, and one that can't be compiled
+
+  SMIE_WriteFile(AHome + "/modules/preview_ok.mod","module preview_ok\nout signal out\nsize 50 50\nsample:\n  out = 0.0f;\ngfx:\n  gfx_line(0,0,50,50);\n");
+  SMIE_WriteFile(AHome + "/modules/preview_bad.mod","module preview_bad\nout signal out\nsize 50 50\nsample:\n  out = oh_no;\ngfx:\n  gfx_line(0,0,50,50);\n");
+  CHECK(doc.loadModules());
+  const SMIE_Preview* ok = waitForPreview(&previews,&doc,"preview_ok");
+  CHECK(ok && ok->program);
+  const SMIE_Preview* bad = waitForPreview(&previews,&doc,"preview_bad");
+  CHECK(bad && bad->is_tried && !bad->program && !doc.is_error);
+  previews.get(&doc,"scope",false,true);                      // and it can be closed while it works
+  CHECK(doc.getState() == before);
+  std::filesystem::remove(AHome + "/modules/preview_ok.mod");
+  std::filesystem::remove(AHome + "/modules/preview_bad.mod");
+}
+
+// the front of a graph that isn't open, under the list of files
+
+static void testFrontPreviews(const std::string& AHome, const std::string& AToolkit) {
+  SMIE_Document doc(AHome,AToolkit);
+  SMIE_Previews previews;
+  std::string before = doc.getState();
+  CHECK(!previews.getGraph(&doc,"examples/other/not_there"));
+  const std::string name = "examples/effects/equalizer";
+  const SMIE_Preview* front = previews.getGraph(&doc,name);
+  CHECK(front && (front->front.width > 0.0f) && !front->graph.knobs.empty());                 // at once, and then it is compiled
+  for (int i=0; front && !front->is_tried && (i < 2000); i++) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    front = previews.getGraph(&doc,name);
+  }
+  CHECK(front && front->program && !front->graph.knobs.empty());
+  std::vector<float> drawn;
+  SMIE_Canvas canvas = getRecorder(&drawn);
+  for (const SMIE_FrontItem& item : front->front.items) if (item.kind == SMIE_FRONT_VIEW) CHECK(front->program->draw(item.text,&canvas,item.w,item.h));
+  CHECK(drawn.size() > 100);
+
+  // a graph that has been changed is read again, and one that can't be read isn't shown
+
+  std::filesystem::create_directories(AHome + "/graphs");
+  const std::string file = AHome + "/graphs/preview_front.graph", start = "smie-graph 2\nnode saw1 saw 0 0\nnode out audio_out 0 100\nwire saw1.out out.left\n";
+  SMIE_WriteFile(file,start);
+  const SMIE_Preview* mine = previews.getGraph(&doc,"graphs/preview_front");
+  CHECK(mine && mine->graph.knobs.empty());
+  SMIE_WriteFile(file,start + "knob saw1.freq \"Pitch\"\n");
+  std::filesystem::last_write_time(file,std::filesystem::last_write_time(file) + std::chrono::seconds(2));
+  mine = previews.getGraph(&doc,"graphs/preview_front");
+  CHECK(mine && (mine->graph.knobs.size() == 1) && !previews.isNew());
+  SMIE_WriteFile(file,"smie-graph 9999\n");
+  std::filesystem::last_write_time(file,std::filesystem::last_write_time(file) + std::chrono::seconds(4));
+  CHECK(!previews.getGraph(&doc,"graphs/preview_front"));
+  std::filesystem::remove(file);
+  CHECK((doc.getState() == before) && !doc.is_error);
+}
+
+// where the modules are in the manual
+
+static void testManual(const std::string& AHome) {
+  SMIE_Manual manual;
+  manual.read(AHome + "/no_manual");
+  CHECK(manual.isEmpty() && (manual.getPage("saw") == 0));
+  std::filesystem::create_directories(AHome + "/a manual/docs");
+  SMIE_WriteFile(AHome + "/a manual/docs/smie-manual.pages","saw 12\nladder 345\n");
+  SMIE_Manual other;
+  other.read(AHome + "/a manual");
+  CHECK(other.isEmpty());                                     // the pdf isn't there
+  SMIE_WriteFile(AHome + "/a manual/docs/smie-manual.pdf","pdf");
+  manual.read(AHome + "/a manual");
+  CHECK((manual.getPage("saw") == 12) && (manual.getPage("ladder") == 345) && (manual.getPage("sa") == 0));
+  std::filesystem::remove_all(AHome + "/a manual");
 }
 
 // the colors, for smie and for the front of a plugin
@@ -284,6 +417,31 @@ static void testLoader(const std::string& AHome) {
   std::filesystem::remove_all(own);
 }
 
+// a knob on the plugin can have a wire that only moves it, and not one that decides
+
+static void testMovedKnob(const std::string& AHome, const std::string& AToolkit) {
+  SMIE_Document doc(AHome,AToolkit);
+  doc.newGraph();
+  doc.addNode("mod_matrix",0,0);
+  doc.addNode("filter",0,0);
+  doc.addNode("lfo",0,0);
+  doc.toggleKnob("filter1","cutoff");
+  doc.connect({"lfo1","out","filter1","cutoff"});
+  CHECK(doc.is_error && !doc.graph.findInputWire("filter1","cutoff"));
+  doc.connect({"mod_matrix1","out1","filter1","cutoff"});
+  CHECK(!doc.is_error && doc.graph.findInputWire("filter1","cutoff") && (doc.findKnob("filter1","cutoff") == 0));
+  doc.toggleKnob("filter1","cutoff");
+  doc.toggleKnob("filter1","cutoff");                       // and it can be made one again
+  CHECK(!doc.is_error && (doc.findKnob("filter1","cutoff") == 0) && doc.graph.check(doc.library).empty());
+  doc.addLoosePin(*doc.graph.findInputWire("filter1","cutoff"),0,0);
+  CHECK(!doc.is_error && doc.graph.check(doc.library).empty());
+  const SMIE_Wire pinned = *doc.graph.findInputWire("filter1","cutoff");
+  doc.connect({"lfo1","out",pinned.from_node,"in"});        // then it would decide
+  CHECK(doc.is_error && (doc.graph.findInputWire(pinned.from_node,"in")->from_node == "mod_matrix1"));
+}
+
+//----------
+
 int main(int argc, char** argv) {
   if (argc != 3) return 1;
   std::string home = argv[1];
@@ -295,6 +453,28 @@ int main(int argc, char** argv) {
   testThemes(home,argv[2]);
   testFolders(home,argv[2]);
   testUnits(home);
+  testMovedKnob(home,argv[2]);
+
+  // loose pins on the wires
+
+  const SMIE_Wire wire = doc.graph.wires[0];
+  doc.addLoosePin(wire,50,50);
+  CHECK(doc.graph.isThru("pin1") && doc.isSelected("pin1") && !doc.is_error && contains(doc.getState(),"node pin1 thru 50 50"));
+  doc.addLoosePin({ "pin1", "out", "", "" },90,90);             // one that isn't finished
+  CHECK(doc.graph.isThru("pin2") && (doc.graph.findInputWire("pin2","in")->from_node == "pin1") && !doc.is_error);
+  doc.undo();
+  doc.selectAll();
+  doc.paste(doc.copySelected(),100);
+  CHECK(doc.graph.isThru("pin2") && !doc.is_error);
+  doc.undo();
+  doc.select("pin1");
+  doc.toggleShown();
+  doc.removeSelected();
+  CHECK(!doc.graph.hasThrus() && (doc.graph.findInputWire(wire.to_node,wire.to_pin)->from_node == wire.from_node));
+  doc.undo();
+  CHECK(doc.graph.isThru("pin1"));
+  doc.undo();
+  CHECK((doc.getState() == start) && !doc.canUndo());
 
   // a graph that something else has edited
 
@@ -571,6 +751,220 @@ int main(int argc, char** argv) {
   CHECK(!doc.is_error && hasOn() && contains(doc.getState(),"switch tone silent"));
   while (doc.graph.nodes[doc.graph.findNode("tone")].can_switch != SMIE_SWITCH_NONE) doc.changeSwitch("tone");
   CHECK(!doc.is_error && !hasOn() && (doc.getState() == old_state));
+
+  // containers that choose. two kinds of sound in the same place, and the second one has no wires yet
+
+  {
+    const std::string file_state = doc.getState();
+    auto isWired = [&](const char* AFrom, const char* AFromPin, const char* ATo, const char* AToPin) { return doc.hasWire({ AFrom, AFromPin, ATo, AToPin }); };
+    auto getChoice = [&]() { return doc.graph.nodes[doc.graph.findNode("choice1")]; };
+    auto getList = [&]() { return getChoice().box.inputs[SMIE_Module::findPin(getChoice().box.inputs,"choice")].show; };
+    doc.setState("smie-graph 1\nplugin type generator\nnode n notes 0 0\nnode w saw 0 80\nnode p string 90 80\nnode e envelope 200 80\nnode a multiply 0 160\nnode out audio_out 0 240\nwire n.freq w.freq\nwire n.gate e.gate\nwire w.out a.a\nwire e.out a.b\nwire a.out out.left\n");
+    const std::string plain = doc.getState();
+    doc.select("p");
+    doc.toggleSelected("w");
+    doc.chooseSelected();
+    CHECK(!doc.is_error && (doc.getSelected() == "choice1") && (getChoice().choices == SMIE_Strings({ "w", "p" })) && (getList() == "w/p"));
+    CHECK(isWired("choice1","freq","p","freq") && isWired("choice1","gate","p","gate") && isWired("n","gate","choice1","gate") && isWired("p","out","choice1","out") && isWired("w","out","choice1","out") && isWired("choice1","out","a","a"));
+    CHECK(contains(doc.getState(),"smie-graph 24") && contains(doc.getState(),"choose choice1 w p\n"));
+    doc.openContainer("choice1");
+    CHECK(doc.isHeard("w") && !doc.isHeard("p"));
+    doc.chooseNode("p");
+    CHECK(!doc.isHeard("w") && doc.isHeard("p") && contains(doc.getState(),"set choice1.choice 1\n"));
+    doc.moveChoice("p",-1);
+    CHECK(doc.isHeard("p") && (getList() == "p/w"));
+    doc.addNode("wavetable",0,0);                         // comes in, is connected, and is one more in the list
+    CHECK(!doc.is_error && (getList() == "p/w/wavetable") && isWired("choice1","freq","wavetable1","freq") && isWired("wavetable1","out","choice1","out"));
+    doc.addNode("lfo",0,0);
+    doc.disconnect({ "lfo1", "out", "choice1", "out" });  // it is only for one of them
+    doc.connect({ "lfo1", "out", "wavetable1", "move" });
+    CHECK(!doc.is_error && (getList() == "p/w/wavetable") && (doc.graph.findChooser("lfo1") < 0));
+    SMIE_DropPlace place;
+    place.type = SMIE_DROP_MODULE;
+    place.node = "w";
+    auto arrange = [](const std::string&) {};
+    CHECK(doc.drop(SMIE_Document::DROP_MODULE,"fm",place,arrange).error.empty() && (getChoice().choices[1] == "w") && (doc.graph.nodes[doc.graph.findNode("w")].module == "fm"));
+    place.type = SMIE_DROP_WIRE;
+    place.wire = { "p", "out", "choice1", "out" };
+    CHECK(doc.drop(SMIE_Document::DROP_MODULE,"drive",place,arrange).error.empty() && (getList() == "drive/w/wavetable") && doc.isHeard("drive1") && isWired("p","out","drive1","in") && !isWired("p","out","choice1","out"));
+    place.type = SMIE_DROP_PIN;
+    place.node = "choice1";
+    place.pin = "out";
+    place.is_input = true;
+    CHECK(doc.drop(SMIE_Document::DROP_MODULE,"noise",place,arrange).error.empty() && (getList() == "drive/w/wavetable/noise"));
+    doc.select("p");
+    doc.toggleSelected("drive1");
+    doc.packSelected();
+    CHECK(!doc.is_error && (getChoice().choices[0] == doc.getSelected()) && (getChoice().choices.size() == 4));
+    doc.unpackSelected();
+    CHECK(!doc.is_error && (getList() == "drive/w/wavetable/noise"));
+    doc.select("w");
+    doc.paste(doc.copySelected(),30);
+    CHECK(!doc.is_error && (getChoice().choices.size() == 5));
+    doc.removeSelected();
+    doc.select("noise1");
+    doc.removeSelected();
+    CHECK(!doc.is_error && (getList() == "drive/w/wavetable"));
+    doc.removePin("choice1","choice");
+    CHECK(doc.is_error && (getList() == "drive/w/wavetable"));
+    doc.leaveContainer();
+    doc.unpackSelected();
+    CHECK(doc.is_error && doc.isContainer("choice1"));
+    doc.toggleKnob("choice1","choice");
+    CHECK(doc.getKnobPin(0) && (SMIE_GetSteps(*doc.getKnobPin(0)) == 2));
+    doc.paste(doc.copySelected(),30);
+    CHECK(!doc.is_error && (doc.graph.nodes[doc.graph.findNode("choice2")].choices.size() == 3) && (doc.graph.nodes[doc.graph.findNode("choice2")].choices[0] != "drive1"));
+    doc.undo();
+    doc.changeChoice("choice1");                          // an ordinary container again, with the one that was on
+    CHECK(!doc.is_error && !contains(doc.getState(),"choose ") && doc.graph.knobs.empty() && isWired("drive1","out","choice1","out") && !isWired("w","out","choice1","out"));
+    doc.changeChoice("choice1");
+    CHECK(!doc.is_error && (getList() == "drive/none"));
+    while (doc.canUndo() && (doc.getState() != plain)) doc.undo();
+    CHECK(doc.getState() == plain);
+    doc.select("w");
+    doc.toggleSelected("a");
+    doc.chooseSelected();                                 // one goes into the other
+    CHECK(doc.is_error && (doc.getState() == plain));
+    doc.setState(file_state);
+    doc.select("tone");
+  }
+
+  // containers where the effects can come in any order
+
+  {
+    const std::string file_state = doc.getState();
+    auto isWired = [&](const char* AFrom, const char* AFromPin, const char* ATo, const char* AToPin) { return doc.hasWire({ AFrom, AFromPin, ATo, AToPin }); };
+    auto getBox = [&]() { return doc.graph.nodes[doc.graph.findNode("order1")]; };
+    auto getNow = [&]() { std::string text; for (const std::string& name : SMIE_Graph::getOrder(getBox())) text += name + " "; return text; };
+    doc.setState("smie-graph 1\nplugin type effect\nnode in audio_in 0 0\nnode d drive 0 80\nnode g gain 0 160\nnode t ladder 0 240\nnode out audio_out 0 320\nwire in.left d.in\nwire d.out g.in\nwire g.out t.in\nwire t.out out.left\n");
+    const std::string plain = doc.getState();
+    doc.select("g");
+    doc.toggleSelected("d");
+    doc.toggleSelected("t");
+    doc.orderSelected();
+    CHECK(!doc.is_error && (doc.getSelected() == "order1") && getBox().is_order && (getNow() == "d g t ") && contains(doc.getState(),"smie-graph 27") && contains(doc.getState(),"order order1 d g t\n"));
+    doc.openContainer("order1");
+    CHECK((doc.getPlace("d") == 0) && (doc.getPlace("t") == 2) && (doc.getPlace("order1") == -1) && doc.isHeard("d") && doc.isHeard("t"));
+    const std::string packed = doc.getState();
+    doc.moveInOrder("t",-1);
+    CHECK(!doc.is_error && (getNow() == "d t g ") && (doc.getPlace("t") == 1));
+    doc.moveInOrder("t",-1);
+    doc.moveInOrder("t",-1);                              // it is the first one already
+    CHECK(getNow() == "t d g ");
+    doc.undo();
+    doc.undo();
+    CHECK(doc.getState() == packed);
+    doc.moveInOrder("g",-1);
+    CHECK(getNow() == "g d t ");
+    doc.addNode("delay",0,0);                             // comes in, is connected, and is the last one. the others stay where they are
+    CHECK(!doc.is_error && (getNow() == "g d t delay1 ") && isWired("order1","left","delay1","in") == isWired("order1","left","d","in"));
+    doc.addNode("lfo",0,0);                               // not an effect
+    CHECK(!doc.is_error && (getBox().choices.size() == 4) && (doc.getPlace("lfo1") == -1));
+    doc.select("d");
+    doc.toggleSelected("t");
+    doc.packSelected();                                   // two that stay together
+    const std::string both = doc.getSelected();
+    CHECK(!doc.is_error && (getNow() == "g " + both + " delay1 ") && isWired("d","out","t","in"));
+    doc.unpackSelected();                                 // it is one of those that move, so it says so
+    CHECK(doc.is_error && (doc.graph.findNode(both) >= 0) && doc.graph.check(doc.library).empty());
+    doc.undo();
+    CHECK(getNow() == "g d t delay1 ");
+    doc.select("d");
+    doc.paste(doc.copySelected(),30);
+    CHECK(!doc.is_error && (getBox().choices.size() == 5));
+    doc.removeSelected();
+    CHECK(!doc.is_error && (getNow() == "g d t delay1 "));
+    doc.select("g");
+    doc.removeSelected();
+    CHECK(!doc.is_error && (getNow() == "d t delay1 "));
+    doc.removePin("order1","order");
+    CHECK(doc.is_error && (getNow() == "d t delay1 "));
+    doc.leaveContainer();
+    doc.toggleKnob("order1","order");
+    CHECK(doc.getKnobPin(0) && (SMIE_GetSteps(*doc.getKnobPin(0)) == 5) && SMIE_IsOrder(*doc.getKnobPin(0)));
+    doc.toggleKnob("order1","order");
+    doc.addNode("lfo",300,0);
+    doc.connect({ doc.graph.nodes.back().name, "out", "order1", "order" });      // then nobody knows where they are
+    CHECK(!doc.is_error && (doc.getPlace("d") == -1));
+    doc.moveInOrder("d",1);
+    CHECK(doc.is_error);
+    doc.undo();
+    doc.select("order1");
+    doc.changeOrder("order1");                            // ordinary wires, as they are now
+    CHECK(!doc.is_error && !getBox().is_order && isWired("d","out","t","in") && isWired("t","out","delay1","in") && !isWired("d","out","order1","left_out"));
+    doc.orderSelected();                                  // and back
+    CHECK(!doc.is_error && getBox().is_order && (getNow() == "d t delay1 "));
+    doc.changeChoice("order1");                           // one or the other
+    CHECK(doc.is_error && getBox().is_order);
+    doc.unpackSelected();
+    CHECK(!doc.is_error && !doc.isContainer("order1") && isWired("d","out","t","in") && isWired("t","out","delay1","in"));
+    while (doc.canUndo() && (doc.getState() != plain)) doc.undo();
+    CHECK(doc.getState() == plain);
+    doc.setState(file_state);
+    doc.select("tone");
+  }
+
+  // containers with several copies. an oscillator is tuned differently in each at once
+
+  {
+    const std::string file_state = doc.getState();
+    auto isWired = [&](const char* AFrom, const char* AFromPin, const char* ATo, const char* AToPin) { return doc.hasWire({ AFrom, AFromPin, ATo, AToPin }); };
+    auto getBox = [&]() { return doc.graph.nodes[doc.graph.findNode("copies1")]; };
+    auto getMost = [&]() { return getBox().box.inputs[SMIE_Module::findPin(getBox().box.inputs,"copies")].max_value; };
+    doc.setState("smie-graph 1\nplugin type generator\nnode n notes 0 0\nnode w saw 0 80\nnode p triangle 90 80\nnode m mix 0 160\nnode f ladder 0 240\nnode out audio_out 0 320\nwire n.freq w.freq\nwire n.freq p.freq\nwire w.out m.a\nwire p.out m.b\nwire m.out f.in\nwire f.out out.left\n");
+    const std::string plain = doc.getState();
+    doc.select("w");
+    doc.toggleSelected("p");
+    doc.toggleSelected("m");
+    doc.copySelectedInside();
+    CHECK(!doc.is_error && (doc.getSelected() == "copies1") && (getMost() == 4.0f) && contains(doc.getState(),"smie-graph 26") && contains(doc.getState(),"copies copies1 4\n"));
+    CHECK(isWired("copies1","freq","copy_tune1","freq") && isWired("copy_tune1","out","w","freq") && isWired("copy_tune1","out","p","freq") && (doc.graph.findNode("copy_tune2") < 0));
+    doc.toggleKnob("copies1","copies");
+    CHECK(doc.getKnobPin(0) && (SMIE_GetSteps(*doc.getKnobPin(0)) == 3));
+    doc.changeCopies("copies1",16);
+    CHECK(!doc.is_error && (getMost() == 16.0f));
+    const std::string many = doc.getState();
+    doc.removePin("copies1","copies");
+    CHECK(doc.is_error);
+    doc.renamePin("copies1","copies","voices");
+    CHECK(doc.is_error);
+    doc.unpackSelected();
+    CHECK(doc.is_error && (doc.getState() == many));
+    doc.changeChoice("copies1");                          // both at once
+    CHECK(!doc.is_error && contains(doc.getState(),"copies copies1 16\n") && contains(doc.getState(),"choose copies1 m\n"));
+    doc.undo();
+    doc.select("copies1");
+    doc.copySelectedInside();                             // copies of the copies, but not more than there can be
+    CHECK(!doc.is_error && (doc.getSelected() == "copies2"));
+    doc.changeCopies("copies2",5);
+    CHECK(doc.is_error && contains(doc.getState(),"copies copies2 4\n"));
+    doc.undo();
+    doc.select("copies1");
+    doc.paste(doc.copySelected(),30);
+    CHECK(!doc.is_error && (doc.graph.nodes[doc.graph.findNode("copies2")].copies == 16));
+    doc.undo();
+    doc.changeCopies("copies1",1);
+    CHECK(!doc.is_error && doc.graph.knobs.empty() && !contains(doc.getState(),"copies copies1") && (SMIE_Module::findPin(getBox().box.inputs,"copies") < 0));
+    while (doc.canUndo() && (doc.getState() != plain)) doc.undo();
+    CHECK(doc.getState() == plain);
+    doc.select("f");                                      // nothing to tune, so there is a number to use
+    doc.copySelectedInside();
+    CHECK(!doc.is_error && (doc.graph.findNode("copy1") >= 0) && (doc.graph.nodes[doc.graph.findNode("copy1")].parent == "copies1"));
+    doc.undo();
+    doc.select("n");                                      // notes can be in there too
+    doc.toggleSelected("w");
+    doc.copySelectedInside();
+    CHECK(!doc.is_error && isWired("n","freq","copy_tune1","freq"));
+    doc.undo();
+    doc.disconnect({ "n", "freq", "w", "freq" });
+    doc.toggleKnob("w","freq");
+    doc.select("w");
+    doc.copySelectedInside();                             // the knob is for all of them
+    CHECK(!doc.is_error && (doc.graph.knobs.size() == 1) && (doc.graph.knobs[0].node == "copy_tune1"));
+    doc.setState(file_state);
+    doc.select("tone");
+  }
+
   doc.saveContainer();
   CHECK(doc.is_error);
   size_t packed = doc.graph.nodes.size();
@@ -1349,6 +1743,10 @@ int main(int argc, char** argv) {
   SMIE_WriteFile(other + "/wrong.graph","rubbish\n");
   SMIE_Document::readFileAbout(other + "/wrong.graph",&saved);
   CHECK(!saved.empty() && !doc.openFile(other + "/wrong.graph") && !doc.openFile(other + "/not_there.graph"));
+
+  testPreviews(home,argv[2]);
+  testFrontPreviews(home,argv[2]);
+  testManual(home);
 
   printf("document: %i passed, %i failed\n",passed,failed);
   return failed ? 1 : 0;

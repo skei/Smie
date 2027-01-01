@@ -192,6 +192,8 @@ With both `graph` and `text`, there is also `module.new`, `module.edit` and `mod
 
 The panels `modules` and `files` are both made from `SMIE_BrowserPanel` (`src/extensions/smie_ext_browser.h`): search, groups, a short text, and dragging to
 another panel. A new one only has to say what is in the list.
+Under the list of modules is the module itself. `src/app/smie_preview.h` compiles it and plays it for a moment, in a thread, and the graph panel draws it. Under the list of files is the front of a graph, drawn by `src/app/smie_front_preview.h`.
+A click on a module there opens the manual: `docs/smie-manual.pages` says which page, and `tools/open_manual.sh` knows how the programs for pdf files are told about it.
 
 There is also `view.larger`, `view.smaller`, `view.reset`, and `view.<panel>` for each panel.
 
@@ -247,6 +249,9 @@ Notes from the host come in the audio thread, between two pieces of sound. Notes
 
 Containers only exist in the editor. `SMIE_Graph::flatten` takes them away before the code is made, so the code generator, voices and
 loops don't know about them. The tests check that the code is exactly the same with and without. `src/graph/smie_container.h` puts nodes in containers and takes them out.
+A container with many of the same is made into that many containers first, in `makeCopies`, with `_copy2` and so on after the names. The ones that are copies know which node they are a copy of (`copy_of`), and the code generator lets them use its knobs, lists and files. `src/graph/smie_copies.h` makes such a container in the editor.
+
+In a container with any order (`order <container> <names>` in the file), each effect is connected to the same pins. `flatten` leaves two nodes: one before the effects and one after. What is between them is written in a loop with a `switch`, one turn for each place, so there is no delay from one effect to the next. The order is one param, a number for each possible order (`SMIE_GetOrder` in `src/front/smie_front_item.h`). A new effect at the end of the list doesn't change the numbers that are there. `src/graph/smie_order.h` makes such a container in the editor.
 `src/graph/smie_drop.h` decides what happens when a module is dropped on a wire, a pin or another module.
 `src/graph/smie_closer.h` moves what is below when modules become small, and back again, and `src/graph/smie_icons.h` has the icons.
 
